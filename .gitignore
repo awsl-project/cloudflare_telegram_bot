@@ -10,3 +10,4 @@ pnpm-lock.yaml
 bun.lockb
 .dev.vars
 wrangler.toml
+.DS_Store
