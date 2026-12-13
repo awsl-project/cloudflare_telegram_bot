@@ -3,7 +3,7 @@ import { message } from "telegraf/filters";
 import { fmt, join, mention } from "telegraf/format";
 import type { ChatMember } from "telegraf/types";
 import type { Bindings } from "./type";
-import { chatIds, verificationChats } from "./utils";
+import { chatIds } from "./utils";
 import { isMuted, Verification } from "./verification";
 
 function absent(member: ChatMember) {
@@ -12,7 +12,7 @@ function absent(member: ChatMember) {
 }
 
 export function registerWelcome(bot: Telegraf, env: Bindings) {
-    const verify = verificationChats(env);
+    const verify = chatIds(env.VERIFY_CHAT_IDS);
     const greet = chatIds(env.GREET_CHAT_IDS);
 
     bot.on(message("new_chat_members"), ctx => {

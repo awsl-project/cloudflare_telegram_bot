@@ -34,8 +34,6 @@ Use comma-separated numeric chat IDs in Worker secrets or in `[vars]` in
 - `VERIFY_CHAT_IDS` enables the bilingual **Verify / 点击验证** button in supergroups.
   It takes priority over `GREET_CHAT_IDS`. Groups on neither list are ignored.
 
-Set `VERIFY_CHAT_IDS = "GREET_CHAT_IDS"` in `[vars]` to follow the welcome list
-automatically, including when the list is stored in a Worker secret.
 Authenticated `GET /admin/status?verification=1` checks bot permissions and
 returns counts without revealing chat IDs.
 

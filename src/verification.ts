@@ -1,7 +1,7 @@
 import type { Telegram } from "telegraf";
 import type { ChatMember } from "telegraf/types";
 import type { Bindings } from "./type";
-import { verificationChats } from "./utils";
+import { chatIds } from "./utils";
 
 type Status = "joining" | "pending" | "verifying" | "verified" | "retry" | "retry_muted" | "cancelled";
 
@@ -119,7 +119,7 @@ export async function releaseDisabledGroups(env: Bindings, telegram: Telegram) {
         SELECT chat_id, user_id, challenge, message_id FROM verifications
         WHERE bot_id=? AND status='pending'
     `).bind(botId).all<{ chat_id: number; user_id: number; challenge: string; message_id: number }>();
-    const enabled = verificationChats(env);
+    const enabled = chatIds(env.VERIFY_CHAT_IDS);
     for (const row of rows.results) {
         if (enabled.has(String(row.chat_id))) continue;
         const session = new Verification(env.DB, telegram, row.chat_id, row.user_id);
@@ -128,7 +128,7 @@ export async function releaseDisabledGroups(env: Bindings, telegram: Telegram) {
 }
 
 export async function verificationStatus(env: Bindings, telegram: Telegram) {
-    const chats = verificationChats(env);
+    const chats = chatIds(env.VERIFY_CHAT_IDS);
     const botId = Number(telegram.token.split(":")[0]);
     const counts = { configured: chats.size, ready: 0, unsupported: 0, missingRights: 0, unavailable: 0 };
     for (const id of chats) {
