@@ -1,7 +1,7 @@
 import type { Telegram } from "telegraf";
 import type { ChatMember } from "telegraf/types";
 import type { Bindings } from "./type";
-import { includesChat } from "./utils";
+import { verificationChats } from "./utils";
 
 type Status = "joining" | "pending" | "verifying" | "verified" | "retry" | "retry_muted" | "cancelled";
 
@@ -119,9 +119,34 @@ export async function releaseDisabledGroups(env: Bindings, telegram: Telegram) {
         SELECT chat_id, user_id, challenge, message_id FROM verifications
         WHERE bot_id=? AND status='pending'
     `).bind(botId).all<{ chat_id: number; user_id: number; challenge: string; message_id: number }>();
+    const enabled = verificationChats(env);
     for (const row of rows.results) {
-        if (includesChat(env.VERIFY_CHAT_IDS, row.chat_id)) continue;
+        if (enabled.has(String(row.chat_id))) continue;
         const session = new Verification(env.DB, telegram, row.chat_id, row.user_id);
         await session.restore(row.challenge, row.message_id);
     }
+}
+
+export async function verificationStatus(env: Bindings, telegram: Telegram) {
+    const chats = verificationChats(env);
+    const botId = Number(telegram.token.split(":")[0]);
+    const counts = { configured: chats.size, ready: 0, unsupported: 0, missingRights: 0, unavailable: 0 };
+    for (const id of chats) {
+        try {
+            const chat = await telegram.getChat(id);
+            if (chat.type !== "supergroup") {
+                counts.unsupported++;
+                continue;
+            }
+            const member = await telegram.getChatMember(chat.id, botId);
+            if (member.status === "creator" || (member.status === "administrator" && member.can_restrict_members)) {
+                counts.ready++;
+            } else {
+                counts.missingRights++;
+            }
+        } catch {
+            counts.unavailable++;
+        }
+    }
+    return counts;
 }

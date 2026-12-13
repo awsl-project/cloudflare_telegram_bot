@@ -13,6 +13,7 @@ OPENAI_API_URL = "https://one.awsl.icu"
 # OPENAI_MODEL = "gpt-4o-mini"
 # GREET_CHAT_IDS = "-1001111111111"
 # VERIFY_CHAT_IDS = "-1002222222222,-1003333333333"
+# VERIFY_CHAT_IDS = "GREET_CHAT_IDS"
 
 [[d1_databases]]
 binding = "DB"

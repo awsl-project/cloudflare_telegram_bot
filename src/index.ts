@@ -5,7 +5,7 @@ import { HonoCustomType } from './type'
 import { getTelegramTokens, webhookSecret } from './utils'
 import { newTelegramBot, initTelegramBotCommands } from './telegram'
 import { renderAdminPageHtml } from './admin-page'
-import { initVerification, releaseDisabledGroups } from './verification'
+import { initVerification, releaseDisabledGroups, verificationStatus } from './verification'
 
 const app = new Hono<HonoCustomType>()
 
@@ -66,7 +66,9 @@ app.get("/admin/status", async (c) => {
         const commands = await bot.telegram.getMyCommands()
         res.push({
             commands,
-            info
+            info,
+            verification: c.req.query("verification") === "1"
+                ? await verificationStatus(c.env, bot.telegram) : undefined
         })
     }
     return c.json(res);

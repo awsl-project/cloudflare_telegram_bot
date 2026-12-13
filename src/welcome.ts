@@ -3,7 +3,7 @@ import { message } from "telegraf/filters";
 import { fmt, join, mention } from "telegraf/format";
 import type { ChatMember } from "telegraf/types";
 import type { Bindings } from "./type";
-import { includesChat } from "./utils";
+import { chatIds, verificationChats } from "./utils";
 import { isMuted, Verification } from "./verification";
 
 function absent(member: ChatMember) {
@@ -12,10 +12,13 @@ function absent(member: ChatMember) {
 }
 
 export function registerWelcome(bot: Telegraf, env: Bindings) {
+    const verify = verificationChats(env);
+    const greet = chatIds(env.GREET_CHAT_IDS);
+
     bot.on(message("new_chat_members"), ctx => {
         const chat = ctx.chat;
-        if (chat.type === "supergroup" && includesChat(env.VERIFY_CHAT_IDS, chat.id)) return;
-        if (!includesChat(env.GREET_CHAT_IDS, chat.id)) return;
+        if (chat.type === "supergroup" && verify.has(String(chat.id))) return;
+        if (!greet.has(String(chat.id))) return;
         const members = ctx.message.new_chat_members.filter(user => !user.is_bot);
         if (!members.length) return;
         const users = join(members.map(user => mention(user.first_name, user)), ", ");
@@ -34,7 +37,7 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
             }
             return;
         }
-        if (!includesChat(env.VERIFY_CHAT_IDS, chat.id)) return;
+        if (!verify.has(String(chat.id))) return;
         if (current.status !== "member" && !isMuted(current)) return;
 
         const attempt = await session.begin(date, update, current.status === "restricted");

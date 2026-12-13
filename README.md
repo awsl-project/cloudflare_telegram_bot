@@ -34,6 +34,11 @@ Use comma-separated numeric chat IDs in Worker secrets or in `[vars]` in
 - `VERIFY_CHAT_IDS` enables the bilingual **Verify / 点击验证** button in supergroups.
   It takes priority over `GREET_CHAT_IDS`. Groups on neither list are ignored.
 
+Set `VERIFY_CHAT_IDS = "GREET_CHAT_IDS"` in `[vars]` to follow the welcome list
+automatically, including when the list is stored in a Worker secret.
+Authenticated `GET /admin/status?verification=1` checks bot permissions and
+returns counts without revealing chat IDs.
+
 Give the bot permission to restrict members as a supergroup administrator.
 On receiving a join event it mutes the new member, then sends the button.
 Telegram may deliver the event after the member's first message. If sending fails,
@@ -44,7 +49,7 @@ one message and one challenge. Duplicate updates and stale buttons cannot
 complete a new challenge. There is no automatic unmute timer. Leaving the group
 or receiving a manual restriction change invalidates the previous challenge.
 
-After removing groups from `VERIFY_CHAT_IDS`, run **初始化机器人** again to
+After removing groups from the verification list, run **初始化机器人** again to
 release outstanding verification mutes for those groups. If a prompt is deleted
 or Telegram cannot deliver a permission change, review the member manually.
 
