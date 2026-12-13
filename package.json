@@ -1,20 +1,19 @@
 {
   "scripts": {
+    "check": "tsc --noEmit",
+    "build": "wrangler deploy --dry-run --minify src/index.ts",
     "dev": "wrangler dev src/index.ts",
     "deploy": "wrangler deploy --minify src/index.ts"
   },
   "dependencies": {
-    "hono": "^4.12.25",
+    "hono": "^5.0.2",
     "telegraf": "^4.16.3"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20260613.1",
-    "wrangler": "^4.100.0"
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.173.1"
   },
-  "pnpm": {
-    "patchedDependencies": {
-      "telegraf@4.16.3": "patches/telegraf@4.16.3.patch"
-    }
-  },
-  "packageManager": "pnpm@10.30.3"
+  "packageManager": "pnpm@12.29.0"
 }

@@ -1,4 +1,5 @@
 export type Bindings = {
+    DB: D1Database;
     // bindings
     API_URL: string;
     MOYU_URL: string;
@@ -10,6 +11,7 @@ export type Bindings = {
     OPENAI_API_KEY: string;
     ADMIN_SECRET: string;
     GREET_CHAT_IDS: string | undefined;
+    VERIFY_CHAT_IDS?: string;
 }
 
 type HonoCustomType = {

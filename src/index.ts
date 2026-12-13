@@ -1,11 +1,11 @@
-import { Hono, Context } from 'hono'
-import { ServerResponse } from 'node:http'
-import { Writable } from 'node:stream'
+import { Hono } from 'hono'
+import type { Update } from 'telegraf/types'
 
 import { HonoCustomType } from './type'
-import { getTelegramTokens } from './utils'
+import { getTelegramTokens, webhookSecret } from './utils'
 import { newTelegramBot, initTelegramBotCommands } from './telegram'
 import { renderAdminPageHtml } from './admin-page'
+import { initVerification, releaseDisabledGroups } from './verification'
 
 const app = new Hono<HonoCustomType>()
 
@@ -25,19 +25,12 @@ app.use('/admin/*', async (c, next) => {
 
 app.post("/telegram/webhook/:token_index", async (c) => {
     const { token_index } = c.req.param();
-    const tokens = getTelegramTokens(c);
-    const token = tokens[parseInt(token_index)];
-    const bot = newTelegramBot(c, token);
-    let body = null;
-    const res = new Writable();
-    Object.assign(res, {
-        headersSent: false,
-        setHeader: (name: string, value: string) => c.header(name, value),
-        end: (data: any) => body = data,
-    });
-    const reqJson = await c.req.json();
-    await bot.handleUpdate(reqJson, res as ServerResponse);
-    return c.body(body);
+    const token = getTelegramTokens(c)[Number(token_index)];
+    if (!token || c.req.header("X-Telegram-Bot-Api-Secret-Token") !== webhookSecret(token)) {
+        return c.text("Unauthorized", 401);
+    }
+    await newTelegramBot(c, token).handleUpdate(await c.req.json<Update>());
+    return c.body(null);
 });
 
 app.get("/", (c) => {
@@ -45,14 +38,19 @@ app.get("/", (c) => {
 });
 
 app.post("/admin/init", async (c) => {
+    if (!c.env.DB) return c.text("Missing D1 binding DB", 503);
+    await initVerification(c.env.DB);
     const domain = new URL(c.req.url).host;
     const tokens = getTelegramTokens(c);
     for (const [index, token] of tokens.entries()) {
         const webhookUrl = `https://${domain}/telegram/webhook/${index}`;
-        console.log(`setting webhook for ${index} to ${webhookUrl}`);
         const bot = newTelegramBot(c, token);
-        await bot.telegram.setWebhook(webhookUrl)
+        await bot.telegram.setWebhook(webhookUrl, {
+            secret_token: webhookSecret(token),
+            allowed_updates: ["message", "chat_member", "callback_query"],
+        });
         await initTelegramBotCommands(bot);
+        await releaseDisabledGroups(c.env, bot.telegram);
     }
     return c.json({
         message: `webhooks set for ${tokens.length} bots`

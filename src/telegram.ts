@@ -1,7 +1,7 @@
 
 import { Telegraf, Context as TgContext } from "telegraf";
 import { message } from "telegraf/filters";
-import { fmt, join, mention } from "telegraf/format";
+import { registerWelcome } from "./welcome";
 import { Context } from "hono";
 
 import { HonoCustomType } from "./type";
@@ -29,6 +29,8 @@ const COMMANDS = [
 export function newTelegramBot(c: Context<HonoCustomType>, token: string): Telegraf {
     const bot = new Telegraf(token);
 
+    registerWelcome(bot, c.env);
+
     bot.use(async (ctx, next) => {
         try {
             await next();
@@ -44,19 +46,6 @@ export function newTelegramBot(c: Context<HonoCustomType>, token: string): Teleg
         "欢迎使用本机器人\n\n" +
         COMMANDS.map(c => `/${c.command}: ${c.description}`).join("\n")
     ))
-
-    bot.on(message("new_chat_members"), async (ctx: TgContext) => {
-        // @ts-ignore
-        const chatId = ctx?.message?.chat?.id;
-        if (!chatId) { return; }
-        if (ctx.chat?.type == "private") { return; }
-        const greetChatIds = c.env.GREET_CHAT_IDS?.split(",") || [];
-        if (!greetChatIds.includes(chatId.toString())) { return; }
-        const members = (ctx.message?.new_chat_members || []).filter((u) => !u.is_bot);
-        if (members.length === 0) { return; }
-        const users = join(members.map((u) => mention(u.first_name, u)), "、");
-        return await ctx.reply(fmt`欢迎 ${users} 加入本群！`);
-    });
 
     const send_awsl = async (ctx: TgContext) => {
         const res = await fetch(`${c.env.API_URL}/v2/random`)
