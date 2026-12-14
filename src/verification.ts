@@ -1,5 +1,5 @@
 import type { Telegram } from "telegraf";
-import type { ChatMember } from "telegraf/types";
+import type { ChatMember, ChatPermissions } from "telegraf/types";
 import type { Bindings } from "./type";
 import { chatIds } from "./utils";
 
@@ -25,6 +25,16 @@ export function isMuted(member: ChatMember) {
         member.until_date === 0 && !member.can_send_messages;
 }
 
+// Telegram removes the individual restriction only when every permission is true.
+const unrestricted = {
+    can_send_messages: true, can_send_audios: true, can_send_documents: true,
+    can_send_photos: true, can_send_videos: true, can_send_video_notes: true,
+    can_send_voice_notes: true, can_send_polls: true, can_send_other_messages: true,
+    can_add_web_page_previews: true, can_change_info: true, can_invite_users: true,
+    can_pin_messages: true, can_manage_topics: true, can_react_to_messages: true,
+    can_edit_tag: true,
+};
+
 export class Verification {
     constructor(
         private db: D1Database,
@@ -37,7 +47,15 @@ export class Verification {
         return [Number(this.telegram.token.split(":")[0]), this.chat, this.user];
     }
 
-    async begin(date: number, update: number, restricted: boolean) {
+    async hasDefaultPermissions(member: ChatMember) {
+        if (member.status === "member") return true;
+        if (member.status !== "restricted" || !member.is_member || member.until_date !== 0 || !member.can_send_messages) return false;
+        const chat = await this.telegram.getChat(this.chat);
+        if (chat.type !== "supergroup" || !chat.permissions?.can_send_messages) return false;
+        return Object.entries(chat.permissions).every(([key, value]) => member[key as keyof ChatPermissions] === value);
+    }
+
+    async begin(date: number, update: number, muted: boolean) {
         const challenge = crypto.randomUUID();
         const result = await this.db.prepare(`
             INSERT INTO verifications (bot_id, chat_id, user_id, event_date, update_id, challenge, status)
@@ -50,7 +68,7 @@ export class Verification {
                 event_date=?4, update_id=?5, challenge=?6, status='joining', message_id=NULL, updated_at=unixepoch()
             WHERE (event_date, update_id) < (?4, ?5)
                OR ((event_date, update_id) = (?4, ?5) AND status='retry')
-        `).bind(...this.key, date, update, challenge, Number(restricted)).run();
+        `).bind(...this.key, date, update, challenge, Number(muted)).run();
         if (result.meta.changes) return { challenge, resuming: false };
         const retry = await this.db.prepare(`
             UPDATE verifications SET status='joining', updated_at=unixepoch(), challenge=?
@@ -89,8 +107,6 @@ export class Verification {
         if (!claim.meta.changes) return false;
 
         try {
-            const chat = await this.telegram.getChat(this.chat);
-            if (chat.type !== "supergroup" || !chat.permissions) throw new Error("Missing group permissions");
             const member = await this.telegram.getChatMember(this.chat, this.user);
             if (!isMuted(member)) {
                 await this.transition(challenge, "verifying", "cancelled");
@@ -102,7 +118,7 @@ export class Verification {
             `).bind(...this.key, challenge).first();
             if (!active) return false;
             await this.telegram.restrictChatMember(this.chat, this.user, {
-                permissions: chat.permissions,
+                permissions: unrestricted,
                 use_independent_chat_permissions: true,
             });
             return await this.transition(challenge, "verifying", rollback ? "retry" : "verified");

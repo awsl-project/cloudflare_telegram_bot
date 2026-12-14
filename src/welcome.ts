@@ -38,20 +38,21 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
             return;
         }
         if (!verify.has(String(chat.id))) return;
-        if (current.status !== "member" && !isMuted(current)) return;
+        if (current.status !== "member" && (current.status !== "restricted" || current.until_date !== 0)) return;
 
-        const attempt = await session.begin(date, update, current.status === "restricted");
+        const alreadyMuted = isMuted(current);
+        const attempt = await session.begin(date, update, alreadyMuted);
         if (!attempt) return;
         const { challenge, resuming } = attempt;
         let muted = false;
         try {
             const member = await ctx.getChatMember(user.id);
-            if (member.status === "member") {
+            if (await session.hasDefaultPermissions(member)) {
                 await ctx.telegram.restrictChatMember(chat.id, user.id, {
                     permissions: { can_send_messages: false },
                     until_date: 0,
                 });
-            } else if ((!resuming && current.status !== "restricted") || !isMuted(member)) {
+            } else if ((!resuming && !alreadyMuted) || !isMuted(member)) {
                 await session.transition(challenge, "joining", "cancelled");
                 return;
             }
