@@ -1,17 +1,24 @@
 {
   "scripts": {
-    "check": "tsc --noEmit",
-    "build": "wrangler deploy --dry-run --minify src/index.ts",
-    "dev": "wrangler dev src/index.ts",
-    "deploy": "wrangler deploy --minify src/index.ts"
+    "check": "tsc --noEmit && tsc -p frontend --noEmit",
+    "build:ui": "tsc -p frontend && node frontend/assets.mts",
+    "build": "pnpm run build:ui && wrangler deploy --dry-run --minify src/index.ts",
+    "dev": "pnpm run build:ui && wrangler dev src/index.ts",
+    "deploy": "pnpm run build:ui && wrangler deploy --minify src/index.ts"
   },
   "dependencies": {
+    "@earendil-works/chord": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-durable": "1.10.0",
+    "@earendil-works/pi-schema": "1.10.0",
     "hono": "^5.0.2",
-    "telegraf": "^4.16.3"
+    "telegraf": "^4.16.3",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261210.1",
     "@types/node": "^26.6.12",
+    "@types/web-push": "^3.6.4",
     "typescript": "^7.0.2",
     "wrangler": "^4.173.1"
   },

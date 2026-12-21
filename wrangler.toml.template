@@ -1,6 +1,6 @@
 name = "cloudflare_telegram_bot"
 compatibility_date = "2025-04-01"
-compatibility_flags = [ "nodejs_compat" ]
+compatibility_flags = [ "nodejs_compat", "enable_weak_ref" ]
 # routes = [
 # 	{ pattern = "telegrambot.xxx.xxx", custom_domain = true }
 # ]
@@ -11,9 +11,28 @@ MOYU_URL = "https://moyu.awsl.icu/api/moyu_txt"
 BOT_NAME = "@xxxx_bot"
 OPENAI_API_URL = "https://one.awsl.icu"
 # OPENAI_MODEL = "gpt-4o-mini"
+# VAPID_SUBJECT = "mailto:admin@example.com"
+# CONTEXT_CHAT_IDS = "-1001111111111"
+# AI_CHAT_IDS = "-1001111111111"
+# AUTO_REPLY_CHAT_IDS = "-1001111111111"
+# MODERATION_CHAT_IDS = "-1001111111111"
 # GREET_CHAT_IDS = "-1001111111111"
 # VERIFY_CHAT_IDS = "-1002222222222,-1003333333333"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "cloudflare-telegram-bot-db"
+
+[assets]
+directory = "./dist"
+
+[[durable_objects.bindings]]
+name = "AGENT"
+class_name = "GroupAgent"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GroupAgent"]
+
+[triggers]
+crons = ["*/15 * * * *"]

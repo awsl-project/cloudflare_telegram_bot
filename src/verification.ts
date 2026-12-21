@@ -147,6 +147,7 @@ export async function verificationStatus(env: Bindings, telegram: Telegram) {
     const chats = chatIds(env.VERIFY_CHAT_IDS);
     const botId = Number(telegram.token.split(":")[0]);
     const counts = { configured: chats.size, ready: 0, unsupported: 0, missingRights: 0, unavailable: 0 };
+    const publicGroups: { username: string; canDeleteMessages: boolean }[] = [];
     for (const id of chats) {
         try {
             const chat = await telegram.getChat(id);
@@ -155,6 +156,13 @@ export async function verificationStatus(env: Bindings, telegram: Telegram) {
                 continue;
             }
             const member = await telegram.getChatMember(chat.id, botId);
+            if (chat.username) {
+                publicGroups.push({
+                    username: chat.username,
+                    canDeleteMessages: member.status === "creator" ||
+                        (member.status === "administrator" && member.can_delete_messages === true),
+                });
+            }
             if (member.status === "creator" || (member.status === "administrator" && member.can_restrict_members)) {
                 counts.ready++;
             } else {
@@ -164,5 +172,5 @@ export async function verificationStatus(env: Bindings, telegram: Telegram) {
             counts.unavailable++;
         }
     }
-    return counts;
+    return { ...counts, publicGroups };
 }

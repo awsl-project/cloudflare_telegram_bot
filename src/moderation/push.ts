@@ -1,0 +1,58 @@
+import { generateRequestDetails, type PushSubscription } from "web-push";
+import type { Bindings } from "../type";
+
+export function vapid(env: Bindings) {
+    if (!env.VAPID_KEYS || !env.VAPID_SUBJECT) return;
+    let keys: { privateKey: string; publicKey: string };
+    try {
+        keys = JSON.parse(env.VAPID_KEYS);
+    } catch {
+        return;
+    }
+    if (!/^[\w-]{87}$/.test(keys?.publicKey) || !/^[\w-]{43}$/.test(keys?.privateKey)) return;
+    return { subject: env.VAPID_SUBJECT, publicKey: keys.publicKey, privateKey: keys.privateKey };
+}
+
+export function validSubscription(s: PushSubscription) {
+    if (typeof s?.endpoint !== "string" || s.endpoint.length > 2048 || !URL.canParse(s.endpoint)) return false;
+    const url = new URL(s.endpoint);
+    const allowed =
+        /^(?:fcm\.googleapis\.com|(?:[a-z0-9-]+\.)*push\.apple\.com|(?:[a-z0-9-]+\.)*push\.services\.mozilla\.com|(?:[a-z0-9-]+\.)*notify\.windows\.com)$/;
+    return (
+        url.protocol === "https:" &&
+        !url.port &&
+        !url.username &&
+        !url.password &&
+        allowed.test(url.hostname) &&
+        /^[\w-]{87}$/.test(s.keys?.p256dh) &&
+        /^[\w-]{22}$/.test(s.keys?.auth)
+    );
+}
+
+export async function notify(env: Bindings, review?: string, device?: string) {
+    const keys = vapid(env);
+    if (!keys) return 0;
+    const { results } = await env.DB.prepare("SELECT id,data FROM subscriptions WHERE ?1 IS NULL OR id=?1")
+        .bind(device ?? null)
+        .all<{ id: string; data: string }>();
+    const sent = await Promise.allSettled(
+        results.map(async (row) => {
+            const sub = JSON.parse(row.data);
+            if (!validSubscription(sub)) return false;
+            const req = generateRequestDetails(sub, JSON.stringify({ review }), { vapidDetails: keys, TTL: 3600 });
+            const headers = new Headers(req.headers as Record<string, string>);
+            headers.delete("content-length");
+            const res = await fetch(req.endpoint, {
+                method: "POST",
+                headers,
+                body: new Uint8Array(req.body!),
+                redirect: "manual",
+                signal: AbortSignal.timeout(7000),
+            });
+            if ([404, 410].includes(res.status))
+                await env.DB.prepare("DELETE FROM subscriptions WHERE id=?").bind(row.id).run();
+            return res.ok;
+        }),
+    );
+    return sent.filter((s) => s.status === "fulfilled" && s.value).length;
+}

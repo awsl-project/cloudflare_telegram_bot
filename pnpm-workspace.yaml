@@ -3,3 +3,4 @@ patchedDependencies:
 allowBuilds:
   esbuild: false
   workerd: false
+  protobufjs: false

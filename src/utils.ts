@@ -1,15 +1,19 @@
-import type { Context } from "hono";
 import { createHmac } from "node:crypto";
-import type { HonoCustomType } from "./type";
+import type { Bindings } from "./type";
 
 export const webhookSecret = (token: string) =>
     createHmac("sha256", token).update("telegram-webhook").digest("hex");
 
 export const chatIds = (ids?: string) =>
-    new Set(ids?.split(",").map(id => id.trim()).filter(Boolean));
+    new Set(
+        ids
+            ?.split(",")
+            .map((id) => id.trim())
+            .filter(Boolean),
+    );
 
-export const getTelegramTokens = (c: Context<HonoCustomType>): string[] => {
-    const tokens = c.env.TELEGRAM_BOT_TOKENS;
+export function getTelegramTokens(env: Bindings) {
+    const tokens = env.TELEGRAM_BOT_TOKENS;
     if (!tokens) return [];
-    return (Array.isArray(tokens) ? tokens : tokens.split(",")).map(token => token.trim()).filter(Boolean);
-};
+    return (Array.isArray(tokens) ? tokens : tokens.split(",")).map((token) => token.trim()).filter(Boolean);
+}

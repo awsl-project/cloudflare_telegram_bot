@@ -1,29 +1,162 @@
-# cloudflare telegram bot
+# Cloudflare Telegram Bot
 
-use `cloudflare worker` and `telegraf` to create a telegram bot
+Cloudflare Workers, Telegraf and a TypeScript admin console for Telegram groups.
+The support assistant uses the cloudflare_temp_email documentation and public issues.
 
-## config
+## Setup and upgrades
+
+Use Node.js 26 and the pnpm version in `package.json`. Set `CLOUDFLARE_API_TOKEN`
+in the shell for Wrangler if you use token authentication.
 
 ```bash
-# modify wrangler.toml
-cp wrangler.toml.template wrangler.toml
-pnpm i
-wrangler secret put TELEGRAM_BOT_TOKENS
-wrangler secret put OPENAI_API_KEY
-wrangler secret put ADMIN_SECRET
-# wrangler secret put GREET_CHAT_IDS
-# wrangler secret put VERIFY_CHAT_IDS
+pnpm install --frozen-lockfile
+cp wrangler.toml.template wrangler.toml  # new installations only
+# Edit wrangler.toml for your Worker, routes, bot name and model endpoint.
+pnpm run check
+pnpm run build
 pnpm run deploy
+pnpm exec wrangler secret put TELEGRAM_BOT_TOKENS
+pnpm exec wrangler secret put ADMIN_SECRET
 ```
 
-Keep the `[[d1_databases]]` block in both the local and deployment TOML.
-Wrangler creates or reuses `cloudflare-telegram-bot-db` and binds it as `DB`.
-Use a different database name if you need an isolated deployment.
+Use comma-separated bot tokens and a unique, high-entropy admin secret.
+Set these secrets once. Rotate old or shared admin credentials before enabling
+message access. The console uses a signed HttpOnly cookie valid for 12 hours.
+API clients can still use `x-admin-auth`.
 
-After deploying, open the Worker URL, enter `ADMIN_SECRET` and click **初始化机器人**.
-This creates the D1 table if needed, then registers authenticated webhooks
-and synchronizes commands. Existing installations must run this once after
-upgrading or Telegram updates will be rejected.
+On upgrades, merge the template's compatibility flags, static assets, D1,
+Durable Object binding, SQLite migration and cron trigger into the existing
+TOML. Preserve the existing database and routes. Wrangler provisions the
+`DB` binding and the `AGENT` namespace at deploy time. Sync the GitHub
+`WRANGLER_TOML` secret before pushing to main.
+
+Open the production Worker URL over HTTPS. Log in, click **准备数据库** if
+prompted, then go to **系统设置 → 初始化机器人**. This step creates missing
+tables, updates authenticated webhooks to receive edits and membership changes,
+and removes the old `/chatgpt` command from Telegram's menu. Run it manually
+after upgrading. CI never registers webhooks. Enable new group features only
+after the database is ready.
+
+## Group assistant and moderation
+
+Each capability has its own Worker secret. Enter numeric chat IDs separated by
+commas, e.g. `-1001111111111,-1002222222222`. Unset lists are empty.
+To enable all four capabilities in one group, enter that ID in **each** list.
+Welcome and verification lists are independent.
+
+| Worker secret | Behavior |
+| --- | --- |
+| `CONTEXT_CHAT_IDS` | Save group text and captions, share history between participants and topics in that group |
+| `AI_CHAT_IDS` | Answer explicit @mentions of this bot |
+| `AUTO_REPLY_CHAT_IDS` | Answer likely project support questions without a mention |
+| `MODERATION_CHAT_IDS` | Review likely ads and scams even without a mention |
+
+```bash
+pnpm exec wrangler secret put OPENAI_API_KEY
+pnpm exec wrangler secret put CONTEXT_CHAT_IDS
+pnpm exec wrangler secret put AI_CHAT_IDS
+pnpm exec wrangler secret put AUTO_REPLY_CHAT_IDS
+pnpm exec wrangler secret put MODERATION_CHAT_IDS
+```
+
+Set `OPENAI_API_URL` to a trusted API base without the `/v1` suffix.
+Use an OpenAI-compatible chat model with JSON output, streaming and tool calls.
+`OPENAI_MODEL` defaults to `gpt-4o-mini`. An optional read-only Worker
+`GITHUB_TOKEN` can increase the public GitHub API rate limit.
+
+The bot must receive ordinary group messages. Make it a group administrator
+or disable privacy mode via BotFather and re-add it. Grant delete permission
+for approved removals. Only incoming group text and captions are processed.
+There is no Telegram history import, image analysis or private chat memory.
+
+Local rules select candidates for model classification. A suspected ad takes
+priority over answering. The model cannot delete anything. An administrator
+must confirm deletion in **消息审核**. Edits received before approval invalidate
+pending reviews. Concurrent decisions claim the same review only once.
+Classification can miss ads or flag legitimate messages. If the model fails,
+automatic replies and new review alerts can be skipped.
+
+### Context and retention
+
+Inform members before enabling collection. Sender aliases are scoped to a bot
+and group. Common credentials and email addresses are masked on a best-effort
+basis. Text may still contain sensitive data. Classification and replies send
+selected messages to the configured model. Issue queries go to GitHub.
+
+D1 retains up to 100,000 messages per bot and group for up to 30 days by
+default. Adjust either limit in **系统设置**. Zero disables that limit.
+Cleanup runs every 15 minutes. Review copies lose their body and reason after
+24 hours and metadata expires after 90 days. With history disabled, jobs and
+deduplication metadata can still exist temporarily and flagged messages are
+still saved for review.
+
+Pi Durable uses one SQLite session per bot and group with context enabled.
+It gets up to 20 new recent messages, compacts model context automatically
+within a 32k-token budget and can retrieve older D1 history. Without history,
+each answer uses memory only. Pi sessions rotate separately on the retention
+interval set when the session starts (30 days when unlimited). D1 pruning or
+edits do not immediately remove content already in Pi. The default automatic
+reply cooldown is 60 seconds per group. Explicit mentions bypass it.
+
+### Web Push
+
+Set `VAPID_SUBJECT` in the Worker configuration to a public contact URL or
+`mailto:` address. For GitHub Actions, generate a key pair **once** if the
+repository does not already have a `VAPID_KEYS` secret.
+
+```bash
+node --input-type=module -e "import {generateVAPIDKeys} from 'web-push'; console.log(JSON.stringify(generateVAPIDKeys()))" | gh secret set VAPID_KEYS
+```
+
+The deploy job passes this key pair to Wrangler as a Worker secret. If the
+GitHub secret is absent, CI preserves any existing Worker key pair. For direct
+deployments, use `pnpm exec wrangler secret put VAPID_KEYS` as the receiving
+command instead. Keep the keys stable across releases to preserve subscriptions.
+
+On each device, open **推送通知 → 开启通知** and send a test.
+On iPhone, add the site to the Home Screen first. The encrypted notification
+contains only a review ID. Failed deliveries do not remove reviews from the
+inbox. Expired subscriptions (404 or 410) are removed automatically.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    TG[Telegram] --> W[Worker webhook]
+    W --> V[Welcome and verification]
+    W --> M[Group message intake]
+    V --> D[(D1)]
+    M --> D
+    M --> G[GroupAgent Durable Object]
+    G --> C[Classify candidates]
+    C -->|Possible spam| R[Review queue in D1]
+    C -->|Relevant question| P[Pi Durable]
+    G -->|Direct mention| P
+    P --> T[Seven read-only tools]
+    T --> D
+    T --> Wiki[Project Wiki]
+    T --> Issues[GitHub Issues]
+    P -->|Reply| TG
+    R --> Push[Web Push]
+    Push --> UI[TypeScript console]
+    UI --> A[Authenticated admin API]
+    A --> D
+    A --> R
+    A -->|Confirmed deletion| TG
+    Cron[Scheduled cleanup] --> D
+```
+
+- `frontend/src` contains the console, inbox, device management and service worker.
+  `frontend/public` holds static assets. `pnpm run build:ui` emits `dist/`.
+- `src/messages` handles intake, masking and history. `src/database.ts` manages
+  schema creation, settings and scheduled cleanup.
+- `src/agent` handles the per-group queue, Pi session and seven direct tools.
+  `search_messages`, `get_message_context` and `get_reply_chain` stay in the current
+  group. `search_wiki` ranks selected Chinese guide pages and fetches up to five.
+  `read_wiki` reads a guide by path. `search_issues` and `read_issue` access only
+  the public cloudflare_temp_email repository.
+- `src/moderation` classifies candidates, creates reviews and sends notifications.
+  `src/admin` handles login, admin queries and approval actions.
 
 ## Group welcome and verification
 
@@ -35,7 +168,7 @@ Use comma-separated numeric chat IDs in Worker secrets or in `[vars]` in
   It takes priority over `GREET_CHAT_IDS`. Groups on neither list are ignored.
 
 Authenticated `GET /admin/status?verification=1` checks bot permissions and
-returns counts without revealing chat IDs.
+returns counts and deletion rights for public verification groups without revealing chat IDs.
 
 Give the bot permission to restrict members as a supergroup administrator.
 On receiving a join event it mutes the new member, then sends the button.
@@ -69,6 +202,13 @@ gh secret set WRANGLER_TOML < wrangler.toml
 
 Repeat the last command whenever the production TOML changes. Keep bot tokens,
 the OpenAI key and the admin secret in Cloudflare Worker secrets as shown above.
+
+The workflow also accepts each of the six `*_CHAT_IDS` lists as an independent
+GitHub Actions secret. A nonempty value replaces only the corresponding Worker
+secret on deployment. Omitted values preserve existing Worker secrets. To turn
+off an entire list managed through Actions, remove its GitHub secret and then
+delete the corresponding Worker secret. Keep list values out of the TOML when
+using secrets.
 
 ## References
 
