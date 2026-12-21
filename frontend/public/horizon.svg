@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 770 184" fill="none">
+ <defs>
+  <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b8d8ec"/><stop offset=".79" stop-color="#fff4d9"/></linearGradient>
+  <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#ff7142"/><stop offset="1" stop-color="#ffd494"/></linearGradient>
+  <linearGradient id="fog" x2="0" y2="1"><stop stop-color="#6496b4"/><stop offset="1" stop-color="#a8c7cd"/></linearGradient>
+  <pattern id="woods" width="36" height="58" patternUnits="userSpaceOnUse"><path fill="#173958" d="M0 58V30l5-17 6 22-4-4 7 14-3-21 3 3L20 1l6 26-3-2 5 13 5-19 4 15v24Z"/></pattern>
+  <filter id="grain"><feTurbulence baseFrequency=".85" numOctaves="2"/></filter>
+ </defs>
+ <path fill="url(#sky)" d="M0 0h770v184H0z"/>
+ <circle cx="673" cy="106" r="49" fill="url(#sun)"/>
+ <path fill="#fff8e8" d="M770 60q-43-6-61 10l-68 4h129zm-33 24-84 3 117 2zM225 30q45-9 73 16 46-1 61 12l76 6H136zm92 48-139 4 284 2zM563 104l115-3 58 4z"/>
+ <path d="M132 93C245 0 470 11 442 81 422 130 316 45 568 48" stroke="white" stroke-dasharray="5 5" stroke-width="1.8" stroke-linecap="round"/>
+ <path fill="#ff8a49" d="m555 44 105-28-76 39z"/><path fill="#b73722" d="m584 55 9 23 67-62z"/><path fill="#ffe7c5" d="m584 55 76-39-65 44-2 18z"/><path fill="#f85229" d="m595 60 65-44-33 59z"/>
+ <path fill="#a6bdc5" d="m0 110 159-28 116 34 93-27 46 25 66-26 73 29 35-9 49 11 55-7 78-14v86H0z"/>
+ <path fill="url(#fog)" d="m0 108 77-23 117 49 134-28 40 12 53-11 37 11 62-40 25 23 13-3 46 34 66-16 21 4 79-42v105H0z"/>
+ <path fill="#fff6e4" d="m464 114 56-36 25 23 13-3 46 34-47-26-5 4-26-13 9 14-17-17-27 18 10-13z"/>
+ <path fill="#416f92" d="m0 118 198 4 95 15 77-9 24-9 51 5 85 22 68-10 40 4 65-19 67-24v87H0z"/>
+ <path fill="#a0c4cc" d="M225 150h545v34H225z"/><path fill="#fff2cb" d="m346 151 338 1-74 5 48 3H458l70-4zm77 23 157-4 52 5-93 1-50 3z"/>
+ <path fill="#284e70" d="m0 120 210-10 77 13 59 13 59 18 56 10-36 6-71 14H0zm770-8-47 27-72 13-32 11 151 2z"/>
+ <path fill="url(#woods)" d="M770 92v92H652v-48l64-20z" transform="translate(110 23) skewX(-3) scale(.88)"/>
+ <path fill="#173958" d="M770 135 704 152 673 171 582 184H770z"/>
+ <path fill="#112e46" d="M769 80l-12 38 6-5-12 32 8-4-24 43h35zm-38 34-7 28 4-1-11 24 8-5-10 24h28l-11-28 8 6-9-23 5 2z"/>
+ <path d="M0 0h770v184H0z" filter="url(#grain)" opacity=".14" style="mix-blend-mode:multiply"/>
+</svg>

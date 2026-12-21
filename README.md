@@ -1,6 +1,6 @@
 # Cloudflare Telegram Bot
 
-Cloudflare Workers, Telegraf and a TypeScript admin console for Telegram groups.
+Cloudflare Workers, Telegraf and a React admin console for Telegram groups.
 The support assistant uses the cloudflare_temp_email documentation and public issues.
 
 ## Setup and upgrades
@@ -118,6 +118,23 @@ On iPhone, add the site to the Home Screen first. The encrypted notification
 contains only a review ID. Failed deliveries do not remove reviews from the
 inbox. Expired subscriptions (404 or 410) are removed automatically.
 
+## Frontend development
+
+Run `pnpm run dev` to serve the built console with the local Worker on port
+8787. For live frontend updates, start `pnpm run dev:ui` in another terminal.
+Vite proxies `/admin` to the local Worker. Use test bot credentials in
+`.dev.vars` because initialization and review actions can contact Telegram.
+
+The React and TypeScript entry point is `frontend/src/main.tsx`. The pages in
+`frontend/src/pages` use Tailwind CSS and shadcn/ui components in
+`frontend/src/components/ui`. Vite bundles the app and emits the push service
+worker at `/sw.js`. The console uses hash links so notification links survive
+login and page reloads.
+
+Open **群聊记录 → 机器人回复** to see stored bot replies. The quoted text
+comes from the same bot and group and is available while the original
+message is retained. The filter includes both automatic and @mention replies.
+
 ## Architecture
 
 ```mermaid
@@ -138,7 +155,7 @@ flowchart LR
     T --> Issues[GitHub Issues]
     P -->|Reply| TG
     R --> Push[Web Push]
-    Push --> UI[TypeScript console]
+    Push --> UI[React and shadcn/ui console]
     UI --> A[Authenticated admin API]
     A --> D
     A --> R

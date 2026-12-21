@@ -114,7 +114,10 @@ admin.get("/list/:kind", async (c) => {
             CASE WHEN created>unixepoch()-86400 THEN body END AS body,
             CASE WHEN created>unixepoch()-86400 THEN reason END AS reason,
             CASE WHEN status='pending' AND created<=unixepoch()-86400 THEN 'expired' ELSE status END AS state FROM reviews`,
-        messages: "SELECT scope,mid,title,sender,body,sent,reply,topic FROM messages WHERE body IS NOT NULL",
+        messages: `SELECT m.scope,m.mid,m.title,m.sender,m.body,m.sent,m.reply,m.topic,
+            substr(parent.body,1,240) AS quote FROM messages m
+            LEFT JOIN messages parent ON parent.scope=m.scope AND parent.mid=m.reply
+            WHERE m.body IS NOT NULL`,
         verification: `SELECT bot_id||':'||chat_id AS scope,chat_id AS title,user_id AS sender,status AS state,
             updated_at AS sent, message_id AS mid FROM verifications`,
     };
@@ -125,6 +128,9 @@ admin.get("/list/:kind", async (c) => {
     const offset = Math.max(0, Number.parseInt(c.req.query("offset") || "0") || 0);
     let sql = "SELECT * FROM (" + queries[kind] + ") WHERE 1";
     const args: string[] = [];
+    const author = c.req.query("author");
+    if (kind === "messages" && author === "bot") sql += " AND sender='Bot'";
+    if (kind === "messages" && author === "human") sql += " AND sender!='Bot'";
     if (state && kind !== "messages") {
         sql += " AND state=?";
         args.push(state);
