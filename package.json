@@ -1,5 +1,6 @@
 {
   "scripts": {
+    "test": "node --test tests/*.test.mjs",
     "check": "tsc --noEmit && tsc -p frontend --noEmit",
     "build:ui": "vite build --config frontend/vite.config.mts",
     "build": "pnpm run build:ui && wrangler deploy --dry-run --minify src/index.ts",

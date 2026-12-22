@@ -1,0 +1,135 @@
+import { Hono } from "hono";
+import type { HonoCustomType } from "../type";
+import { membership, remove, retryRemoval, selection, target, type Review } from "./moderation";
+import { history, mask } from "../messages/store";
+import { classify } from "../moderation";
+import { resolveScope } from "../utils";
+
+export const reviews = new Hono<HonoCustomType>();
+
+reviews.post("/messages/classify", async (c) => {
+    const input = await c.req.json<{ scope: string; mid: number }>().catch(() => null);
+    if (
+        typeof input?.scope !== "string" ||
+        !/^\d+:-\d+$/.test(input.scope) ||
+        !Number.isSafeInteger(input.mid) ||
+        input.mid <= 0
+    )
+        return c.text("Invalid message", 400);
+    const { scope, mid } = input;
+    const env = c.env;
+    const access = resolveScope(env, scope);
+    if (!access?.moderate) return c.text("Moderation unavailable", 403);
+    const body = await env.DB.prepare("SELECT body FROM messages WHERE scope=? AND mid=? AND sender!='Bot'")
+        .bind(scope, mid)
+        .first<string>("body");
+    if (!body) return c.text("Message unavailable", 404);
+    const recent = access.keep ? await history(env.DB, scope, mid, 5) : [];
+    const result = await classify(env, body, recent).catch(() => null);
+    if (!result) return c.text("Classification unavailable", 502);
+    const { kind, confidence, reason } = result;
+    return c.json({ kind, confidence, reason: mask(reason).slice(0, 240) });
+});
+
+reviews.post("/reviews/:id/score", async (c) => {
+    const id = c.req.param("id");
+    const env = c.env;
+    const r = await env.DB.prepare(
+        `SELECT scope,mid,body FROM reviews WHERE id=? AND status='pending'
+         AND confidence IS NULL AND created>unixepoch()-86400`,
+    )
+        .bind(id)
+        .first<{ scope: string; mid: number; body: string }>();
+    if (!r?.body) return c.text("Review changed", 409);
+    const access = resolveScope(env, r.scope);
+    if (!access?.moderate) return c.text("Moderation unavailable", 403);
+    const recent = access.keep ? await history(env.DB, r.scope, r.mid, 5) : [];
+    const result = await classify(env, r.body, recent).catch(() => null);
+    if (!result) return c.text("Classification unavailable", 502);
+    const { kind, confidence } = result;
+    const saved = await env.DB.prepare(
+        `UPDATE reviews SET confidence=?,rescored_kind=? WHERE id=? AND status='pending'
+         AND confidence IS NULL AND created>unixepoch()-86400`,
+    )
+        .bind(confidence, kind, id)
+        .run();
+    if (!saved.meta.changes) return c.text("Review changed", 409);
+    return c.json({ kind, confidence });
+});
+
+reviews.get("/reviews/:id", async (c) => {
+    const r = await c.env.DB.prepare("SELECT *,created AS sent,status AS state FROM reviews WHERE id=?")
+        .bind(c.req.param("id"))
+        .first<Review>();
+    if (!r || r.created <= Date.now() / 1000 - 86400) return c.text("Review expired", 410);
+    const { user_id, ...review } = r;
+    const context = await history(c.env.DB, r.scope, r.mid, 4);
+    if (r.status !== "pending") return c.json({ ...review, context });
+    const { ids, version } = await selection(c.env.DB, r);
+    const canBan = !!(await target(c.env, r));
+    return c.json({ ...review, context, removal: { count: ids.length, version, canBan } });
+});
+
+reviews.get("/reviews/:id/member", async (c) => {
+    const r = await c.env.DB.prepare("SELECT * FROM reviews WHERE id=? AND created>unixepoch()-86400")
+        .bind(c.req.param("id"))
+        .first<Review>();
+    if (!r) return c.text("Review expired", 410);
+    const member = await membership(c.env, r);
+    return member ? c.json(member) : c.text("Member unavailable", 403);
+});
+
+reviews.post("/reviews/:id/retry", async (c) => {
+    const input = await c.req.json<{ ids: number[]; ban: boolean }>().catch(() => null);
+    if (
+        !input ||
+        typeof input.ban !== "boolean" ||
+        !Array.isArray(input.ids) ||
+        !input.ids.length ||
+        input.ids.length > 20 ||
+        !input.ids.every((id) => Number.isSafeInteger(id) && id > 0)
+    )
+        return c.text("Invalid selection", 400);
+    const r = await c.env.DB.prepare(
+        "SELECT * FROM reviews WHERE id=? AND status='deleted' AND created>unixepoch()-86400",
+    )
+        .bind(c.req.param("id"))
+        .first<Review>();
+    if (!r || !input.ids.includes(r.mid)) return c.text("Review changed", 409);
+    const result = await retryRemoval(c.env, r, input.ids, input.ban);
+    if (!result) return c.text("Invalid targets", 409);
+    const ok = (!input.ban || result.member?.permanent) && !result.failed.length;
+    return c.json({ ...result, ok: !!ok }, ok ? 200 : 502);
+});
+
+reviews.post("/reviews/:id", async (c) => {
+    const id = c.req.param("id");
+    const input = await c.req.json<{ action: string; version?: string; ban?: boolean }>().catch(() => null);
+    if (!input) return c.text("Invalid action", 400);
+    const { action, version, ban } = input;
+    if (ban !== undefined && typeof ban !== "boolean") return c.text("Invalid ban", 400);
+    if (version !== undefined && (typeof version !== "string" || !/^[a-f0-9]{64}$/.test(version)))
+        return c.text("Invalid selection", 400);
+    if ((ban && !version) || (action !== "deleted" && (version || ban))) return c.text("Invalid action", 400);
+    if (!["ignored", "mistake", "deleted"].includes(action)) return c.text("Invalid action", 400);
+    const db = c.env.DB;
+    const r = await db
+        .prepare(
+            `UPDATE reviews SET status=?,modified=unixepoch() WHERE id=? AND status='pending'
+        AND created>unixepoch()-86400 AND NOT EXISTS (SELECT 1 FROM messages m
+            WHERE m.scope=reviews.scope AND m.mid=reviews.mid AND m.rev>reviews.rev) RETURNING *`,
+        )
+        .bind(action === "deleted" ? "deleting" : action, id)
+        .first<Review>();
+    if (!r) return c.text("Review changed", 409);
+    if (action !== "deleted") return c.json({ ok: true });
+    const status = await remove(c.env, r, version, ban).catch(() => 502 as const);
+    if (status !== 200) {
+        await db
+            .prepare("UPDATE reviews SET status='pending' WHERE id=? AND status='deleting'")
+            .bind(id)
+            .run();
+        return c.text("Moderation failed", status);
+    }
+    return c.json({ ok: true });
+});

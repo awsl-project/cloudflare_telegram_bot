@@ -1,3 +1,4 @@
+import { modelId } from "../utils";
 import type { Bindings } from "../type";
 import { mask, type Incoming } from "../messages/store";
 import { notify } from "./push";
@@ -11,7 +12,7 @@ export async function classify(env: Bindings, body: string, recent: Incoming[]):
         signal: AbortSignal.timeout(12000),
         headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
         body: JSON.stringify({
-            model: env.OPENAI_MODEL || "gpt-4o-mini",
+            model: modelId(env),
             response_format: { type: "json_object" },
             messages: [
                 {

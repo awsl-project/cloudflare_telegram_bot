@@ -1,6 +1,6 @@
 import type { Telegraf } from "telegraf";
 import type { Bindings } from "../type";
-import { chatIds } from "../utils";
+import { groupAccess } from "../utils";
 import { mask, record, sender } from "./store";
 
 export function registerMessages(bot: Telegraf, env: Bindings) {
@@ -8,10 +8,7 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
         const m = ctx.message ?? ctx.editedMessage;
         if (!m || !["group", "supergroup"].includes(m.chat.type) || !m.from || m.from.is_bot) return next();
         const chat = String(m.chat.id);
-        const keep = chatIds(env.CONTEXT_CHAT_IDS).has(chat);
-        const moderate = chatIds(env.MODERATION_CHAT_IDS).has(chat);
-        const auto = chatIds(env.AUTO_REPLY_CHAT_IDS).has(chat);
-        const ai = chatIds(env.AI_CHAT_IDS).has(chat);
+        const { keep, moderate, auto, ai } = groupAccess(env, chat);
         if (!keep && !moderate && !auto && !ai) return next();
         const text = "text" in m ? m.text : "caption" in m ? (m.caption ?? "") : "";
         const entities = "entities" in m ? m.entities : "caption_entities" in m ? m.caption_entities : [];

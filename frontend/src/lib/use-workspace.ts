@@ -1,0 +1,89 @@
+import { useEffect, useEffectEvent, useState, useRef } from "react";
+import { toast } from "sonner";
+import { api, type Summary } from "./api";
+
+export function useWorkspace() {
+  const [summary, setSummary] = useState<Summary | null>();
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [version, setVersion] = useState(0);
+  const [route, setRoute] = useState(location.hash);
+  const [page] = route.slice(1).split("/");
+  const seq = useRef(0);
+  async function refresh(reload = false) {
+    const n = ++seq.current;
+    setLoading(true);
+    try {
+      const s = await api<Summary>("summary");
+      if (n !== seq.current) return;
+      setSummary(s);
+      setError("");
+      if (reload) setVersion((v) => v + 1);
+    } catch (e) {
+      if (n !== seq.current) return;
+      const msg = (e as Error).message;
+      if (summary) toast.error(msg);
+      else {
+        setSummary(null);
+        setError(msg);
+      }
+    } finally {
+      if (n === seq.current) setLoading(false);
+    }
+  }
+  const reload = useEffectEvent(() => {
+    void refresh(true);
+  });
+  useEffect(() => {
+    const signout = () => {
+      seq.current++;
+      setLoading(false);
+      setSummary(null);
+      setOpen(false);
+      setError("");
+    };
+    const navigate = () => {
+      setRoute(location.hash);
+      setOpen(false);
+    };
+    const message = (e: MessageEvent) => {
+      if (!/^#(devices|reviews\/[a-f0-9-]{36})$/.test(e.data?.hash)) return;
+      if (location.hash === e.data.hash) reload();
+      else location.hash = e.data.hash;
+    };
+    window.addEventListener("hashchange", navigate);
+    window.addEventListener("unauthorized", signout);
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker
+        .register(import.meta.env.DEV ? "/src/sw.ts" : "/sw.js", {
+          scope: "/",
+          type: import.meta.env.DEV ? "module" : "classic",
+        })
+        .catch(() => toast.error("推送服务注册失败"));
+      navigator.serviceWorker.addEventListener("message", message);
+    }
+    sessionStorage.removeItem("admin_secret");
+    void refresh();
+    return () => {
+      window.removeEventListener("hashchange", navigate);
+      window.removeEventListener("unauthorized", signout);
+      navigator.serviceWorker?.removeEventListener("message", message);
+    };
+  }, []);
+  useEffect(() => {
+    if (summary) void refresh();
+  }, [page]);
+  async function setup() {
+    setLoading(true);
+    try {
+      await api("setup", "POST");
+      location.hash = "settings";
+      await refresh();
+    } catch (e) {
+      toast.error((e as Error).message);
+      setLoading(false);
+    }
+  }
+  return { summary, loading, error, route, version, refresh, setup, open, setOpen };
+}

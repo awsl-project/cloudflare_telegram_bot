@@ -1,3 +1,5 @@
+import type { Item } from "../../../shared/admin";
+export type { Item, Summary, BotStatus } from "../../../shared/admin";
 export const date = (n: number) =>
   new Date(n * 1000).toLocaleString("zh-CN", {
     month: "2-digit",
@@ -6,35 +8,6 @@ export const date = (n: number) =>
     minute: "2-digit",
     hour12: false,
   });
-export type Summary = {
-  ready: boolean;
-  groups: { id: string; flags: boolean[] }[];
-  model: string;
-  pushKey?: string;
-  bot: string;
-  stats: { pending: number; removed: number; total: number; verifying: number };
-  activity: { hour: number; total: number }[];
-  devices: { id: string; device: string; created: number }[];
-  settings: { days: number; count: number; cooldown: number };
-};
-export type Item = {
-  id?: string;
-  scope: string;
-  mid: number;
-  title: string;
-  body: string | null;
-  sender: string;
-  state?: string;
-  sent: number;
-  reason?: string;
-  risk?: string;
-  confidence?: number | null;
-  rescored_kind?: "ad" | "scam" | "question" | "other" | null;
-  context?: Item[];
-  removal?: { count: number; version: string; canBan: boolean };
-  reply?: number;
-  quote?: string;
-};
 export function score(item: Item) {
   if (item.confidence == null) return "未评分";
   const labels = { ad: "广告", scam: "诈骗", question: "提问", other: "其他" };
@@ -65,15 +38,19 @@ export async function api<T = unknown>(
 ): Promise<T> {
   const headers: Record<string, string> = { "x-admin-ui": "1", "Content-Type": "application/json" };
   if (auth) headers["x-admin-auth"] = auth;
-  const r = await fetch("/admin/" + path, { method, headers, body: JSON.stringify(body), cache: "no-store" });
+  const r = await fetch("/admin/" + path, {
+    method,
+    headers,
+    body: JSON.stringify(body),
+    cache: "no-store",
+  });
   if (r.status === 401) {
     window.dispatchEvent(new Event("unauthorized"));
     throw new Error(auth ? "管理密钥有误，请重试。" : "请重新登录");
   }
   if (path === "commands" && r.status === 400)
     throw new Error("请检查命令名称、HTTPS 地址和 JSONPath 格式。");
-  if (path === "commands" && r.status === 409)
-    throw new Error("命令列表已更新，请刷新后重试。");
+  if (path === "commands" && r.status === 409) throw new Error("命令列表已更新，请刷新后重试。");
   if (path.startsWith("reviews/") && r.status === 403)
     throw new Error("无法确认发送者或没有操作权限，请核对群组与用户身份。");
   if (!r.ok)

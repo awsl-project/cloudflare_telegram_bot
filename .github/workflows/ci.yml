@@ -31,8 +31,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Type check
         run: pnpm run check
-      - name: Verify moderation actions
-        run: node --test tests/moderation.test.mjs
+      - name: Verify commands and moderation
+        run: pnpm test
       - name: Verify build
         run: |
           cp wrangler.toml.template wrangler.toml

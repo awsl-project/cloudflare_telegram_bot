@@ -1,0 +1,92 @@
+import { BellRing, MonitorSmartphone, Send } from "lucide-react";
+import { toast } from "sonner";
+import { api, date, type Summary } from "@/lib/api";
+import { supported, subscribe, unsubscribe } from "@/lib/push";
+import { Button } from "@/components/ui/button";
+import { Confirm, Empty, useTask } from "@/components/common";
+
+type Props = { summary: Summary; refresh: () => Promise<void> };
+export function Devices({ summary: s, refresh }: Props) {
+  const { run, busy } = useTask();
+  const hint = !s.pushKey
+    ? "请先配置 VAPID_KEYS 和 VAPID_SUBJECT。"
+    : !supported
+      ? "当前浏览器不支持 Web Push。iPhone 请先添加到主屏幕。"
+      : Notification.permission === "denied"
+        ? "请先在浏览器设置中允许通知。"
+        : "";
+  return (
+    <div className="wrap manage">
+      <h1>推送通知</h1>
+      <p className="lead">收到待审核消息时通知你，锁屏提醒将隐藏群名和消息原文。</p>
+      <section className="setting-row border-y">
+        <div>
+          <h2 className="flex items-center gap-2">
+            <BellRing size={18} />
+            本机通知
+          </h2>
+          <p>{hint || "iPhone 请先将此页面添加到主屏幕，再从主屏幕打开。"}</p>
+        </div>
+        <Button
+          disabled={!!hint || busy}
+          onClick={() =>
+            run(async () => {
+              await subscribe(s.pushKey!);
+              await refresh();
+              toast.success("已开启通知，可发送测试");
+            })
+          }
+        >
+          开启通知
+        </Button>
+      </section>
+      <h2 className="mt-9 mb-3">
+        已订阅设备 <span className="ml-1 text-muted-foreground">{s.devices.length}</span>
+      </h2>
+      {s.devices.map((d) => (
+        <div key={d.id} className="setting-row border-b">
+          <div className="flex items-center gap-4">
+            <MonitorSmartphone className="text-muted-foreground" />
+            <div>
+              <h3>{d.device}</h3>
+              <p>{date(d.created)} 订阅</p>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              disabled={busy}
+              variant="outline"
+              onClick={() =>
+                run(async () => {
+                  await api("devices/" + d.id + "/test", "POST");
+                  toast.success("测试通知已发送");
+                })
+              }
+            >
+              <Send />
+              发送测试
+            </Button>
+            <Confirm
+              title="取消订阅？"
+              description="这台设备将停止接收审核提醒。"
+              action="取消订阅"
+              danger
+              onConfirm={() =>
+                run(async () => {
+                  await unsubscribe(d.id);
+                  await refresh();
+                  toast.success("已取消订阅");
+                })
+              }
+            >
+              <Button disabled={busy} variant="ghost">
+                取消订阅
+              </Button>
+            </Confirm>
+          </div>
+        </div>
+      ))}
+      {!s.devices.length && <Empty text="还没有订阅设备" icon={MonitorSmartphone} />}
+    </div>
+  );
+}

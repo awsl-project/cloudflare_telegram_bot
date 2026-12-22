@@ -1,6 +1,7 @@
+import type { Settings } from "../shared/admin";
 import { initVerification } from "./verification";
 
-export const defaults = { days: 30, count: 100000, cooldown: 60 };
+const defaults: Settings = { days: 30, count: 100000, cooldown: 60 };
 
 export async function setup(db: D1Database) {
     await initVerification(db);

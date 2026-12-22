@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { Telegram, TelegramError } from "telegraf";
 import type { Bindings } from "../type";
 import { sender } from "../messages/store";
-import { chatIds, getTelegramTokens } from "../utils";
+import { resolveScope } from "../utils";
 
 export type Review = {
     id: string;
@@ -45,10 +45,9 @@ export async function selection(db: D1Database, r: Review) {
 }
 
 function client(env: Bindings, r: Review) {
-    const [bot, chat] = r.scope.split(":");
-    const token = getTelegramTokens(env).find((t) => t.startsWith(bot + ":"));
-    if (!token || !chatIds(env.MODERATION_CHAT_IDS).has(chat)) return null;
-    return { api: new Telegram(token), chatId: Number(chat), botId: Number(bot) };
+    const access = resolveScope(env, r.scope);
+    if (!access?.moderate) return null;
+    return { api: new Telegram(access.token), chatId: Number(access.chat), botId: Number(access.bot) };
 }
 
 export async function membership(env: Bindings, r: Review, enforce = false): Promise<{ status: string; permanent: boolean } | null> {

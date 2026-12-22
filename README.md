@@ -13,6 +13,7 @@ pnpm install --frozen-lockfile
 cp wrangler.toml.template wrangler.toml  # new installations only
 # Edit wrangler.toml for your Worker, routes, bot name and model endpoint.
 pnpm run check
+pnpm test
 pnpm run build
 pnpm run deploy
 pnpm exec wrangler secret put TELEGRAM_BOT_TOKENS
@@ -46,6 +47,12 @@ Open **命令管理** to add, edit, disable or remove slash commands. The list i
 shared by all bots on the Worker. Only explicit slash commands trigger these
 requests. Pi has no access to them. `/start` displays the enabled commands
 and `/ping` remains a built-in health check.
+
+Initialization registers all Telegram webhooks, reads the current D1 catalog
+once, then sets each bot’s menu to `/start` followed by the enabled commands.
+The same list drives `/start`, explicit menu sync and command execution.
+An empty saved catalog leaves only `/start` on the menu. Saving commands
+synchronizes the menu directly without reinitializing the webhook.
 
 On first use, legacy `API_URL` and `MOYU_URL` seed the image and daily reminder
 commands in D1. Later edits, including an empty list, persist across deploys.
@@ -226,6 +233,9 @@ message is retained. The filter includes both automatic and @mention replies.
 flowchart LR
     TG[Telegram] --> W[Worker webhook]
     W --> V[Welcome and verification]
+    W -->|Slash command| Cfg[Enabled D1 commands]
+    Cfg -->|GET or POST| Hook[Configured webhook]
+    Hook -->|Text or photo| TG
     W --> M[Group message intake]
     V --> D[(D1)]
     M --> D
@@ -248,6 +258,10 @@ flowchart LR
     Cron[Scheduled cleanup] --> D
 ```
 
+- `shared/` defines the admin and command contracts, group feature order and
+  validation limits for the Worker and the console.
+- `src/commands/` separates D1 storage, Telegram registration, webhook
+  requests and admin endpoints. These commands stay outside the AI tool registry.
 - `frontend/src` contains the console, inbox, device management and service worker.
   `frontend/public` holds static assets. `pnpm run build:ui` emits `dist/`.
 - `src/messages` handles intake, masking and history. `src/database.ts` manages

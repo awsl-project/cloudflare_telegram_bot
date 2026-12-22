@@ -1,8 +1,7 @@
-import type { Bindings } from "../type";
+import type { Command } from "../../shared/commands";
 import { mask } from "../messages/store";
-import type { Command, Catalog } from "./types";
 
-function endpoint(value: string) {
+export function endpoint(value: string) {
     const url = new URL(value);
     const host = url.hostname.replace(/\.$/, "");
     if (
@@ -18,7 +17,7 @@ function endpoint(value: string) {
     return url;
 }
 
-function tokens(path: string) {
+export function tokens(path: string) {
     if (!path.startsWith("$") || path.length > 256) throw new Error("Invalid JSONPath");
     const parts: (string | number)[] = [];
     let rest = path.slice(1);
@@ -31,73 +30,6 @@ function tokens(path: string) {
         rest = rest.slice(match[0].length);
     }
     return parts;
-}
-
-export function validate(input: unknown): Command[] {
-    if (!Array.isArray(input) || input.length > 99) throw new Error("Invalid list");
-    const names = new Set(["start", "ping"]);
-    return input.map((row: Command) => {
-        const { command, description, enabled, url, method, passArgs = false, path = "", reply } = row;
-        if (
-            typeof command !== "string" ||
-            !/^[a-z0-9_]{1,32}$/.test(command) ||
-            names.has(command) ||
-            typeof description !== "string" ||
-            !description.trim() ||
-            description.length > 256 ||
-            typeof enabled !== "boolean" ||
-            typeof passArgs !== "boolean" ||
-            typeof url !== "string" ||
-            url.length > 2048 ||
-            typeof path !== "string" ||
-            (method !== "GET" && method !== "POST") ||
-            (reply !== "text" && reply !== "photo")
-        )
-            throw new Error("Invalid command");
-        names.add(command);
-        endpoint(url);
-        if (path) tokens(path);
-        return { command, description: description.trim(), enabled, url, method, passArgs, path, reply };
-    });
-}
-
-export async function catalog(env: Bindings): Promise<Catalog> {
-    const read = () => env.DB.prepare("SELECT value FROM settings WHERE id=2").first<string>("value");
-    const saved = await read();
-    if (saved) return JSON.parse(saved);
-    const commands: Command[] = [];
-    const defaults = { method: "GET", enabled: true, passArgs: false } as const;
-    if (env.API_URL)
-        commands.push({
-            ...defaults,
-            command: "awsl",
-            description: "awsl 随机一图",
-            url: env.API_URL.replace(/\/$/, "") + "/v2/random",
-            path: "$",
-            reply: "photo",
-        });
-    if (env.MOYU_URL)
-        commands.push({
-            ...defaults,
-            command: "moyuban",
-            description: "摸鱼办提醒",
-            url: env.MOYU_URL,
-            path: "",
-            reply: "text",
-        });
-    const initial = { version: crypto.randomUUID(), commands };
-    const created = await env.DB.prepare("INSERT OR IGNORE INTO settings(id,value) VALUES(2,?)")
-        .bind(JSON.stringify(initial))
-        .run();
-    if (created.meta.changes) return initial;
-    return JSON.parse((await read())!);
-}
-
-export function menu(commands: Command[]) {
-    return [
-        { command: "start", description: "开始使用" },
-        ...commands.filter((c) => c.enabled).map(({ command, description }) => ({ command, description })),
-    ];
 }
 
 export async function invoke(command: Command, payload: string) {

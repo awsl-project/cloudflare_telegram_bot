@@ -21,7 +21,7 @@ app.post("/telegram/webhook/:token_index", async (c) => {
     if (!token || c.req.header("X-Telegram-Bot-Api-Secret-Token") !== webhookSecret(token)) {
         return c.text("Unauthorized", 401);
     }
-    await newTelegramBot(c, token).handleUpdate(await c.req.json<Update>());
+    await newTelegramBot(c.env, token).handleUpdate(await c.req.json<Update>());
     return c.body(null);
 });
 

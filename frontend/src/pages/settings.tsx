@@ -1,19 +1,8 @@
 import { useState, type FormEvent } from "react";
-import {
-  BellRing,
-  Check,
-  CircleMinus,
-  MonitorSmartphone,
-  RefreshCw,
-  Send,
-  UsersRound,
-  ShieldCheck,
-  Radio,
-  Cpu,
-} from "lucide-react";
+import { RefreshCw, ShieldCheck, Radio, Cpu } from "lucide-react";
 import { toast } from "sonner";
-import { api, date, type Summary } from "@/lib/api";
-import { supported, subscribe, unsubscribe } from "@/lib/push";
+import { api, type Summary, type BotStatus } from "@/lib/api";
+import { settingLimits } from "../../../shared/admin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -30,153 +19,11 @@ import {
 import { Confirm, Empty, useTask } from "@/components/common";
 
 type Props = { summary: Summary; refresh: () => Promise<void> };
-export function Groups({ summary: s }: Pick<Props, "summary">) {
-  const features = ["双语欢迎", "入群验证", "聊天记录", "@ 答疑", "自动答疑", "广告审核"];
-  return (
-    <div className="wrap">
-      <h1>群组管理</h1>
-      <p className="lead">共 {s.groups.length} 个群组。各项功能通过独立的群组白名单启用。</p>
-      {!s.groups.length ? (
-        <Empty icon={UsersRound} text="还没有配置群组" />
-      ) : (
-        <div className="divide-y border-y">
-          {s.groups.map((g) => (
-            <div className="grid items-center gap-5 py-6 xl:grid-cols-[minmax(200px,1fr)_2fr]" key={g.id}>
-              <div className="flex items-center gap-3">
-                <span className="grid size-10 place-items-center rounded-full bg-muted">
-                  <UsersRound size={18} />
-                </span>
-                <b>{g.id}</b>
-              </div>
-              <div className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
-                {features.map((f, i) => (
-                  <span className="flex items-center gap-2" key={f}>
-                    {g.flags[i] ? (
-                      <Check className="size-4 text-emerald-600" aria-label="已开启" />
-                    ) : (
-                      <CircleMinus className="size-4 text-muted-foreground" aria-label="未开启" />
-                    )}
-                    {f}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-      <p className="lead">
-        如需调整，请更新对应的 GitHub Actions 或 Worker
-        Secret。启用入群验证的群组会合并发送欢迎消息和验证按钮。
-      </p>
-    </div>
-  );
-}
-
-export function Devices({ summary: s, refresh }: Props) {
-  const { run, busy } = useTask();
-  const hint = !s.pushKey
-    ? "请先配置 VAPID_KEYS 和 VAPID_SUBJECT。"
-    : !supported
-      ? "当前浏览器不支持 Web Push。iPhone 请先添加到主屏幕。"
-      : Notification.permission === "denied"
-        ? "请先在浏览器设置中允许通知。"
-        : "";
-  return (
-    <div className="wrap manage">
-      <h1>推送通知</h1>
-      <p className="lead">收到待审核消息时通知你，锁屏提醒将隐藏群名和消息原文。</p>
-      <section className="setting-row border-y">
-        <div>
-          <h2 className="flex items-center gap-2">
-            <BellRing size={18} />
-            本机通知
-          </h2>
-          <p>{hint || "iPhone 请先将此页面添加到主屏幕，再从主屏幕打开。"}</p>
-        </div>
-        <Button
-          disabled={!!hint || busy}
-          onClick={() =>
-            run(async () => {
-              await subscribe(s.pushKey!);
-              await refresh();
-              toast.success("已开启通知，可发送测试");
-            })
-          }
-        >
-          开启通知
-        </Button>
-      </section>
-      <h2 className="mt-9 mb-3">
-        已订阅设备 <span className="ml-1 text-muted-foreground">{s.devices.length}</span>
-      </h2>
-      {s.devices.map((d) => (
-        <div key={d.id} className="setting-row border-b">
-          <div className="flex items-center gap-4">
-            <MonitorSmartphone className="text-muted-foreground" />
-            <div>
-              <h3>{d.device}</h3>
-              <p>{date(d.created)} 订阅</p>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              disabled={busy}
-              variant="outline"
-              onClick={() =>
-                run(async () => {
-                  await api("devices/" + d.id + "/test", "POST");
-                  toast.success("测试通知已发送");
-                })
-              }
-            >
-              <Send />
-              发送测试
-            </Button>
-            <Confirm
-              title="取消订阅？"
-              description="这台设备将停止接收审核提醒。"
-              action="取消订阅"
-              danger
-              onConfirm={() =>
-                run(async () => {
-                  await unsubscribe(d.id);
-                  await refresh();
-                  toast.success("已取消订阅");
-                })
-              }
-            >
-              <Button disabled={busy} variant="ghost">
-                取消订阅
-              </Button>
-            </Confirm>
-          </div>
-        </div>
-      ))}
-      {!s.devices.length && <Empty text="还没有订阅设备" icon={MonitorSmartphone} />}
-    </div>
-  );
-}
-
-type BotStatus = {
-  info: {
-    url: string;
-    pending_update_count: number;
-    last_error_date?: number;
-    last_error_message?: string;
-    allowed_updates?: string[];
-  };
-  commands: { command: string }[];
-  verification?: {
-    configured: number;
-    ready: number;
-    publicGroups?: { username: string; canDeleteMessages: boolean }[];
-  };
-};
 type Prefs = Summary["settings"];
 const fields = [
-  ["days", "保留天数", "D1 聊天记录的最长保留时间，0 表示不限。", 3650, "天"],
-  ["count", "每群消息上限", "超限时从最早的消息开始清理，0 表示不限。", 1000000, "条"],
-  ["cooldown", "自动答疑间隔", "仅影响没有 @ 机器人的主动回复。", 86400, "秒"],
+  ["days", "保留天数", "D1 聊天记录的最长保留时间，0 表示不限。", settingLimits.days, "天"],
+  ["count", "每群消息上限", "超限时从最早的消息开始清理，0 表示不限。", settingLimits.count, "条"],
+  ["cooldown", "自动答疑间隔", "仅影响没有 @ 机器人的主动回复。", settingLimits.cooldown, "秒"],
 ] as const;
 
 export function Settings({ summary: s, refresh }: Props) {
@@ -214,7 +61,7 @@ export function Settings({ summary: s, refresh }: Props) {
         <div className="setting-row">
           <div>
             <h3>Webhook 和命令</h3>
-            <p>手动初始化会更新订阅、命令菜单，并解除已停用群组的验证禁言。</p>
+            <p>注册 Webhook 后，按当前启用的命令同步菜单，并解除已停用群组的验证禁言。</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button disabled={busy} variant="outline" onClick={() => run(check)}>
@@ -256,7 +103,8 @@ export function Settings({ summary: s, refresh }: Props) {
             )}
             {v?.publicGroups?.map((g) => (
               <p key={g.username} className="flex flex-wrap items-center gap-2">
-                <ShieldCheck size={15} />@{g.username} · {g.canDeleteMessages ? "有删除权限" : "缺少删除权限"}
+                <ShieldCheck size={15} />@{g.username} ·{" "}
+                {g.canDeleteMessages ? "有删除权限" : "缺少删除权限"}
               </p>
             ))}
             {info.last_error_message && (
