@@ -4,19 +4,6 @@ import { notify } from "./push";
 
 export type Decision = { kind: "ad" | "scam" | "question" | "other"; confidence: number; reason: string };
 
-export function candidates(body: string) {
-    const text = body.normalize("NFKC").replace(/[\u200b-\u200f\ufeff]/g, "");
-    return {
-        ad: /https?:|www\.|[\w-]+\.[a-z]{2,}|@[a-z\d_]{4,}|私聊|加群|联系|返利|免费领|代[购充理]|博彩|赌场|賭|兼职|招聘|赚钱|日赚|引流|推广|抽奖|优惠|出售|低价|批发|福利|接单|买卖|加[微群我]|带单|usdt|crypto|casino|airdrop|earn|promo|dm me|buy now|join now|\d{8,}/i.test(
-            text,
-        ),
-        question:
-            /[?？]|怎么|怎样|报错|不能|配置不|解决|不工作|没反应|未收到|不出来|求助|失败|无法|收不到|为什么|如何|请问|有人|哪里|有没有|不行|不生效|不成功|error|fail|help|doesn't|cannot|how to/i.test(
-                text,
-            ),
-    };
-}
-
 export async function classify(env: Bindings, body: string, recent: Incoming[]): Promise<Decision> {
     const r = await fetch(env.OPENAI_API_URL.replace(/\/$/, "") + "/v1/chat/completions", {
         method: "POST",

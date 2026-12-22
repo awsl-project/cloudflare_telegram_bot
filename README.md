@@ -69,8 +69,13 @@ or disable privacy mode via BotFather and re-add it. Grant delete permission
 for approved removals. Only incoming group text and captions are processed.
 There is no Telegram history import, image analysis or private chat memory.
 
-Local rules select candidates for model classification. A suspected ad takes
-priority over answering. The model cannot delete anything. An administrator
+With moderation enabled, the model classifies every new or edited member
+message with text or a caption, including commands and @mentions. Automatic
+replies also use model classification for new non-command messages, even
+without a question mark. When both features are enabled they share one
+classification. Model usage grows with message volume.
+
+A suspected ad takes priority over answering. The model cannot delete anything. An administrator
 must confirm deletion in **消息审核**. Edits received before approval invalidate
 pending reviews. Concurrent decisions claim the same review only once.
 Classification can miss ads or flag legitimate messages. If the model fails,
@@ -80,8 +85,9 @@ automatic replies and new review alerts can be skipped.
 
 Inform members before enabling collection. Sender aliases are scoped to a bot
 and group. Common credentials and email addresses are masked on a best-effort
-basis. Text may still contain sensitive data. Classification and replies send
-selected messages to the configured model. Issue queries go to GitHub.
+basis. Text may still contain sensitive data. The classifier receives the
+current message and up to five earlier messages when history is enabled.
+Replies can use additional context. Issue queries go to GitHub.
 
 D1 retains up to 100,000 messages per bot and group for up to 30 days by
 default. Adjust either limit in **系统设置**. Zero disables that limit.
@@ -145,10 +151,10 @@ flowchart LR
     V --> D[(D1)]
     M --> D
     M --> G[GroupAgent Durable Object]
-    G --> C[Classify candidates]
+    G --> C[Classify group messages]
     C -->|Possible spam| R[Review queue in D1]
-    C -->|Relevant question| P[Pi Durable]
-    G -->|Direct mention| P
+    C -->|Relevant question or direct mention| P[Pi Durable]
+    G -->|Mention-only mode| P
     P --> T[Seven read-only tools]
     T --> D
     T --> Wiki[Project Wiki]
@@ -172,7 +178,7 @@ flowchart LR
   group. `search_wiki` ranks selected Chinese guide pages and fetches up to five.
   `read_wiki` reads a guide by path. `search_issues` and `read_issue` access only
   the public cloudflare_temp_email repository.
-- `src/moderation` classifies candidates, creates reviews and sends notifications.
+- `src/moderation` classifies messages, creates reviews and sends notifications.
   `src/admin` handles login, admin queries and approval actions.
 
 ## Group welcome and verification

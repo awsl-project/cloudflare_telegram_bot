@@ -1,7 +1,6 @@
 import type { Telegraf } from "telegraf";
 import type { Bindings } from "../type";
 import { chatIds } from "../utils";
-import { candidates } from "../moderation";
 import { mask, record, sender } from "./store";
 
 export function registerMessages(bot: Telegraf, env: Bindings) {
@@ -42,18 +41,16 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
             reply: "reply_to_message" in m ? (m.reply_to_message?.message_id ?? null) : null,
             topic: m.is_topic_message ? (m.message_thread_id ?? null) : null,
         };
-        const flags = candidates(body.replaceAll(new RegExp(username, "gi"), ""));
-        const automatic = auto && !ctx.editedMessage && flags.question && !text.startsWith("/");
-        const suspicious =
-            moderate && (flags.ad || !!entities?.some((e) => e.type === "text_link" || e.type === "url"));
-        if (!keep && !suspicious && !mention && !automatic && !ctx.editedMessage) return next();
+        const automatic = auto && !ctx.editedMessage && !text.startsWith("/");
+        const enqueue = moderate || mention || automatic;
+        if (!keep && !enqueue && !ctx.editedMessage) return next();
         const fresh = await record(env.DB, input, keep);
-        if (fresh && body && (mention || automatic || suspicious)) {
+        if (fresh && body && enqueue) {
             await env.AGENT.getByName(scope).enqueue({
                 ...input,
                 mention,
                 automatic,
-                moderate: suspicious,
+                moderate,
                 received: Date.now(),
             });
         }

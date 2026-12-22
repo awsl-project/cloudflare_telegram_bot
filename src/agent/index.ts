@@ -75,7 +75,7 @@ export class GroupAgent extends DurableObject<Bindings> {
         const auto = m.automatic && chatIds(env.AUTO_REPLY_CHAT_IDS).has(chat);
         const moderate = m.moderate && chatIds(env.MODERATION_CHAT_IDS).has(chat);
         const recent = keep ? await history(env.DB, m.scope, m.mid, 20) : [];
-        if (moderate || (auto && !mention)) {
+        if (moderate || auto) {
             const result = await classify(env, m.body, recent).catch(() => classify(env, m.body, recent));
             if (result.kind === "ad" || result.kind === "scam") {
                 if (moderate && result.confidence >= 0.8) await report(env, m, result);
