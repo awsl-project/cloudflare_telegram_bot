@@ -4,7 +4,8 @@ import { createHash } from "node:crypto";
 import type { HonoCustomType } from "../type";
 import { getTelegramTokens, chatIds, webhookSecret } from "../utils";
 import { setup, settings, defaults } from "../database";
-import { history } from "../messages/store";
+import { history, mask } from "../messages/store";
+import { classify } from "../moderation";
 import { newTelegramBot, initTelegramBotCommands } from "../telegram";
 import { releaseDisabledGroups, verificationStatus } from "../verification";
 import { notify, validSubscription, vapid } from "../moderation/push";
@@ -146,6 +147,32 @@ admin.get("/list/:kind", async (c) => {
         .bind(...args, offset)
         .all();
     return c.json(rows.results);
+});
+
+admin.post("/messages/classify", async (c) => {
+    const input = await c.req.json<{ scope: string; mid: number }>().catch(() => null);
+    if (
+        typeof input?.scope !== "string" ||
+        !/^\d+:-\d+$/.test(input.scope) ||
+        !Number.isSafeInteger(input.mid) ||
+        input.mid <= 0
+    )
+        return c.text("Invalid message", 400);
+    const { scope, mid } = input;
+    const [bot, chat] = scope.split(":");
+    const env = c.env;
+    const token = getTelegramTokens(env).find((t) => t.startsWith(bot + ":"));
+    if (!token || !chatIds(env.MODERATION_CHAT_IDS).has(chat))
+        return c.text("Moderation unavailable", 403);
+    const body = await env.DB.prepare("SELECT body FROM messages WHERE scope=? AND mid=? AND sender!='Bot'")
+        .bind(scope, mid)
+        .first<string>("body");
+    if (!body) return c.text("Message unavailable", 404);
+    const recent = chatIds(env.CONTEXT_CHAT_IDS).has(chat) ? await history(env.DB, scope, mid, 5) : [];
+    const result = await classify(env, body, recent).catch(() => null);
+    if (!result) return c.text("Classification unavailable", 502);
+    const { kind, confidence, reason } = result;
+    return c.json({ kind, confidence, reason: mask(reason).slice(0, 240) });
 });
 
 type Review = { scope: string; mid: number; rev: number; status: string; created: number };

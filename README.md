@@ -81,6 +81,13 @@ pending reviews. Concurrent decisions claim the same review only once.
 Classification can miss ads or flag legitimate messages. If the model fails,
 automatic replies and new review alerts can be skipped.
 
+To rerun classification, send an authenticated `POST /admin/messages/classify`
+with the JSON fields `scope` and `mid` from `GET /admin/list/messages`. The bot
+and group must still have moderation enabled. This uses the retained member
+message and available earlier context with the current model. It returns
+`kind`, `confidence` and `reason` without creating a review, sending a push
+notification or contacting Telegram.
+
 ### Context and retention
 
 Inform members before enabling collection. Sender aliases are scoped to a bot
