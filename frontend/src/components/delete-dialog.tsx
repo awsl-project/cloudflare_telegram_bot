@@ -99,7 +99,7 @@ export function DeleteDialog({
             onChange={setAll}
             hint={
               ban
-                ? "封禁会同时清除该用户在本群的历史消息。"
+                ? `将删除近 48 小时内已记录的 ${removal?.count ?? 1} 条消息，并请求 Telegram 清理更早的发言。`
                 : `最近 48 小时内机器人记录的 ${removal?.count ?? 1} 条消息，包含正常发言。`
             }
           />

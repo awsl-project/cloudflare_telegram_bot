@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { remove, selection, target, type Review } from "./moderation";
+import { membership, remove, retryRemoval, selection, target, type Review } from "./moderation";
 import { createHash } from "node:crypto";
 import type { HonoCustomType } from "../type";
 import { getTelegramTokens, chatIds, webhookSecret } from "../utils";
@@ -209,6 +209,30 @@ admin.get("/reviews/:id", async (c) => {
     const { ids, version } = await selection(c.env.DB, r);
     const canBan = !!(await target(c.env, r));
     return c.json({ ...review, context, removal: { count: ids.length, version, canBan } });
+});
+
+admin.get("/reviews/:id/member", async (c) => {
+    const r = await c.env.DB.prepare("SELECT * FROM reviews WHERE id=? AND created>unixepoch()-86400")
+        .bind(c.req.param("id"))
+        .first<Review>();
+    if (!r) return c.text("Review expired", 410);
+    const member = await membership(c.env, r);
+    return member ? c.json(member) : c.text("Member unavailable", 403);
+});
+
+admin.post("/reviews/:id/retry", async (c) => {
+    const input = await c.req.json<{ ids: number[]; ban: boolean }>().catch(() => null);
+    if (!input || typeof input.ban !== "boolean" || !Array.isArray(input.ids) ||
+        !input.ids.length || input.ids.length > 20 || !input.ids.every((id) => Number.isSafeInteger(id) && id > 0))
+        return c.text("Invalid selection", 400);
+    const r = await c.env.DB.prepare(
+        "SELECT * FROM reviews WHERE id=? AND status='deleted' AND created>unixepoch()-86400",
+    ).bind(c.req.param("id")).first<Review>();
+    if (!r || !input.ids.includes(r.mid)) return c.text("Review changed", 409);
+    const result = await retryRemoval(c.env, r, input.ids, input.ban);
+    if (!result) return c.text("Invalid targets", 409);
+    const ok = (!input.ban || result.member?.permanent) && !result.failed.length;
+    return c.json({ ...result, ok: !!ok }, ok ? 200 : 502);
 });
 
 admin.post("/reviews/:id", async (c) => {

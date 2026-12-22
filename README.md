@@ -101,8 +101,9 @@ conversation. The server rechecks the selection before sending batches to
 Telegram. Refresh if the set changed or a batch failed.
 
 **封禁用户** permanently bans the sender until an administrator unbans them.
-It also requests history removal via Telegram's `revoke_messages`, including
-messages outside the local batch window. The bot needs permission to restrict
+The bot verifies the permanent ban with Telegram and explicitly deletes the
+selected message IDs. It also requests history removal via `revoke_messages`.
+Removal outside the recorded 48-hour window cannot be independently verified. The bot needs permission to restrict
 members. Review responses use aliases. A flagged sender's Telegram ID is kept
 with the review until its 24-hour cleanup. For older reviews, the server can
 match a unique alias against the same group's verification records. If identity
