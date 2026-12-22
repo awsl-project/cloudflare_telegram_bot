@@ -9,8 +9,8 @@ export type Bindings = {
     VAPID_KEYS?: string;
     VAPID_SUBJECT?: string;
     // bindings
-    API_URL: string;
-    MOYU_URL: string;
+    API_URL?: string;
+    MOYU_URL?: string;
     BOT_NAME: string;
     OPENAI_API_URL: string;
     OPENAI_MODEL: string | undefined;

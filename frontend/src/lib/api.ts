@@ -70,6 +70,10 @@ export async function api<T = unknown>(
     window.dispatchEvent(new Event("unauthorized"));
     throw new Error(auth ? "管理密钥有误，请重试。" : "请重新登录");
   }
+  if (path === "commands" && r.status === 400)
+    throw new Error("请检查命令名称、HTTPS 地址和 JSONPath 格式。");
+  if (path === "commands" && r.status === 409)
+    throw new Error("命令列表已更新，请刷新后重试。");
   if (path.startsWith("reviews/") && r.status === 403)
     throw new Error("无法确认发送者或没有操作权限，请核对群组与用户身份。");
   if (!r.ok)

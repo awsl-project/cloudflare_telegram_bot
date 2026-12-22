@@ -40,6 +40,49 @@ and removes the old `/chatgpt` command from Telegram's menu. Run it manually
 after upgrading. CI never registers webhooks. Enable new group features only
 after the database is ready.
 
+## Webhook commands
+
+Open **命令管理** to add, edit, disable or remove slash commands. The list is
+shared by all bots on the Worker. Only explicit slash commands trigger these
+requests. Pi has no access to them. `/start` displays the enabled commands
+and `/ping` remains a built-in health check.
+
+On first use, legacy `API_URL` and `MOYU_URL` seed the image and daily reminder
+commands in D1. Later edits, including an empty list, persist across deploys.
+
+Use the same admin authentication as the console. `GET /admin/commands` returns
+a version and a list. Edit the list and send the **entire** object back with
+`PUT /admin/commands`. A stale version returns 409. Saving also updates the
+Telegram menu. If the result has `synced: false`, the configuration was saved.
+Retry with `POST /admin/commands/sync` or **同步菜单**.
+
+A single entry in the `commands` array can look like this.
+
+```json
+{
+  "command": "weather",
+  "description": "查询天气",
+  "enabled": true,
+  "url": "https://example.com/weather",
+  "method": "GET",
+  "passArgs": true,
+  "path": "$.data[0].summary",
+  "reply": "text"
+}
+```
+
+Use a trusted public HTTPS endpoint designed for public use. Any member can
+invoke the command. URLs are visible to administrators. Keep credentials out
+of them. Requests do not follow redirects and have a 10-second timeout and
+a 256 KiB response limit. GET appends `args` when nonempty and enabled.
+POST sends JSON with `command` and `args`. Leave `passArgs` off to keep user
+text out of requests. No group or sender metadata is sent.
+
+Leave `path` empty for plain text. The supported JSONPath subset reads one
+scalar using `$`, dotted keys, quoted bracket keys or array indices. Filters,
+wildcards and executable expressions are unsupported. Use `reply: "photo"`
+for an HTTPS image URL or `"text"` for a text reply.
+
 ## Group assistant and moderation
 
 Each capability has its own Worker secret. Enter numeric chat IDs separated by

@@ -1,24 +1,9 @@
-import { Telegraf, Context as TgContext } from "telegraf";
+import { Telegraf } from "telegraf";
 import { registerMessages } from "./messages/ingest";
 import { registerWelcome } from "./welcome";
-import { Context } from "hono";
-
-import { HonoCustomType } from "./type";
-
-const COMMANDS = [
-    {
-        command: "start",
-        description: "开始使用",
-    },
-    {
-        command: "awsl",
-        description: "awsl 随机一图",
-    },
-    {
-        command: "moyuban",
-        description: "摸鱼办提醒",
-    },
-];
+import type { Context } from "hono";
+import type { HonoCustomType } from "./type";
+import { catalog, invoke, menu } from "./commands";
 
 export function newTelegramBot(c: Context<HonoCustomType>, token: string): Telegraf {
     const bot = new Telegraf(token);
@@ -40,25 +25,20 @@ export function newTelegramBot(c: Context<HonoCustomType>, token: string): Teleg
 
     bot.command("ping", (ctx) => ctx.reply("pong"));
 
-    bot.command("start", (ctx) =>
-        ctx.reply("欢迎使用本机器人\n\n" + COMMANDS.map((c) => `/${c.command}: ${c.description}`).join("\n")),
-    );
-
-    const send_awsl = async (ctx: TgContext) => {
-        const res = await fetch(`${c.env.API_URL}/v2/random`);
-        return await ctx.reply(await res.text());
-    };
-    bot.command("awsl", send_awsl);
-
-    const send_moyu = async (ctx: TgContext) => {
-        const res = await fetch(c.env.MOYU_URL);
-        return await ctx.reply(await res.text());
-    };
-    bot.command("moyuban", send_moyu);
+    bot.command(/^[a-z0-9_]{1,32}$/, async (ctx) => {
+        const { commands } = await catalog(c.env);
+        if (ctx.command === "start")
+            return ctx.reply(
+                "欢迎使用本机器人\n\n" +
+                    menu(commands)
+                        .map((c) => `/${c.command}: ${c.description}`)
+                        .join("\n"),
+            );
+        const command = commands.find((row) => row.enabled && row.command === ctx.command);
+        if (!command) return;
+        const result = await invoke(command, ctx.payload);
+        return command.reply === "photo" ? ctx.replyWithPhoto(result) : ctx.reply(result);
+    });
 
     return bot;
-}
-
-export async function initTelegramBotCommands(bot: Telegraf) {
-    await bot.telegram.setMyCommands(COMMANDS);
 }

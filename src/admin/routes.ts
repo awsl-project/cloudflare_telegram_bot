@@ -6,11 +6,15 @@ import { getTelegramTokens, chatIds, webhookSecret } from "../utils";
 import { setup, settings, defaults } from "../database";
 import { history, mask } from "../messages/store";
 import { classify } from "../moderation";
-import { newTelegramBot, initTelegramBotCommands } from "../telegram";
+import { newTelegramBot } from "../telegram";
+import { commands } from "../commands/admin";
+import { catalog, menu } from "../commands";
 import { releaseDisabledGroups, verificationStatus } from "../verification";
 import { notify, validSubscription, vapid } from "../moderation/push";
 
 export const admin = new Hono<HonoCustomType>();
+
+admin.route("/commands", commands);
 
 admin.post("/setup", async (c) => {
     await setup(c.env.DB);
@@ -29,7 +33,7 @@ admin.post("/init", async (c) => {
             secret_token: webhookSecret(token),
             allowed_updates: ["message", "edited_message", "chat_member", "callback_query"],
         });
-        await initTelegramBotCommands(bot);
+        await bot.telegram.setMyCommands(menu((await catalog(c.env)).commands));
         await releaseDisabledGroups(c.env, bot.telegram);
     }
     return c.json({

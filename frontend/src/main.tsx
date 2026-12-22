@@ -6,6 +6,7 @@ import {
   Bell,
   Bot,
   ChevronRight,
+  SquareTerminal,
   Database,
   LayoutDashboard,
   LogOut,
@@ -27,6 +28,7 @@ import { Login } from "@/pages/login";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { IconButton, Loading, Brand } from "@/components/common";
+import { Commands } from "@/pages/commands";
 import { Overview } from "@/pages/overview";
 import { Inbox } from "@/pages/inbox";
 import { Devices, Groups, Settings } from "@/pages/manage";
@@ -38,6 +40,7 @@ const pages = {
   messages: ["群聊记录", MessagesSquare],
   verification: ["入群验证", UserRoundCheck],
   groups: ["群组管理", UsersRound],
+  commands: ["命令管理", SquareTerminal],
   devices: ["推送通知", Bell],
   settings: ["系统设置", Settings2],
 } as const;
@@ -244,6 +247,8 @@ function App() {
             <Overview summary={summary} version={version} />
           ) : page === "groups" ? (
             <Groups summary={summary} />
+          ) : page === "commands" ? (
+            <Commands key={version} />
           ) : page === "devices" ? (
             <Devices summary={summary} refresh={refresh} />
           ) : page === "settings" ? (
