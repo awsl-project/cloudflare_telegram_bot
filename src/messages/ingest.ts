@@ -51,6 +51,7 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
                 mention,
                 automatic,
                 moderate,
+                userId: moderate && !m.sender_chat ? m.from.id : undefined,
                 received: Date.now(),
             });
         }

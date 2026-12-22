@@ -29,6 +29,7 @@ export type Item = {
   reason?: string;
   risk?: string;
   context?: Item[];
+  removal?: { count: number; version: string; canBan: boolean };
   reply?: number;
   quote?: string;
 };
@@ -61,6 +62,8 @@ export async function api<T = unknown>(
     window.dispatchEvent(new Event("unauthorized"));
     throw new Error(auth ? "管理密钥有误，请重试。" : "请重新登录");
   }
+  if (path.startsWith("reviews/") && r.status === 403)
+    throw new Error("无法确认发送者或没有操作权限，请核对群组与用户身份。");
   if (!r.ok)
     throw new Error(
       r.status === 409
@@ -68,7 +71,7 @@ export async function api<T = unknown>(
         : r.status === 410
           ? "审核已过期。"
           : path.startsWith("reviews/") && r.status === 502
-            ? "删除失败，请检查机器人权限或原消息是否还在。"
+            ? "操作未全部完成，请刷新并检查群内消息和机器人权限。"
             : "请求失败（" + r.status + "），请检查服务配置。",
     );
   return (await r.json()) as T;

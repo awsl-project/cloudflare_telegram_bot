@@ -13,7 +13,7 @@ export async function setup(db: D1Database) {
         "CREATE INDEX IF NOT EXISTS messages_group ON messages(scope,sent)",
         `CREATE TABLE IF NOT EXISTS reviews (
             id TEXT PRIMARY KEY, scope TEXT NOT NULL, mid INTEGER, rev INTEGER, title TEXT,
-            sender TEXT, body TEXT, reason TEXT, risk TEXT, status TEXT DEFAULT 'pending',
+            sender TEXT, user_id INTEGER, body TEXT, reason TEXT, risk TEXT, status TEXT DEFAULT 'pending',
             created INTEGER, modified INTEGER DEFAULT (unixepoch()), UNIQUE(scope,mid,rev))`,
         "CREATE INDEX IF NOT EXISTS reviews_status ON reviews(status,created)",
         `CREATE TRIGGER IF NOT EXISTS outdated AFTER UPDATE OF rev ON messages WHEN NEW.rev > OLD.rev
@@ -22,6 +22,8 @@ export async function setup(db: D1Database) {
         `CREATE TABLE IF NOT EXISTS subscriptions (id TEXT PRIMARY KEY, device TEXT, data TEXT, created INTEGER DEFAULT (unixepoch()))`,
     ];
     await db.batch(sql.map((s) => db.prepare(s)));
+    if (!(await db.prepare("SELECT 1 FROM pragma_table_info('reviews') WHERE name='user_id'").first()))
+        await db.prepare("ALTER TABLE reviews ADD COLUMN user_id INTEGER").run();
 }
 
 export async function settings(db: D1Database): Promise<typeof defaults> {
@@ -35,7 +37,7 @@ export async function cleanup(db: D1Database) {
     const tasks = [
         db.prepare("UPDATE reviews SET status='expired' WHERE status='pending' AND created<=unixepoch()-86400"),
         db.prepare(
-            "UPDATE reviews SET body=NULL,reason=NULL WHERE body IS NOT NULL AND created<=unixepoch()-86400",
+            "UPDATE reviews SET body=NULL,reason=NULL,user_id=NULL WHERE body IS NOT NULL AND created<=unixepoch()-86400",
         ),
         db.prepare("DELETE FROM reviews WHERE created<=unixepoch()-90*86400"),
         db.prepare("DELETE FROM messages WHERE body IS NULL AND sent<=unixepoch()-86400"),

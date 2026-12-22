@@ -9,7 +9,6 @@ import {
   Flag,
   Search,
   ShieldAlert,
-  Trash2,
   UserRound,
   X,
 } from "lucide-react";
@@ -19,7 +18,8 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Confirm, Empty, Status, Loading, useTask } from "@/components/common";
+import { DeleteDialog } from "@/components/delete-dialog";
+import { Empty, Status, Loading, useTask } from "@/components/common";
 
 const tabs = {
   reviews: ["pending", "deleted", "ignored", "mistake", "all"],
@@ -50,10 +50,11 @@ function Detail({ item, onBack, onChange }: { item: Item; onBack: () => void; on
   const { busy, run } = useTask();
   const chat = item.scope.split(":")[1];
   const jump = /^-100\d+$/.test(chat) && item.mid ? "https://t.me/c/" + chat.slice(4) + "/" + item.mid : null;
-  function decide(action: string) {
+  function decide(action: string, version?: string, ban?: boolean) {
     void run(async () => {
-      await api("reviews/" + item.id, "POST", { action });
-      toast.success(action === "deleted" ? "已删除原消息" : action === "mistake" ? "已标记为误报" : "已忽略");
+      await api("reviews/" + item.id, "POST", { action, version, ban });
+      if (action === "deleted") toast.success(ban ? "已删除消息并封禁用户" : "已删除消息");
+      else toast.success(action === "mistake" ? "已标记为误报" : "已忽略");
       onChange();
     });
   }
@@ -149,18 +150,7 @@ function Detail({ item, onBack, onChange }: { item: Item; onBack: () => void; on
           <Button disabled={busy} variant="outline" onClick={() => decide("ignored")}>
             忽略
           </Button>
-          <Confirm
-            title="删除群内原消息？"
-            description="机器人将从 Telegram 群聊中删除这条消息，此操作无法撤销。"
-            action="确认删除"
-            danger
-            onConfirm={() => decide("deleted")}
-          >
-            <Button disabled={busy} variant="destructive">
-              <Trash2 />
-              删除消息
-            </Button>
-          </Confirm>
+          <DeleteDialog item={item} busy={busy} onDelete={(version, ban) => decide("deleted", version, ban)} />
         </footer>
       )}
     </div>

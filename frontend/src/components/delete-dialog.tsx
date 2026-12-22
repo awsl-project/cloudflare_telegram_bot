@@ -1,0 +1,133 @@
+import { useState } from "react";
+import { Check, Trash2 } from "lucide-react";
+import type { Item } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogTrigger,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from "@/components/ui/alert-dialog";
+
+function Option({
+  label,
+  checked,
+  disabled,
+  onChange,
+  hint,
+}: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (value: boolean) => void;
+  hint?: string;
+}) {
+  return (
+    <label className="flex min-h-14 cursor-pointer items-center gap-3 py-3 has-disabled:cursor-default">
+      <input
+        type="checkbox"
+        className="peer sr-only"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span className="grid size-5 shrink-0 place-items-center rounded-full border border-muted-foreground text-transparent peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-disabled:opacity-50">
+        <Check size={14} strokeWidth={3} />
+      </span>
+      <span className="min-w-0 text-sm font-medium break-words peer-disabled:text-muted-foreground">
+        {label}
+        {hint && (
+          <span className="mt-1 block text-xs leading-5 font-normal text-muted-foreground">{hint}</span>
+        )}
+      </span>
+    </label>
+  );
+}
+
+export function DeleteDialog({
+  item,
+  busy,
+  onDelete,
+}: {
+  item: Item;
+  busy: boolean;
+  onDelete: (version?: string, ban?: boolean) => void;
+}) {
+  const [current, setCurrent] = useState(true);
+  const [all, setAll] = useState(false);
+  const [ban, setBan] = useState(false);
+  const { removal } = item;
+  const count = all || ban ? removal?.count : 1;
+  return (
+    <AlertDialog
+      onOpenChange={(open) => {
+        if (!open) return;
+        setCurrent(true);
+        setAll(false);
+        setBan(false);
+      }}
+    >
+      <AlertDialogTrigger asChild>
+        <Button disabled={busy} variant="destructive">
+          <Trash2 />
+          删除消息
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent className="max-h-[90dvh] gap-3 overflow-y-auto sm:max-w-md">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{ban ? "删除消息并封禁用户" : `删除 ${count} 条消息`}</AlertDialogTitle>
+          <AlertDialogDescription className="break-all">
+            {item.title} · #{item.mid}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="divide-y border-y">
+          <Option
+            label="删除消息"
+            checked={current || all || ban}
+            disabled={all || ban}
+            onChange={setCurrent}
+          />
+          <Option
+            label={`删除 ${item.sender} 的全部消息`}
+            checked={all || ban}
+            disabled={ban || !removal}
+            onChange={setAll}
+            hint={
+              ban
+                ? "封禁会同时清除该用户在本群的历史消息。"
+                : `最近 48 小时内机器人记录的 ${removal?.count ?? 1} 条消息，包含正常发言。`
+            }
+          />
+          <Option
+            label="封禁用户"
+            checked={ban}
+            disabled={!removal?.canBan}
+            onChange={setBan}
+            hint={
+              !removal?.canBan
+                ? "无法确认该用户的身份。"
+                : ban
+                  ? "永久封禁，解封前无法重新加入本群。"
+                  : undefined
+            }
+          />
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel>取消</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={busy || !(current || all || ban)}
+            onClick={() => onDelete(all || ban ? removal?.version : undefined, ban)}
+          >
+            {ban ? "删除并封禁" : "删除"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

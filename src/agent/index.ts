@@ -18,7 +18,13 @@ import { history, mask, record, type Incoming } from "../messages/store";
 import { groupTools } from "./tools";
 import { classify, report } from "../moderation";
 
-export type Job = Incoming & { received: number; mention: boolean; moderate: boolean; automatic: boolean };
+export type Job = Incoming & {
+    received: number;
+    userId?: number;
+    mention: boolean;
+    moderate: boolean;
+    automatic: boolean;
+};
 const instructions = `You are the group support assistant for cloudflare_temp_email. Answer the current speaker concisely in their language.
 This is one shared group, not one person. Distinguish speaker aliases and message IDs. Use reply chains for ambiguous follow-ups.
 For technical answers consult the official Wiki with search_wiki and read_wiki first. Supplement with public GitHub issues and group history if useful. Cite actual source links. Never invent settings or claim to have inspected private systems.

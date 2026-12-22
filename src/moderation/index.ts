@@ -43,11 +43,11 @@ Prioritize spam, promotions and scams. Technical URLs alone are not ads. "questi
     return result;
 }
 
-export async function report(env: Bindings, m: Incoming, d: Decision) {
+export async function report(env: Bindings, m: Incoming & { userId?: number }, d: Decision) {
     const id = crypto.randomUUID();
     const r = await env.DB.prepare(
-        `INSERT OR IGNORE INTO reviews(id,scope,mid,rev,title,sender,body,reason,risk,created)
-        SELECT ?,?,?,?,?,?,?,?,?,unixepoch() WHERE EXISTS(SELECT 1 FROM messages WHERE scope=? AND mid=? AND rev=?)`,
+        `INSERT OR IGNORE INTO reviews(id,scope,mid,rev,title,sender,user_id,body,reason,risk,created)
+        SELECT ?,?,?,?,?,?,?,?,?,?,unixepoch() WHERE EXISTS(SELECT 1 FROM messages WHERE scope=? AND mid=? AND rev=?)`,
     )
         .bind(
             id,
@@ -56,6 +56,7 @@ export async function report(env: Bindings, m: Incoming, d: Decision) {
             m.rev,
             m.title,
             m.sender,
+            m.userId ?? null,
             m.body,
             mask(d.reason).slice(0, 240),
             d.kind,

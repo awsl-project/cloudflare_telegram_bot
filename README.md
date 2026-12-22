@@ -30,6 +30,9 @@ TOML. Preserve the existing database and routes. Wrangler provisions the
 `DB` binding and the `AGENT` namespace at deploy time. Sync the GitHub
 `WRANGLER_TOML` secret before pushing to main.
 
+After upgrading an existing installation, run authenticated `POST /admin/setup`
+once to add the review sender column. This does not reinitialize the webhook.
+
 Open the production Worker URL over HTTPS. Log in, click **准备数据库** if
 prompted, then go to **系统设置 → 初始化机器人**. This step creates missing
 tables, updates authenticated webhooks to receive edits and membership changes,
@@ -87,6 +90,21 @@ and group must still have moderation enabled. This uses the retained member
 message and available earlier context with the current model. It returns
 `kind`, `confidence` and `reason` without creating a review, sending a push
 notification or contacting Telegram.
+
+### Review actions
+
+**删除消息** defaults to the selected message. Bulk deletion covers this sender's
+recorded messages in the same group from the last 48 hours, including ordinary
+conversation. The server rechecks the selection before sending batches to
+Telegram. Refresh if the set changed or a batch failed.
+
+**封禁用户** permanently bans the sender until an administrator unbans them.
+It also requests history removal via Telegram's `revoke_messages`, including
+messages outside the local batch window. The bot needs permission to restrict
+members. Review responses use aliases. A flagged sender's Telegram ID is kept
+with the review until its 24-hour cleanup. For older reviews, the server can
+match a unique alias against the same group's verification records. If identity
+cannot be confirmed, banning is unavailable.
 
 ### Context and retention
 

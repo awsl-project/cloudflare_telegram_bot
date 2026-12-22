@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { Telegram } from "telegraf";
+import { remove, selection, target, type Review } from "./moderation";
 import { createHash } from "node:crypto";
 import type { HonoCustomType } from "../type";
 import { getTelegramTokens, chatIds, webhookSecret } from "../utils";
@@ -175,18 +175,26 @@ admin.post("/messages/classify", async (c) => {
     return c.json({ kind, confidence, reason: mask(reason).slice(0, 240) });
 });
 
-type Review = { scope: string; mid: number; rev: number; status: string; created: number };
 admin.get("/reviews/:id", async (c) => {
     const r = await c.env.DB.prepare("SELECT *,created AS sent,status AS state FROM reviews WHERE id=?")
         .bind(c.req.param("id"))
         .first<Review>();
     if (!r || r.created <= Date.now() / 1000 - 86400) return c.text("Review expired", 410);
-    return c.json({ ...r, context: await history(c.env.DB, r.scope, r.mid, 4) });
+    const { user_id, ...review } = r;
+    const context = await history(c.env.DB, r.scope, r.mid, 4);
+    if (r.status !== "pending") return c.json({ ...review, context });
+    const { ids, version } = await selection(c.env.DB, r);
+    const canBan = !!(await target(c.env, r));
+    return c.json({ ...review, context, removal: { count: ids.length, version, canBan } });
 });
 
 admin.post("/reviews/:id", async (c) => {
     const id = c.req.param("id");
-    const { action } = await c.req.json<{ action: string }>();
+    const { action, version, ban } = await c.req.json<{ action: string; version?: string; ban?: boolean }>();
+    if (ban !== undefined && typeof ban !== "boolean") return c.text("Invalid ban", 400);
+    if (version !== undefined && (typeof version !== "string" || !/^[a-f0-9]{64}$/.test(version)))
+        return c.text("Invalid selection", 400);
+    if ((ban && !version) || (action !== "deleted" && (version || ban))) return c.text("Invalid action", 400);
     if (!["ignored", "mistake", "deleted"].includes(action)) return c.text("Invalid action", 400);
     const db = c.env.DB;
     const r = await db
@@ -199,19 +207,11 @@ admin.post("/reviews/:id", async (c) => {
         .first<Review>();
     if (!r) return c.text("Review changed", 409);
     if (action !== "deleted") return c.json({ ok: true });
-    const [bot, chat] = r.scope.split(":");
-    const token = getTelegramTokens(c.env).find((t) => t.startsWith(bot + ":"));
-    try {
-        if (!token || !chatIds(c.env.MODERATION_CHAT_IDS).has(chat)) throw new Error();
-        await new Telegram(token).deleteMessage(Number(chat), r.mid);
-    } catch {
+    const status = await remove(c.env, r, version, ban).catch(() => 502 as const);
+    if (status !== 200) {
         await db.prepare("UPDATE reviews SET status='pending' WHERE id=? AND status='deleting'").bind(id).run();
-        return c.text("Delete failed", 502);
+        return c.text("Moderation failed", status);
     }
-    await db.batch([
-        db.prepare("UPDATE reviews SET status='deleted',modified=unixepoch() WHERE id=?").bind(id),
-        db.prepare("UPDATE messages SET body=NULL WHERE scope=? AND mid=?").bind(r.scope, r.mid),
-    ]);
     return c.json({ ok: true });
 });
 
