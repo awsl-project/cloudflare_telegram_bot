@@ -1,8 +1,9 @@
-import { groupFeatures, settingLimits, type Settings } from "../../shared/admin";
+import { syncWiki } from "../agent/wiki";
+import { groupFeatures, type Settings } from "../../shared/admin";
 import { Hono } from "hono";
 import type { HonoCustomType } from "../type";
 import { chatIds, modelId } from "../utils";
-import { settings } from "../database";
+import { settings, updateSettings } from "../settings";
 import { vapid } from "../moderation/push";
 
 export const workspace = new Hono<HonoCustomType>();
@@ -40,17 +41,23 @@ workspace.get("/summary", async (c) => {
     });
 });
 
+workspace.get("/settings", async (c) => c.json(await settings(c.env.DB)));
+
 workspace.post("/settings", async (c) => {
-    const input = await c.req.json<Settings>().catch(() => null);
-    if (!input) return c.text("Invalid settings", 400);
-    const { days, count, cooldown } = input;
-    for (const key of Object.keys(settingLimits) as (keyof Settings)[]) {
-        const n = input[key];
-        if (!Number.isSafeInteger(n) || n < 0 || n > settingLimits[key])
-            return c.text("Invalid settings", 400);
+    const current = await settings(c.env.DB);
+    let next: Settings;
+    try {
+        next = updateSettings(current, await c.req.json());
+    } catch {
+        return c.text("Invalid settings", 400);
     }
-    await c.env.DB.prepare("INSERT OR REPLACE INTO settings VALUES (1,?)")
-        .bind(JSON.stringify({ days, count, cooldown }))
-        .run();
+    await c.env.DB.prepare("INSERT OR REPLACE INTO settings VALUES (1,?)").bind(JSON.stringify(next)).run();
     return c.json({ ok: true });
+});
+
+workspace.post("/wiki/sync", async (c) => {
+    const config = await settings(c.env.DB);
+    if (!config.wiki) return c.text("Wiki disabled", 400);
+    const result = await syncWiki(c.env, config).catch(() => null);
+    return result ? c.json(result) : c.text("Wiki unavailable", 502);
 });

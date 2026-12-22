@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { commandName, reserved, type Command } from "../../../shared/commands";
+import { validateRequest, commandName, reserved, type Command } from "../../../shared/commands";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -28,6 +28,8 @@ type Props = {
 
 export function CommandEditor({ commands, index, busy, save, close }: Props) {
   const [draft, setDraft] = useState(commands[index] ?? blank);
+  const [headers, setHeaders] = useState(JSON.stringify(draft.headers, null, 2) ?? "");
+  const [body, setBody] = useState(JSON.stringify(draft.body, null, 2) ?? "");
   function submit() {
     if (busy) return;
     if (
@@ -38,7 +40,18 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
       return;
     }
     const next = [...commands];
-    next[index < 0 ? commands.length : index] = draft;
+    try {
+      const entry = {
+        ...draft,
+        headers: headers.trim() ? JSON.parse(headers) : undefined,
+        body: draft.method === "POST" && body.trim() ? JSON.parse(body) : undefined,
+      };
+      validateRequest(entry);
+      next[index < 0 ? commands.length : index] = entry;
+    } catch (e) {
+      toast.error(e instanceof SyntaxError ? "请检查请求头和请求体的 JSON 格式" : (e as Error).message);
+      return;
+    }
     save(next);
   }
   return (
@@ -130,6 +143,41 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                 留空使用原文，$ 读取 JSON 根值。图片需返回 HTTPS 链接。
               </span>
             </label>
+            <details open={!!draft.headers || !!draft.body} className="border-y py-3">
+              <summary className="cursor-pointer font-medium">自定义请求</summary>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                内容对管理员可见。请勿填写密钥、Cookie 或其他凭据。
+              </p>
+              <label className="mt-3 block">
+                请求头（JSON）
+                <textarea
+                  className="editor font-mono"
+                  rows={3}
+                  maxLength={4096}
+                  spellCheck={false}
+                  placeholder={'{"Accept": "application/json"}'}
+                  value={headers}
+                  onChange={(e) => setHeaders(e.target.value)}
+                />
+              </label>
+              {draft.method === "POST" && (
+                <label className="mt-3 block">
+                  请求体模板（JSON）
+                  <textarea
+                    className="editor font-mono"
+                    rows={4}
+                    maxLength={8192}
+                    spellCheck={false}
+                    placeholder={'{"command":"{{command}}","args":"{{args}}"}'}
+                    value={body}
+                    onChange={(e) => setBody(e.target.value)}
+                  />
+                  <span className="block text-xs leading-5 text-muted-foreground">
+                    留空使用默认格式。字符串中可插入 {"{{command}}"} 和 {"{{args}}"}。
+                  </span>
+                </label>
+              )}
+            </details>
             <label className="flex items-center gap-3">
               <input
                 type="checkbox"

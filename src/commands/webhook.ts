@@ -37,16 +37,27 @@ export async function invoke(command: Command, payload: string) {
     const args = command.passArgs ? mask(payload.trim()) : "";
     const method = command.method;
     if (method === "GET" && args) url.searchParams.set("args", args);
+    const headers = new Headers(command.headers);
+    let body: string | undefined;
+    if (method === "POST") {
+        headers.set("Content-Type", "application/json");
+        body = command.body
+            ? JSON.stringify(command.body, (_, value) =>
+                  typeof value === "string"
+                      ? value.replace(/\{\{(args|command)\}\}/g, (_, key) =>
+                            key === "args" ? args : command.command,
+                        )
+                      : value,
+              )
+            : JSON.stringify({ command: command.command, args });
+        if (body.length > 65536) throw new Error("Request too large");
+    }
     const response = await fetch(url, {
         method,
-        redirect: "error",
+        redirect: "manual",
         signal: AbortSignal.timeout(10000),
-        ...(method === "POST"
-            ? {
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ command: command.command, args }),
-              }
-            : {}),
+        headers,
+        body,
     });
     if (!response.ok || !response.body) throw new Error("Webhook failed");
     const reader = response.body.getReader();

@@ -6,8 +6,31 @@ export const groupFeatures = {
   AUTO_REPLY_CHAT_IDS: "自动答疑",
   MODERATION_CHAT_IDS: "广告审核",
 } as const;
-export const settingLimits = { days: 3650, count: 1000000, cooldown: 86400 };
-export type Settings = Record<keyof typeof settingLimits, number>;
+export const settingLimits = {
+  days: 3650,
+  count: 1000000,
+  cooldown: 86400,
+  adThreshold: 100,
+  replyThreshold: 100,
+};
+export const textLimits = {
+  repo: 160,
+  branch: 128,
+  docs: 256,
+  wiki: 1024,
+  instructions: 4000,
+  classification: 2000,
+  welcome: 1800,
+  verify: 1800,
+  verified: 1800,
+  button: 64,
+  onlyMember: 200,
+  unavailable: 200,
+  success: 200,
+  pushTitle: 60,
+  pushBody: 180,
+};
+export type Settings = Record<keyof typeof settingLimits, number> & Record<keyof typeof textLimits, string>;
 
 export type Summary = {
   ready: boolean;
@@ -24,6 +47,7 @@ export type Item = {
   id?: string;
   scope: string;
   mid: number;
+  topic?: number | null;
   title: string;
   body: string | null;
   sender: string;

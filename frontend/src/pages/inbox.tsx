@@ -201,7 +201,11 @@ export function Inbox({ kind, title, version, id: link, initial, refresh }: Prop
                     <p className="my-1.5 truncate text-sm text-muted-foreground">{item.body}</p>
                   )}
                   <div className="mt-2 flex items-center gap-2">
-                    <span className="mr-auto truncate text-xs text-muted-foreground">{item.title}</span>
+                    <span className="mr-auto truncate text-xs text-muted-foreground">
+                      {item.risk && item.sender + " · "}
+                      {item.topic != null && `#${item.topic} · `}
+                      {item.title}
+                    </span>
                     <Status value={item.state} />
                     <ChevronRight className="size-4 text-muted-foreground md:hidden" />
                   </div>

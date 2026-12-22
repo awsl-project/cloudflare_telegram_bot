@@ -1,4 +1,11 @@
-import { commandName, maxCommands, reserved, type Command, type Catalog } from "../../shared/commands";
+import {
+    validateRequest,
+    commandName,
+    maxCommands,
+    reserved,
+    type Command,
+    type Catalog,
+} from "../../shared/commands";
 import type { Bindings } from "../type";
 import { endpoint, tokens } from "./webhook";
 
@@ -23,10 +30,22 @@ export function validate(input: unknown): Command[] {
             (reply !== "text" && reply !== "photo")
         )
             throw new Error("Invalid command");
+        validateRequest(row);
         names.add(command);
         endpoint(url);
         if (path) tokens(path);
-        return { command, description: description.trim(), enabled, url, method, passArgs, path, reply };
+        return {
+            command,
+            description: description.trim(),
+            enabled,
+            url,
+            method,
+            passArgs,
+            path,
+            reply,
+            headers: row.headers,
+            body: row.body,
+        };
     });
 }
 
@@ -34,27 +53,7 @@ export async function catalog(env: Bindings): Promise<Catalog> {
     const read = () => env.DB.prepare("SELECT value FROM settings WHERE id=2").first<string>("value");
     const saved = await read();
     if (saved) return JSON.parse(saved);
-    const commands: Command[] = [];
-    const defaults = { method: "GET", enabled: true, passArgs: false } as const;
-    if (env.API_URL)
-        commands.push({
-            ...defaults,
-            command: "awsl",
-            description: "awsl 随机一图",
-            url: env.API_URL.replace(/\/$/, "") + "/v2/random",
-            path: "$",
-            reply: "photo",
-        });
-    if (env.MOYU_URL)
-        commands.push({
-            ...defaults,
-            command: "moyuban",
-            description: "摸鱼办提醒",
-            url: env.MOYU_URL,
-            path: "",
-            reply: "text",
-        });
-    const initial = { version: crypto.randomUUID(), commands };
+    const initial: Catalog = { version: crypto.randomUUID(), commands: [] };
     const created = await env.DB.prepare("INSERT OR IGNORE INTO settings(id,value) VALUES(2,?)")
         .bind(JSON.stringify(initial))
         .run();

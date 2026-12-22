@@ -1,42 +1,9 @@
 import { defineTool } from "@earendil-works/pi-durable";
 import { obj, str, int, opt } from "@earendil-works/pi-schema";
 import type { Bindings } from "../type";
-import { mask } from "../messages/store";
-
-const repo = "dreamhunter2333/cloudflare_temp_email";
-const wiki = "https://temp-mail-docs.awsl.uk/zh/guide/";
-const pages: Record<string, string> = {
-    "common-issues": "FAQ 常见问题 报错 失败 troubleshooting",
-    "quick-start": "入门 部署 开始 install deploy",
-    "email-routing": "邮件路由 转发 收不到邮件 DNS MX Email Routing",
-    "worker-vars": "环境变量 配置 密钥 Worker settings vars",
-    "frontend-vars": "前端 配置 变量 Pages frontend",
-    "config-send-mail": "发信 SMTP Resend 发送邮件",
-    login: "凭据 管理员 登录 密码",
-    "actions/github-action": "GitHub Actions CI 自动部署",
-    "actions/d1": "GitHub Actions D1 数据库 迁移 升级",
-    "actions/auto-update": "GitHub 自动更新",
-    "feature/telegram": "Telegram 机器人",
-    "feature/send-mail-api": "发信 API",
-    "feature/mail-api": "邮件接口 API",
-    "feature/accounts": "用户账号 注册",
-    "feature/s3-attachment": "附件 R2 S3",
-    "feature/webhook": "Webhook 推送",
-    "cli/worker": "命令行 部署 Wrangler Worker",
-    "cli/d1": "命令行 D1 数据库",
-    "ui/worker": "控制台 部署 Worker",
-    "ui/pages": "控制台 部署 Pages",
-};
-
-async function documentText(path: string) {
-    if (!/^[\w-]+(?:\/[\w-]+)*$/.test(path)) throw new Error("Invalid Wiki page");
-    const r = await fetch(
-        `https://raw.githubusercontent.com/${repo}/main/vitepress-docs/docs/zh/guide/${path}.md`,
-        { redirect: "manual", signal: AbortSignal.timeout(7000), cf: { cacheEverything: true, cacheTtl: 600 } },
-    );
-    if (!r.ok) throw new Error("Wiki unavailable");
-    return r.text();
-}
+import type { Settings } from "../../shared/admin";
+import { github, publicRepo, readWiki, searchWiki } from "./wiki";
+import { mask, type Incoming } from "../messages/store";
 
 type Issue = {
     number: number;
@@ -54,21 +21,14 @@ const excerpt = (i: Issue) => ({
     body: i.body?.slice(0, 2200),
 });
 
-export function groupTools(env: Bindings, scope: string, enabled: boolean) {
-    async function github<T>(path: string) {
-        const headers: Record<string, string> = {
-            "User-Agent": "cloudflare-telegram-bot",
-            Accept: "application/vnd.github+json",
-        };
-        if (env.GITHUB_TOKEN) headers.Authorization = "Bearer " + env.GITHUB_TOKEN;
-        const r = await fetch("https://api.github.com/" + path, {
-            headers,
-            redirect: "manual",
-            signal: AbortSignal.timeout(8000),
-        });
-        if (!r.ok) throw new Error("GitHub unavailable " + r.status);
-        return r.json<T>();
-    }
+export function groupTools(
+    env: Bindings,
+    { scope, topic }: Incoming,
+    enabled: boolean,
+    config: Settings,
+    storage?: DurableObjectStorage,
+) {
+    const { repo, wiki } = config;
     const output = (value: unknown) => ({
         output: [
             {
@@ -80,8 +40,14 @@ export function groupTools(env: Bindings, scope: string, enabled: boolean) {
     const rows = async (sql: string, ...args: (number | string)[]) => {
         if (!enabled) return output("Chat history disabled");
         const res = await env.DB.prepare(sql)
-            .bind(scope, ...args)
-            .all();
+            .bind(scope, topic, ...args)
+            .all<{ mid: number }>();
+        if (storage && res.results.length) {
+            const earliest = Math.min(...res.results.map((r) => r.mid));
+            await storage.transaction(async (tx) => {
+                if (earliest < ((await tx.get<number>("first")) ?? Infinity)) await tx.put("first", earliest);
+            });
+        }
         return output(res.results);
     };
     const fields = "mid,sent,sender,reply,substr(body,1,650) AS text";
@@ -89,11 +55,12 @@ export function groupTools(env: Bindings, scope: string, enabled: boolean) {
     return [
         defineTool({
             name: "search_messages",
-            description: "Search this group's chat by text, sender alias and Unix seconds. Newest first.",
+            description:
+                "Search only this topic by text, sender alias and Unix seconds. Use question.sender for the speaker’s own messages. Newest first.",
             parameters: obj({ query: opt(str()), sender: opt(str()), since: opt(int()), until: opt(int()) }),
             execute: async (a) =>
                 rows(
-                    `SELECT ${fields} FROM messages WHERE scope=? AND deleted_at IS NULL AND body IS NOT NULL
+                    `SELECT ${fields} FROM messages WHERE scope=? AND topic IS ? AND deleted_at IS NULL AND body IS NOT NULL
                 AND instr(lower(body),lower(?)) AND (?='' OR sender=?) AND sent BETWEEN ? AND ? ORDER BY mid DESC LIMIT 12`,
                     a.query ?? "",
                     a.sender ?? "",
@@ -108,7 +75,7 @@ export function groupTools(env: Bindings, scope: string, enabled: boolean) {
             parameters: messageId,
             execute: async (a) =>
                 rows(
-                    `SELECT * FROM (SELECT ${fields} FROM messages WHERE scope=? AND deleted_at IS NULL AND body IS NOT NULL
+                    `SELECT * FROM (SELECT ${fields} FROM messages WHERE scope=? AND topic IS ? AND deleted_at IS NULL AND body IS NOT NULL
                 ORDER BY abs(mid-?) LIMIT 11) ORDER BY mid`,
                     a.mid,
                 ),
@@ -119,10 +86,10 @@ export function groupTools(env: Bindings, scope: string, enabled: boolean) {
             parameters: messageId,
             execute: async (a) =>
                 rows(
-                    `WITH RECURSIVE chain(mid,depth) AS (SELECT ?2,1 UNION ALL
+                    `WITH RECURSIVE chain(mid,depth) AS (SELECT ?3,1 UNION ALL
                 SELECT m.reply,depth+1 FROM messages m JOIN chain c ON m.mid=c.mid
-                WHERE m.scope=?1 AND m.deleted_at IS NULL AND m.reply IS NOT NULL AND depth<12)
-                SELECT ${fields} FROM messages WHERE scope=?1 AND deleted_at IS NULL AND body IS NOT NULL AND mid IN (SELECT mid FROM chain) ORDER BY mid`,
+                WHERE m.scope=?1 AND m.topic IS ?2 AND m.deleted_at IS NULL AND m.reply IS NOT NULL AND depth<12)
+                SELECT ${fields} FROM messages WHERE scope=?1 AND topic IS ?2 AND deleted_at IS NULL AND body IS NOT NULL AND mid IN (SELECT mid FROM chain) ORDER BY mid`,
                     a.mid,
                 ),
         }),
@@ -132,32 +99,7 @@ export function groupTools(env: Bindings, scope: string, enabled: boolean) {
                 "Find official Wiki guides by keywords. Returns matched excerpts and paths for read_wiki.",
             parameters: obj({ query: str() }),
             async execute({ query }) {
-                const terms = query
-                    .toLowerCase()
-                    .split(/[\s,，]+/)
-                    .filter(Boolean)
-                    .slice(0, 10);
-                const score = (key: string) =>
-                    terms.filter((t) => (key + " " + pages[key]).toLowerCase().includes(t)).length;
-                const paths = Object.keys(pages)
-                    .sort((a, b) => score(b) - score(a))
-                    .slice(0, 5);
-                return output(
-                    await Promise.all(
-                        paths.map(async (path) => {
-                            const text = await documentText(path).catch(() => "");
-                            const matches = text
-                                .split("\n")
-                                .filter((s) => terms.some((t) => s.toLowerCase().includes(t)));
-                            return {
-                                path,
-                                url: wiki + path,
-                                title: pages[path],
-                                excerpt: (matches.join("\n") || text).slice(0, 1000),
-                            };
-                        }),
-                    ),
-                );
+                return output(await searchWiki(env.DB, config, query));
             },
         }),
         defineTool({
@@ -165,9 +107,9 @@ export function groupTools(env: Bindings, scope: string, enabled: boolean) {
             description: "Read a Wiki path (without extension). Use offset to continue.",
             parameters: obj({ path: str(), offset: opt(int({ minimum: 0 })) }),
             async execute({ path, offset = 0 }) {
-                const text = await documentText(path);
+                const text = await readWiki(env.DB, config, path);
                 return output({
-                    url: wiki + path,
+                    url: wiki + path.split("/").map(encodeURIComponent).join("/"),
                     length: text.length,
                     content: text.slice(offset, offset + 7400),
                 });
@@ -179,11 +121,13 @@ export function groupTools(env: Bindings, scope: string, enabled: boolean) {
                 "Search public project issues by generic keywords and optional open/closed state. Never send private chat content or identifiers.",
             parameters: obj({ query: str(), state: opt(str()) }),
             async execute({ query, state }) {
+                await publicRepo(env, repo);
                 const keywords = mask(query)
                     .replace(/[^\p{L}\p{N}._ -]/gu, " ")
                     .slice(0, 140);
                 const q = `repo:${repo} is:issue ${state === "open" || state === "closed" ? "is:" + state : ""} ${keywords}`;
                 const data = await github<{ items: Issue[] }>(
+                    env,
                     "search/issues?per_page=5&q=" + encodeURIComponent(q),
                 );
                 return output(
@@ -198,15 +142,20 @@ export function groupTools(env: Bindings, scope: string, enabled: boolean) {
             description: "Read a project issue and a page of comments.",
             parameters: obj({ number: int({ minimum: 1 }), page: opt(int({ minimum: 1 })) }),
             async execute({ number, page = 1 }) {
+                await publicRepo(env, repo);
                 const path = `repos/${repo}/issues/${number}`;
-                const issue = await github<Issue>(path);
+                const issue = await github<Issue>(env, path);
                 if (issue.pull_request) return output("Not an issue");
-                const comments = await github<Issue[]>(path + "/comments?per_page=8&page=" + page);
+                const comments = await github<Issue[]>(env, path + "/comments?per_page=8&page=" + page);
                 return output({
                     ...excerpt(issue),
                     comments: comments.map((i) => ({ url: i.html_url, body: i.body?.slice(0, 580) })),
                 });
             },
         }),
-    ];
+    ].filter((tool) => {
+        if (tool.name.endsWith("_wiki")) return !!wiki;
+        if (tool.name.includes("issue")) return !!repo;
+        return enabled;
+    });
 }

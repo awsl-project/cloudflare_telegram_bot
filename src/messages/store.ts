@@ -48,13 +48,15 @@ export async function record(db: D1Database, m: Incoming, keep: boolean) {
     return result.meta.changes > 0;
 }
 
-export async function history(db: D1Database, scope: string, before: number, limit: number, after = 0) {
+export const topicKey = (scope: string, topic: number | null) => scope + ":topic:" + (topic ?? 0);
+
+export async function history(db: D1Database, scope: string, topic: number | null, before: number, limit: number) {
     const rows = await db
         .prepare(
-            `SELECT mid,sender,body,reply,sent FROM messages WHERE scope=? AND mid<? AND mid>?
+            `SELECT mid,sender,body,reply,sent FROM messages WHERE scope=? AND topic IS ? AND mid<?
         AND body IS NOT NULL AND deleted_at IS NULL ORDER BY mid DESC LIMIT ?`,
         )
-        .bind(scope, before, after, limit)
+        .bind(scope, topic, before, limit)
         .all<Incoming>();
     return rows.results.reverse().map((row) => ({ ...row, body: row.body.slice(0, 800) }));
 }

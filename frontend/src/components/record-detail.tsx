@@ -73,6 +73,7 @@ export function Detail({
           <div className="min-w-0">
             <b className="block truncate text-sm">{item.sender === "Bot" ? "机器人" : item.sender}</b>
             <span className="text-xs text-muted-foreground">
+              {item.topic != null && `话题 #${item.topic} · `}
               {item.mid ? "消息 #" + item.mid : "无关联消息"}
             </span>
           </div>
@@ -104,7 +105,7 @@ export function Detail({
         )}
         {!!item.context?.length && (
           <>
-            <h3 className="mb-2 text-sm font-semibold">此前群聊</h3>
+            <h3 className="mb-2 text-sm font-semibold">同话题的此前消息</h3>
             {item.context.map((m) => (
               <div key={m.mid} className="border-b py-3 text-sm">
                 <div className="mb-1 flex justify-between text-xs text-muted-foreground">

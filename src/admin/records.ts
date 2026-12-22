@@ -6,13 +6,13 @@ export const records = new Hono<HonoCustomType>();
 
 records.get("/list/:kind", async (c) => {
     const queries: Record<string, string> = {
-        reviews: `SELECT id,scope,title,mid,sender,risk,confidence,rescored_kind,created AS sent,
+        reviews: `SELECT id,scope,title,mid,sender,risk,(SELECT topic FROM messages m WHERE m.scope=reviews.scope AND m.mid=reviews.mid) AS topic,confidence,rescored_kind,created AS sent,
             CASE WHEN created>unixepoch()-86400 THEN body END AS body,
             CASE WHEN created>unixepoch()-86400 THEN reason END AS reason,
             CASE WHEN status='pending' AND created<=unixepoch()-86400 THEN 'expired' ELSE status END AS state FROM reviews`,
         messages: `SELECT m.scope,m.mid,m.title,m.sender,m.body,m.sent,m.reply,m.topic, CASE WHEN m.deleted_at IS NOT NULL THEN 'deleted' END AS state,
             substr(parent.body,1,240) AS quote FROM messages m
-            LEFT JOIN messages parent ON parent.scope=m.scope AND parent.mid=m.reply
+            LEFT JOIN messages parent ON parent.scope=m.scope AND parent.mid=m.reply AND parent.topic IS m.topic
             WHERE m.body IS NOT NULL`,
         verification: `SELECT bot_id||':'||chat_id AS scope,chat_id AS title,user_id AS sender,status AS state,
             updated_at AS sent, message_id AS mid FROM verifications`,

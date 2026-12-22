@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
+import { database } from "./d1.mjs";
 import test from "node:test";
 import { Hono } from "hono";
 import { Telegram } from "telegraf";
@@ -16,35 +16,7 @@ const {
 } = await runnerImport("./src/telegram.ts");
 
 test("initialization, editing and slash commands share the enabled D1 menu", async (t) => {
-    const sqlite = new DatabaseSync(":memory:");
-    t.after(() => sqlite.close());
-    const env = {
-        ADMIN_SECRET: "test",
-        TELEGRAM_BOT_TOKENS: "1:test,2:test",
-        MOYU_URL: "https://example.org/old",
-        DB: {
-            batch: (items) => items.map((item) => item.run()),
-            prepare(sql) {
-                let params = [];
-                return {
-                    bind(...args) {
-                        params = args;
-                        return this;
-                    },
-                    first(key) {
-                        const row = sqlite.prepare(sql).get(...params);
-                        return key ? row?.[key] : row;
-                    },
-                    all() {
-                        return { results: sqlite.prepare(sql).all(...params) };
-                    },
-                    run() {
-                        return { meta: sqlite.prepare(sql).run(...params) };
-                    },
-                };
-            },
-        },
-    };
+    const env = { ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test,2:test", DB: database(t) };
     const calls = [];
     t.mock.method(Telegram.prototype, "callApi", async function (method, args) {
         calls.push({ method, args, token: this.token });
@@ -68,15 +40,19 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
     assert.equal((await app.request("/admin/commands", {}, env)).status, 401);
     assert.equal((await request("setup", "POST")).status, 200);
     const original = await (await request("commands")).json();
+    assert.deepEqual(original.commands, []);
     const current = {
-        ...original.commands[0],
+        url: "https://example.org/news",
+        method: "GET",
+        reply: "text",
+        enabled: true,
         command: "news",
         description: "News",
         path: "$.items[0].text",
     };
     const write = await request("commands", "PUT", {
         version: original.version,
-        commands: [current, { ...original.commands[0], enabled: false }],
+        commands: [current, { ...current, command: "disabled", enabled: false }],
     });
     const saved = await write.json();
     assert.equal(saved.synced, true);
@@ -112,7 +88,7 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
     const hook = t.mock.method(globalThis, "fetch", async () => Response.json({ items: [{ text: "ok" }] }));
     await send("/start");
     assert.match(calls.at(-1).args.text, /\/news: News/);
-    await send("/moyuban");
+    await send("/disabled");
     await send("/news@another_bot");
     assert.equal(hook.mock.callCount(), 0);
     await send("/news@demo_bot");
@@ -124,4 +100,35 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
     assert.deepEqual(menus(), [["start"], ["start"]]);
     await send("/news");
     assert.equal(hook.mock.callCount(), 1);
+});
+
+test("Webhook templates escape member input and preserve disabled argument forwarding", async (t) => {
+    const {
+        module: { validate },
+    } = await runnerImport("./src/commands/catalog.ts");
+    const {
+        module: { invoke },
+    } = await runnerImport("./src/commands/webhook.ts");
+    const command = {
+        command: "news",
+        description: "News",
+        enabled: true,
+        method: "POST",
+        reply: "text",
+        url: "https://example.org/news",
+        passArgs: true,
+        headers: { "X-Version": "v2" },
+        body: { params: ["{{args}}", "/{{command}}"] },
+    };
+    const hook = t.mock.method(globalThis, "fetch", async () => new Response("ok"));
+    const input = 'a"},"extra":"{{command}}';
+    for (const passArgs of [true, false]) {
+        await invoke(validate([{ ...command, passArgs }])[0], input);
+        const init = hook.mock.calls.at(-1).arguments[1];
+        assert.equal(init.redirect, "manual");
+        assert.equal(init.headers.get("X-Version"), "v2");
+        assert.deepEqual(JSON.parse(init.body), { params: [passArgs ? input : "", "/news"] });
+    }
+    assert.throws(() => validate([{ ...command, headers: { Host: "bad" } }]));
+    assert.throws(() => validate([{ ...command, headers: { Authorization: "bad" } }]));
 });

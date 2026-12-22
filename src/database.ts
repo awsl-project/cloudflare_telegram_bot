@@ -1,7 +1,7 @@
-import type { Settings } from "../shared/admin";
+import type { Bindings } from "./type";
+import { topicKey } from "./messages/store";
+import { settings } from "./settings";
 import { initVerification } from "./verification";
-
-const defaults: Settings = { days: 30, count: 100000, cooldown: 60 };
 
 export async function setup(db: D1Database) {
     await initVerification(db);
@@ -11,6 +11,7 @@ export async function setup(db: D1Database) {
             scope TEXT, mid INTEGER, rev INTEGER, title TEXT, sender TEXT, body TEXT,
             sent INTEGER, reply INTEGER, topic INTEGER, deleted_at INTEGER, PRIMARY KEY(scope,mid))`,
         "CREATE INDEX IF NOT EXISTS messages_sent ON messages(sent)",
+        "CREATE INDEX IF NOT EXISTS messages_topic ON messages(scope,topic,mid)",
         "CREATE INDEX IF NOT EXISTS messages_group ON messages(scope,sent)",
         `CREATE TABLE IF NOT EXISTS reviews (
             id TEXT PRIMARY KEY, scope TEXT NOT NULL, mid INTEGER, rev INTEGER, title TEXT,
@@ -30,41 +31,54 @@ export async function setup(db: D1Database) {
         ["messages", "deleted_at", "INTEGER"],
     ];
     for (const [table, column, type] of migrations) {
-        const exists = await db.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name=?`).bind(column).first();
+        const exists = await db
+            .prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name=?`)
+            .bind(column)
+            .first();
         if (!exists) await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`).run();
     }
 }
 
-export async function settings(db: D1Database): Promise<typeof defaults> {
-    const s = await db.prepare("SELECT value FROM settings WHERE id=1").first<string>("value");
-    return s ? JSON.parse(s) : defaults;
-}
-
-export async function cleanup(db: D1Database) {
+export async function cleanup(env: Bindings) {
+    const db = env.DB;
     if (!(await db.prepare("SELECT 1 FROM sqlite_master WHERE name='settings'").first())) return;
-    const { days, count } = await settings(db);
+    const config = await settings(db);
+    const { days, count } = config;
     const tasks = [
-        db.prepare("UPDATE reviews SET status='expired' WHERE status='pending' AND created<=unixepoch()-86400"),
+        db.prepare(
+            "UPDATE reviews SET status='expired' WHERE status='pending' AND created<=unixepoch()-86400",
+        ),
         db.prepare(
             "UPDATE reviews SET body=NULL,reason=NULL,user_id=NULL WHERE body IS NOT NULL AND created<=unixepoch()-86400",
         ),
         db.prepare("DELETE FROM reviews WHERE created<=unixepoch()-90*86400"),
         db.prepare("DELETE FROM messages WHERE body IS NULL AND sent<=unixepoch()-86400"),
     ];
-    if (days) tasks.push(db.prepare("DELETE FROM messages WHERE sent<=unixepoch()-?*86400").bind(days));
+    async function prune(where: string, ...args: (string | number)[]) {
+        const affected = await db
+            .prepare(
+                `SELECT scope,topic,max(mid) AS mid FROM messages WHERE ${where} AND body IS NOT NULL GROUP BY scope,topic`,
+            )
+            .bind(...args)
+            .all<{ scope: string; topic: number | null; mid: number }>();
+        for (const { scope, topic, mid } of affected.results)
+            await env.AGENT.getByName(topicKey(scope, topic)).evictThrough(mid);
+        tasks.push(db.prepare("DELETE FROM messages WHERE " + where).bind(...args));
+    }
+    if (days) await prune("sent<=?", Math.floor(Date.now() / 1000) - days * 86400);
     if (count) {
         const groups = await db
             .prepare("SELECT scope FROM messages GROUP BY scope HAVING COUNT(*) > ?")
             .bind(count)
             .all<{ scope: string }>();
-        for (const { scope } of groups.results)
-            tasks.push(
-                db
-                    .prepare(
-                        "DELETE FROM messages WHERE scope=?1 AND mid <= (SELECT mid FROM messages WHERE scope=?1 ORDER BY mid DESC LIMIT 1 OFFSET ?2)",
-                    )
-                    .bind(scope, count),
-            );
+        for (const { scope } of groups.results) {
+            const mid = await db
+                .prepare("SELECT mid FROM messages WHERE scope=? ORDER BY mid DESC LIMIT 1 OFFSET ?")
+                .bind(scope, count)
+                .first<number>("mid");
+            if (mid != null) await prune("scope=? AND mid<=?", scope, mid);
+        }
     }
     await db.batch(tasks);
+    return config;
 }

@@ -1,12 +1,18 @@
 import type { Telegraf } from "telegraf";
 import type { Bindings } from "../type";
 import { groupAccess } from "../utils";
-import { mask, record, sender } from "./store";
+import { mask, record, sender, topicKey } from "./store";
 
 export function registerMessages(bot: Telegraf, env: Bindings) {
     bot.on(["message", "edited_message"], async (ctx, next) => {
         const m = ctx.message ?? ctx.editedMessage;
-        if (!m || !["group", "supergroup"].includes(m.chat.type) || !m.from || m.from.is_bot) return next();
+        if (
+            !m ||
+            !["group", "supergroup"].includes(m.chat.type) ||
+            !m.from ||
+            (m.from.is_bot && !m.sender_chat)
+        )
+            return next();
         const chat = String(m.chat.id);
         const { keep, moderate, auto, ai } = groupAccess(env, chat);
         if (!keep && !moderate && !auto && !ai) return next();
@@ -19,12 +25,15 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
             !ctx.editedMessage &&
             !!entities?.some(
                 (e) =>
-                    e.type === "mention" && text.slice(e.offset, e.offset + e.length).toLowerCase() === username,
+                    e.type === "mention" &&
+                    text.slice(e.offset, e.offset + e.length).toLowerCase() === username,
             );
         const scope = ctx.botInfo.id + ":" + chat;
         const links =
             entities
-                ?.flatMap((e) => (e.type === "text_link" && URL.canParse(e.url) ? [new URL(e.url).hostname] : []))
+                ?.flatMap((e) =>
+                    e.type === "text_link" && URL.canParse(e.url) ? [new URL(e.url).hostname] : [],
+                )
                 .slice(0, 4) ?? [];
         const body = mask(text + (links.length ? "\n[" + links.join(", ") + "]" : ""));
         const input = {
@@ -33,7 +42,9 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
             rev: ctx.update.update_id,
             sent: m.date,
             title: "title" in m.chat ? m.chat.title : chat,
-            sender: sender(env, scope, m.from.id),
+            sender: m.sender_chat
+                ? "Chat-" + sender(env, scope, m.sender_chat.id).slice(2)
+                : sender(env, scope, m.from.id),
             body,
             reply: "reply_to_message" in m ? (m.reply_to_message?.message_id ?? null) : null,
             topic: m.is_topic_message ? (m.message_thread_id ?? null) : null,
@@ -43,7 +54,7 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
         if (!keep && !enqueue && !ctx.editedMessage) return next();
         const fresh = await record(env.DB, input, keep);
         if (fresh && body && enqueue) {
-            await env.AGENT.getByName(scope).enqueue({
+            await env.AGENT.getByName(topicKey(scope, input.topic)).enqueue({
                 ...input,
                 mention,
                 automatic,

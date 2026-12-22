@@ -1,3 +1,4 @@
+import { syncWiki } from "./agent/wiki";
 import { Hono } from "hono";
 import type { Update } from "telegraf/types";
 
@@ -28,6 +29,7 @@ app.post("/telegram/webhook/:token_index", async (c) => {
 export default {
     fetch: app.fetch,
     async scheduled(_event: ScheduledController, env: HonoCustomType["Bindings"]) {
-        await cleanup(env.DB);
+        const config = await cleanup(env);
+        if (config?.wiki) await syncWiki(env, config).catch(() => console.warn("Wiki refresh failed"));
     },
 };

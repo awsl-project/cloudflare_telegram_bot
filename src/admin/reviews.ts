@@ -1,14 +1,15 @@
+import { settings } from "../settings";
 import { Hono } from "hono";
 import type { HonoCustomType } from "../type";
 import { membership, remove, retryRemoval, selection, target, type Review } from "./moderation";
-import { history, mask } from "../messages/store";
+import { history, mask, type Incoming } from "../messages/store";
 import { classify } from "../moderation";
 import { resolveScope } from "../utils";
 
 export const reviews = new Hono<HonoCustomType>();
 
 reviews.post("/messages/classify", async (c) => {
-    const input = await c.req.json<{ scope: string; mid: number }>().catch(() => null);
+    const input = await c.req.json<{ scope: string; mid: number; preview?: boolean }>().catch(() => null);
     if (
         typeof input?.scope !== "string" ||
         !/^\d+:-\d+$/.test(input.scope) ||
@@ -20,15 +21,19 @@ reviews.post("/messages/classify", async (c) => {
     const env = c.env;
     const access = resolveScope(env, scope);
     if (!access?.moderate) return c.text("Moderation unavailable", 403);
-    const body = await env.DB.prepare("SELECT body FROM messages WHERE scope=? AND mid=? AND sender!='Bot'")
+    const m = await env.DB.prepare("SELECT * FROM messages WHERE scope=? AND mid=? AND sender!='Bot'")
         .bind(scope, mid)
-        .first<string>("body");
-    if (!body) return c.text("Message unavailable", 404);
-    const recent = access.keep ? await history(env.DB, scope, mid, 5) : [];
-    const result = await classify(env, body, recent).catch(() => null);
+        .first<Incoming>();
+    if (!m?.body) return c.text("Message unavailable", 404);
+    const config = await settings(env.DB);
+    const result = await classify(env, m.body, config).catch(() => null);
     if (!result) return c.text("Classification unavailable", 502);
-    const { kind, confidence, reason } = result;
-    return c.json({ kind, confidence, reason: mask(reason).slice(0, 240) });
+    const decision = { ...result, reason: mask(result.reason).slice(0, 240) };
+    if (input.preview !== true || result.kind === "ad" || result.kind === "scam") return c.json(decision);
+    if (!access.ai || !access.keep) return c.text("AI unavailable", 403);
+    const { answer } = await import("../agent/session");
+    const preview = await answer(env, m, config, true, true).catch(() => null);
+    return c.json({ ...decision, preview });
 });
 
 reviews.post("/reviews/:id/score", async (c) => {
@@ -43,8 +48,7 @@ reviews.post("/reviews/:id/score", async (c) => {
     if (!r?.body) return c.text("Review changed", 409);
     const access = resolveScope(env, r.scope);
     if (!access?.moderate) return c.text("Moderation unavailable", 403);
-    const recent = access.keep ? await history(env.DB, r.scope, r.mid, 5) : [];
-    const result = await classify(env, r.body, recent).catch(() => null);
+    const result = await classify(c.env, r.body, await settings(c.env.DB)).catch(() => null);
     if (!result) return c.text("Classification unavailable", 502);
     const { kind, confidence } = result;
     const saved = await env.DB.prepare(
@@ -63,11 +67,15 @@ reviews.get("/reviews/:id", async (c) => {
         .first<Review>();
     if (!r || r.created <= Date.now() / 1000 - 86400) return c.text("Review expired", 410);
     const { user_id, ...review } = r;
-    const context = await history(c.env.DB, r.scope, r.mid, 4);
-    if (r.status !== "pending") return c.json({ ...review, context });
+    const source = await c.env.DB.prepare("SELECT topic FROM messages WHERE scope=? AND mid=?")
+        .bind(r.scope, r.mid)
+        .first<{ topic: number | null }>();
+    const context = source ? await history(c.env.DB, r.scope, source.topic, r.mid, 4) : [];
+    const detail = { ...review, topic: source?.topic, context };
+    if (r.status !== "pending") return c.json(detail);
     const { ids, version } = await selection(c.env.DB, r);
     const canBan = !!(await target(c.env, r));
-    return c.json({ ...review, context, removal: { count: ids.length, version, canBan } });
+    return c.json({ ...detail, removal: { count: ids.length, version, canBan } });
 });
 
 reviews.get("/reviews/:id/member", async (c) => {

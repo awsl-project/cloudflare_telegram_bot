@@ -1,3 +1,4 @@
+import { settings } from "../settings";
 import { generateRequestDetails, type PushSubscription } from "web-push";
 import type { Bindings } from "../type";
 
@@ -14,7 +15,8 @@ export function vapid(env: Bindings) {
 }
 
 export function validSubscription(s: PushSubscription) {
-    if (typeof s?.endpoint !== "string" || s.endpoint.length > 2048 || !URL.canParse(s.endpoint)) return false;
+    if (typeof s?.endpoint !== "string" || s.endpoint.length > 2048 || !URL.canParse(s.endpoint))
+        return false;
     const url = new URL(s.endpoint);
     const allowed =
         /^(?:fcm\.googleapis\.com|(?:[a-z0-9-]+\.)*push\.apple\.com|(?:[a-z0-9-]+\.)*push\.services\.mozilla\.com|(?:[a-z0-9-]+\.)*notify\.windows\.com)$/;
@@ -35,11 +37,13 @@ export async function notify(env: Bindings, review?: string, device?: string) {
     const { results } = await env.DB.prepare("SELECT id,data FROM subscriptions WHERE ?1 IS NULL OR id=?1")
         .bind(device ?? null)
         .all<{ id: string; data: string }>();
+    const copy = review && (await settings(env.DB));
+    const payload = JSON.stringify(copy ? { review, title: copy.pushTitle, body: copy.pushBody } : {});
     const sent = await Promise.allSettled(
         results.map(async (row) => {
             const sub = JSON.parse(row.data);
             if (!validSubscription(sub)) return false;
-            const req = generateRequestDetails(sub, JSON.stringify({ review }), { vapidDetails: keys, TTL: 3600 });
+            const req = generateRequestDetails(sub, payload, { vapidDetails: keys, TTL: 3600 });
             const headers = new Headers(req.headers as Record<string, string>);
             headers.delete("content-length");
             const res = await fetch(req.endpoint, {

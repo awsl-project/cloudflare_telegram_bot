@@ -1,7 +1,7 @@
 # Cloudflare Telegram Bot
 
 Cloudflare Workers, Telegraf and a React admin console for Telegram groups.
-The support assistant uses the cloudflare_temp_email documentation and public issues.
+The support assistant searches the configured project documentation and public GitHub issues.
 
 ## Setup and upgrades
 
@@ -54,8 +54,7 @@ The same list drives `/start`, explicit menu sync and command execution.
 An empty saved catalog leaves only `/start` on the menu. Saving commands
 synchronizes the menu directly without reinitializing the webhook.
 
-On first use, legacy `API_URL` and `MOYU_URL` seed the image and daily reminder
-commands in D1. Later edits, including an empty list, persist across deploys.
+New installations start with an empty command list. Existing D1 commands persist across deploys.
 
 Use the same admin authentication as the console. `GET /admin/commands` returns
 a version and a list. Edit the list and send the **entire** object back with
@@ -85,6 +84,12 @@ a 256 KiB response limit. GET appends `args` when nonempty and enabled.
 POST sends JSON with `command` and `args`. Leave `passArgs` off to keep user
 text out of requests. No group or sender metadata is sent.
 
+Optional `headers` is an object of non-sensitive ASCII header values. POST
+also accepts a `body` object such as `{"query":"{{args}}","name":"{{command}}"}`.
+The Worker substitutes strings before JSON encoding, including nested values.
+With argument forwarding off, `{{args}}` expands to an empty string. Keep secrets
+out of every field because administrators can read the entire catalog.
+
 Leave `path` empty for plain text. The supported JSONPath subset reads one
 scalar using `$`, dotted keys, quoted bracket keys or array indices. Filters,
 wildcards and executable expressions are unsupported. Use `reply: "photo"`
@@ -99,7 +104,7 @@ Welcome and verification lists are independent.
 
 | Worker secret | Behavior |
 | --- | --- |
-| `CONTEXT_CHAT_IDS` | Save group text and captions, share history between participants and topics in that group |
+| `CONTEXT_CHAT_IDS` | Save group text and captions, share history between participants within the same topic |
 | `AI_CHAT_IDS` | Answer explicit @mentions of this bot |
 | `AUTO_REPLY_CHAT_IDS` | Answer likely project support questions without a mention |
 | `MODERATION_CHAT_IDS` | Review likely ads and scams even without a mention |
@@ -116,6 +121,25 @@ Set `OPENAI_API_URL` to a trusted API base without the `/v1` suffix.
 Use an OpenAI-compatible chat model with JSON output, streaming and tool calls.
 `OPENAI_MODEL` defaults to `gpt-4o-mini`. An optional read-only Worker
 `GITHUB_TOKEN` can increase the public GitHub API rate limit.
+
+### Runtime settings
+
+Use **系统设置** or authenticated `GET /admin/settings` and `POST /admin/settings`.
+POST accepts a partial JSON object. Omitted fields keep their existing values.
+Changes apply to all bots. Credentials remain in Worker secrets.
+
+- **知识库** uses `repo` (public owner/repository), `branch`, `docs` (folder relative
+  to the repository root) and `wiki` (the corresponding public HTTPS URL).
+  Configure these after upgrading. Leave the Wiki URL empty to disable document
+  retrieval. A repository alone enables Issue lookup.
+- **同步文档** or `POST /admin/wiki/sync` updates the D1 cache from the recursive
+  Git tree. Each 15-minute cron run also checks for changes. Each pass downloads
+  up to 16 changed Markdown files of at most 512,000 bytes each. Repeat until
+  `remaining` is zero for an immediate initial import.
+- **AI 与审核** controls `instructions`, `classification`, `cooldown` in seconds,
+  and the integer percentages `adThreshold` (80) and `replyThreshold` (90).
+- **消息文案** controls verification and notification text. Include exactly one
+  `{user}` in each of `welcome`, `verify` and `verified` to preserve Telegram mentions.
 
 The bot must receive ordinary group messages. Make it a group administrator
 or disable privacy mode via BotFather and re-add it. Grant delete permission
@@ -137,9 +161,12 @@ automatic replies and new review alerts can be skipped.
 To rerun classification, send an authenticated `POST /admin/messages/classify`
 with the JSON fields `scope` and `mid` from `GET /admin/list/messages`. The bot
 and group must still have moderation enabled. This uses the retained member
-message and available earlier context with the current model. It returns
+message alone with the current model. It returns
 `kind`, `confidence` and `reason` without creating a review, sending a push
-notification or contacting Telegram.
+notification or contacting Telegram. Optionally pass `preview: true` to preview
+a direct mention response for a non-ad in a group with AI and history enabled.
+The preview uses the live model, read-only tools and temporary Pi memory. It
+does not append to the topic session or send a message.
 
 ### Review actions
 
@@ -171,9 +198,10 @@ limits. The bot excludes them from subsequent D1 context and tool lookups.
 
 Inform members before enabling collection. Sender aliases are scoped to a bot
 and group. Common credentials and email addresses are masked on a best-effort
-basis. Text may still contain sensitive data. The classifier receives the
-current message and up to five earlier messages when history is enabled.
-Replies can use additional context. Issue queries go to GitHub.
+basis. Text may still contain sensitive data. The classifier receives only the
+current message and must quote evidence from it for spam decisions. Replies can
+use same-topic context. Different speakers have stable group aliases. Anonymous
+administrators posting as a chat share that chat’s identity. Issue queries go to GitHub.
 
 D1 retains up to 100,000 messages per bot and group for up to 30 days by
 default. Adjust either limit in **系统设置**. Zero disables that limit.
@@ -182,13 +210,13 @@ Cleanup runs every 15 minutes. Review copies lose their body and reason after
 deduplication metadata can still exist temporarily and flagged messages are
 still saved for review.
 
-Pi Durable uses one SQLite session per bot and group with context enabled.
+Pi Durable uses one SQLite session per bot, group and topic with context enabled.
 It gets up to 20 new recent messages, compacts model context automatically
 within a 32k-token budget and can retrieve older D1 history. Without history,
-each answer uses memory only. Pi sessions rotate separately on the retention
-interval set when the session starts (30 days when unlimited). D1 pruning or
-edits do not immediately remove content already in Pi. The default automatic
-reply cooldown is 60 seconds per group. Explicit mentions bypass it.
+each answer uses memory only. Cleanup resets a topic session when its earliest
+context is pruned by the group count or age limit. With both limits disabled
+there is no fallback expiry. Edits do not immediately remove content already
+in Pi. The default automatic reply cooldown is 60 seconds per topic. Explicit mentions bypass it.
 
 ### Web Push
 
@@ -207,7 +235,7 @@ command instead. Keep the keys stable across releases to preserve subscriptions.
 
 On each device, open **推送通知 → 开启通知** and send a test.
 On iPhone, add the site to the Home Screen first. The encrypted notification
-contains only a review ID. Failed deliveries do not remove reviews from the
+contains the review ID and configured notification copy. Failed deliveries do not remove reviews from the
 inbox. Expired subscriptions (404 or 410) are removed automatically.
 
 ## Frontend development
@@ -239,14 +267,15 @@ flowchart LR
     W --> M[Group message intake]
     V --> D[(D1)]
     M --> D
-    M --> G[GroupAgent Durable Object]
+    M --> G[GroupAgent per bot, group and topic]
     G --> C[Classify group messages]
     C -->|Possible spam| R[Review queue in D1]
     C -->|Relevant question or direct mention| P[Pi Durable]
     G -->|Mention-only mode| P
     P --> T[Seven read-only tools]
     T --> D
-    T --> Wiki[Project Wiki]
+    T --> Wiki[Wiki cache in D1]
+    Cron --> Sync[GitHub Markdown sync] --> Wiki
     T --> Issues[GitHub Issues]
     P -->|Reply| TG
     R --> Push[Web Push]
@@ -266,11 +295,11 @@ flowchart LR
   `frontend/public` holds static assets. `pnpm run build:ui` emits `dist/`.
 - `src/messages` handles intake, masking and history. `src/database.ts` manages
   schema creation, settings and scheduled cleanup.
-- `src/agent` handles the per-group queue, Pi session and seven direct tools.
+- `src/agent` handles the per-topic queue, Pi session and seven direct tools.
   `search_messages`, `get_message_context` and `get_reply_chain` stay in the current
-  group. `search_wiki` ranks selected Chinese guide pages and fetches up to five.
+  topic. `search_wiki` ranks cached Markdown documents and returns up to five.
   `read_wiki` reads a guide by path. `search_issues` and `read_issue` access only
-  the public cloudflare_temp_email repository.
+  the configured public repository.
 - `src/moderation` classifies messages, creates reviews and sends notifications.
   `src/admin` handles login, admin queries and approval actions.
 
