@@ -111,11 +111,11 @@ admin.post("/settings", async (c) => {
 
 admin.get("/list/:kind", async (c) => {
     const queries: Record<string, string> = {
-        reviews: `SELECT id,scope,title,mid,sender,risk,created AS sent,
+        reviews: `SELECT id,scope,title,mid,sender,risk,confidence,rescored_kind,created AS sent,
             CASE WHEN created>unixepoch()-86400 THEN body END AS body,
             CASE WHEN created>unixepoch()-86400 THEN reason END AS reason,
             CASE WHEN status='pending' AND created<=unixepoch()-86400 THEN 'expired' ELSE status END AS state FROM reviews`,
-        messages: `SELECT m.scope,m.mid,m.title,m.sender,m.body,m.sent,m.reply,m.topic,
+        messages: `SELECT m.scope,m.mid,m.title,m.sender,m.body,m.sent,m.reply,m.topic, CASE WHEN m.deleted_at IS NOT NULL THEN 'deleted' END AS state,
             substr(parent.body,1,240) AS quote FROM messages m
             LEFT JOIN messages parent ON parent.scope=m.scope AND parent.mid=m.reply
             WHERE m.body IS NOT NULL`,
@@ -173,6 +173,29 @@ admin.post("/messages/classify", async (c) => {
     if (!result) return c.text("Classification unavailable", 502);
     const { kind, confidence, reason } = result;
     return c.json({ kind, confidence, reason: mask(reason).slice(0, 240) });
+});
+
+admin.post("/reviews/:id/score", async (c) => {
+    const id = c.req.param("id");
+    const env = c.env;
+    const r = await env.DB.prepare(
+        `SELECT scope,mid,body FROM reviews WHERE id=? AND status='pending'
+         AND confidence IS NULL AND created>unixepoch()-86400`,
+    ).bind(id).first<{ scope: string; mid: number; body: string }>();
+    if (!r?.body) return c.text("Review changed", 409);
+    const [bot, chat] = r.scope.split(":");
+    if (!getTelegramTokens(env).some((t) => t.startsWith(bot + ":")) || !chatIds(env.MODERATION_CHAT_IDS).has(chat))
+        return c.text("Moderation unavailable", 403);
+    const recent = chatIds(env.CONTEXT_CHAT_IDS).has(chat) ? await history(env.DB, r.scope, r.mid, 5) : [];
+    const result = await classify(env, r.body, recent).catch(() => null);
+    if (!result) return c.text("Classification unavailable", 502);
+    const { kind, confidence } = result;
+    const saved = await env.DB.prepare(
+        `UPDATE reviews SET confidence=?,rescored_kind=? WHERE id=? AND status='pending'
+         AND confidence IS NULL AND created>unixepoch()-86400`,
+    ).bind(confidence, kind, id).run();
+    if (!saved.meta.changes) return c.text("Review changed", 409);
+    return c.json({ kind, confidence });
 });
 
 admin.get("/reviews/:id", async (c) => {

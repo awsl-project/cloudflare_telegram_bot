@@ -32,7 +32,7 @@ export async function target(env: Bindings, r: Review) {
 export async function selection(db: D1Database, r: Review) {
     const { results } = await db
         .prepare(
-            `SELECT mid,rev FROM messages m WHERE scope=? AND sender=? AND mid!=? AND sent>unixepoch()-172800
+            `SELECT mid,rev FROM messages m WHERE scope=? AND sender=? AND mid!=? AND deleted_at IS NULL AND sent>unixepoch()-172800
          AND (body IS NOT NULL OR EXISTS (SELECT 1 FROM reviews WHERE scope=m.scope AND mid=m.mid
              AND rev=m.rev AND status IN ('pending','ignored','mistake')))
          ORDER BY mid`,
@@ -71,7 +71,7 @@ export async function remove(env: Bindings, r: Review, version?: string, ban = f
                 WHERE scope=? AND sender=? AND (status='pending' OR id=?)`,
                 )
                 .bind(r.scope, r.sender, r.id),
-            db.prepare("UPDATE messages SET body=NULL WHERE scope=? AND sender=?").bind(r.scope, r.sender),
+            db.prepare("UPDATE messages SET deleted_at=unixepoch() WHERE deleted_at IS NULL AND scope=? AND sender=?").bind(r.scope, r.sender),
         ]);
         return 200;
     }
@@ -91,7 +91,7 @@ export async function remove(env: Bindings, r: Review, version?: string, ban = f
                 .bind(...args, r.id),
             db
                 .prepare(
-                    `UPDATE messages SET body=NULL WHERE scope=? AND sender=?
+                    `UPDATE messages SET deleted_at=unixepoch() WHERE deleted_at IS NULL AND scope=? AND sender=?
                 AND mid IN (SELECT value FROM json_each(?))`,
                 )
                 .bind(...args),

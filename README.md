@@ -31,7 +31,7 @@ TOML. Preserve the existing database and routes. Wrangler provisions the
 `WRANGLER_TOML` secret before pushing to main.
 
 After upgrading an existing installation, run authenticated `POST /admin/setup`
-once to add the review sender column. This does not reinitialize the webhook.
+once to add missing review and message columns. This does not reinitialize the webhook.
 
 Open the production Worker URL over HTTPS. Log in, click **准备数据库** if
 prompted, then go to **系统设置 → 初始化机器人**. This step creates missing
@@ -93,7 +93,9 @@ notification or contacting Telegram.
 
 ### Review actions
 
-**删除消息** defaults to the selected message. Bulk deletion covers this sender's
+**处理消息** preselects message removal, bulk removal and a permanent ban when
+available. The administrator must confirm. Deselect the ban and bulk actions
+to delete only the selected message. Bulk deletion covers this sender's
 recorded messages in the same group from the last 48 hours, including ordinary
 conversation. The server rechecks the selection before sending batches to
 Telegram. Refresh if the set changed or a batch failed.
@@ -105,6 +107,14 @@ members. Review responses use aliases. A flagged sender's Telegram ID is kept
 with the review until its 24-hour cleanup. For older reviews, the server can
 match a unique alias against the same group's verification records. If identity
 cannot be confirmed, banning is unavailable.
+
+The review list shows the model’s classification confidence. For pending
+reviews that lack a score, authenticated `POST /admin/reviews/:id/score`
+records the new classification and confidence as a separate reassessment.
+Scores alone never authorize removal or bans.
+
+Removed messages keep their text in the admin history under the usual retention
+limits. The bot excludes them from subsequent D1 context and tool lookups.
 
 ### Context and retention
 

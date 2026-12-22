@@ -93,7 +93,7 @@ export function groupTools(env: Bindings, scope: string, enabled: boolean) {
             parameters: obj({ query: opt(str()), sender: opt(str()), since: opt(int()), until: opt(int()) }),
             execute: async (a) =>
                 rows(
-                    `SELECT ${fields} FROM messages WHERE scope=? AND body IS NOT NULL
+                    `SELECT ${fields} FROM messages WHERE scope=? AND deleted_at IS NULL AND body IS NOT NULL
                 AND instr(lower(body),lower(?)) AND (?='' OR sender=?) AND sent BETWEEN ? AND ? ORDER BY mid DESC LIMIT 12`,
                     a.query ?? "",
                     a.sender ?? "",
@@ -108,7 +108,7 @@ export function groupTools(env: Bindings, scope: string, enabled: boolean) {
             parameters: messageId,
             execute: async (a) =>
                 rows(
-                    `SELECT * FROM (SELECT ${fields} FROM messages WHERE scope=? AND body IS NOT NULL
+                    `SELECT * FROM (SELECT ${fields} FROM messages WHERE scope=? AND deleted_at IS NULL AND body IS NOT NULL
                 ORDER BY abs(mid-?) LIMIT 11) ORDER BY mid`,
                     a.mid,
                 ),
@@ -121,8 +121,8 @@ export function groupTools(env: Bindings, scope: string, enabled: boolean) {
                 rows(
                     `WITH RECURSIVE chain(mid,depth) AS (SELECT ?2,1 UNION ALL
                 SELECT m.reply,depth+1 FROM messages m JOIN chain c ON m.mid=c.mid
-                WHERE m.scope=?1 AND m.reply IS NOT NULL AND depth<12)
-                SELECT ${fields} FROM messages WHERE scope=?1 AND body IS NOT NULL AND mid IN (SELECT mid FROM chain) ORDER BY mid`,
+                WHERE m.scope=?1 AND m.deleted_at IS NULL AND m.reply IS NOT NULL AND depth<12)
+                SELECT ${fields} FROM messages WHERE scope=?1 AND deleted_at IS NULL AND body IS NOT NULL AND mid IN (SELECT mid FROM chain) ORDER BY mid`,
                     a.mid,
                 ),
         }),

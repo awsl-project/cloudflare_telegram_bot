@@ -8,12 +8,12 @@ export async function setup(db: D1Database) {
         "CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, value TEXT NOT NULL)",
         `CREATE TABLE IF NOT EXISTS messages (
             scope TEXT, mid INTEGER, rev INTEGER, title TEXT, sender TEXT, body TEXT,
-            sent INTEGER, reply INTEGER, topic INTEGER, PRIMARY KEY(scope,mid))`,
+            sent INTEGER, reply INTEGER, topic INTEGER, deleted_at INTEGER, PRIMARY KEY(scope,mid))`,
         "CREATE INDEX IF NOT EXISTS messages_sent ON messages(sent)",
         "CREATE INDEX IF NOT EXISTS messages_group ON messages(scope,sent)",
         `CREATE TABLE IF NOT EXISTS reviews (
             id TEXT PRIMARY KEY, scope TEXT NOT NULL, mid INTEGER, rev INTEGER, title TEXT,
-            sender TEXT, user_id INTEGER, body TEXT, reason TEXT, risk TEXT, status TEXT DEFAULT 'pending',
+            sender TEXT, user_id INTEGER, body TEXT, reason TEXT, risk TEXT, confidence REAL, rescored_kind TEXT, status TEXT DEFAULT 'pending',
             created INTEGER, modified INTEGER DEFAULT (unixepoch()), UNIQUE(scope,mid,rev))`,
         "CREATE INDEX IF NOT EXISTS reviews_status ON reviews(status,created)",
         `CREATE TRIGGER IF NOT EXISTS outdated AFTER UPDATE OF rev ON messages WHEN NEW.rev > OLD.rev
@@ -22,8 +22,16 @@ export async function setup(db: D1Database) {
         `CREATE TABLE IF NOT EXISTS subscriptions (id TEXT PRIMARY KEY, device TEXT, data TEXT, created INTEGER DEFAULT (unixepoch()))`,
     ];
     await db.batch(sql.map((s) => db.prepare(s)));
-    if (!(await db.prepare("SELECT 1 FROM pragma_table_info('reviews') WHERE name='user_id'").first()))
-        await db.prepare("ALTER TABLE reviews ADD COLUMN user_id INTEGER").run();
+    const migrations = [
+        ["reviews", "user_id", "INTEGER"],
+        ["reviews", "confidence", "REAL"],
+        ["reviews", "rescored_kind", "TEXT"],
+        ["messages", "deleted_at", "INTEGER"],
+    ];
+    for (const [table, column, type] of migrations) {
+        const exists = await db.prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name=?`).bind(column).first();
+        if (!exists) await db.prepare(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`).run();
+    }
 }
 
 export async function settings(db: D1Database): Promise<typeof defaults> {

@@ -28,11 +28,19 @@ export type Item = {
   sent: number;
   reason?: string;
   risk?: string;
+  confidence?: number | null;
+  rescored_kind?: "ad" | "scam" | "question" | "other" | null;
   context?: Item[];
   removal?: { count: number; version: string; canBan: boolean };
   reply?: number;
   quote?: string;
 };
+export function score(item: Item) {
+  if (item.confidence == null) return "未评分";
+  const labels = { ad: "广告", scam: "诈骗", question: "提问", other: "其他" };
+  const label = item.rescored_kind ? "补评" + labels[item.rescored_kind] : "置信度";
+  return label + " " + Math.round(item.confidence * 100) + "%";
+}
 export const states: Record<string, string> = {
   pending: "待处理",
   ignored: "已忽略",

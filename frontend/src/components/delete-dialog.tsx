@@ -59,8 +59,8 @@ export function DeleteDialog({
   onDelete: (version?: string, ban?: boolean) => void;
 }) {
   const [current, setCurrent] = useState(true);
-  const [all, setAll] = useState(false);
-  const [ban, setBan] = useState(false);
+  const [all, setAll] = useState(!!item.removal);
+  const [ban, setBan] = useState(!!item.removal?.canBan);
   const { removal } = item;
   const count = all || ban ? removal?.count : 1;
   return (
@@ -68,14 +68,14 @@ export function DeleteDialog({
       onOpenChange={(open) => {
         if (!open) return;
         setCurrent(true);
-        setAll(false);
-        setBan(false);
+        setAll(!!removal);
+        setBan(!!removal?.canBan);
       }}
     >
       <AlertDialogTrigger asChild>
         <Button disabled={busy} variant="destructive">
           <Trash2 />
-          删除消息
+          处理消息
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent className="max-h-[90dvh] gap-3 overflow-y-auto sm:max-w-md">

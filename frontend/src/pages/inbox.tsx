@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { api, type Item, states, date } from "@/lib/api";
+import { api, type Item, states, score, date } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -109,7 +109,7 @@ function Detail({ item, onBack, onChange }: { item: Item; onBack: () => void; on
           <section className="mb-8 rounded-lg bg-brand/6 p-4 text-sm leading-6">
             <h3 className="mb-2 flex items-center gap-2 font-semibold text-primary">
               <ShieldAlert size={16} />
-              {name(item)} · 判断依据
+              {name(item)} · {score(item)}
             </h3>
             <p className="[overflow-wrap:anywhere]">{item.reason}</p>
           </section>
@@ -333,7 +333,7 @@ export function Inbox({ kind, title, version, id: link, initial, refresh }: Prop
                 <Avatar item={item} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
-                    <b className="truncate">{name(item)}</b>
+                    <b className="truncate">{name(item)}{item.risk && " · " + score(item)}</b>
                     <time>{date(item.sent)}</time>
                   </div>
                   {item.body && <p className="my-1.5 truncate text-sm text-muted-foreground">{item.body}</p>}

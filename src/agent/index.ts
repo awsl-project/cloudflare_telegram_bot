@@ -66,7 +66,7 @@ export class GroupAgent extends DurableObject<Bindings> {
     }
 
     private current(m: Job) {
-        return this.env.DB.prepare("SELECT 1 FROM messages WHERE scope=? AND mid=? AND rev=?")
+        return this.env.DB.prepare("SELECT 1 FROM messages WHERE scope=? AND mid=? AND rev=? AND deleted_at IS NULL")
             .bind(m.scope, m.mid, m.rev)
             .first();
     }

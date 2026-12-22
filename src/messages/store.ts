@@ -41,7 +41,7 @@ export async function record(db: D1Database, m: Incoming, keep: boolean) {
             `
         INSERT INTO messages(scope,mid,rev,sent,title,sender,body,reply,topic)
         VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(scope,mid) DO UPDATE SET
-        rev=excluded.rev,body=excluded.body WHERE messages.rev<excluded.rev`,
+        rev=excluded.rev,body=excluded.body WHERE messages.rev<excluded.rev AND messages.deleted_at IS NULL`,
         )
         .bind(m.scope, m.mid, m.rev, m.sent, m.title, m.sender, keep ? m.body : null, m.reply, m.topic)
         .run();
@@ -52,7 +52,7 @@ export async function history(db: D1Database, scope: string, before: number, lim
     const rows = await db
         .prepare(
             `SELECT mid,sender,body,reply,sent FROM messages WHERE scope=? AND mid<? AND mid>?
-        AND body IS NOT NULL ORDER BY mid DESC LIMIT ?`,
+        AND body IS NOT NULL AND deleted_at IS NULL ORDER BY mid DESC LIMIT ?`,
         )
         .bind(scope, before, after, limit)
         .all<Incoming>();

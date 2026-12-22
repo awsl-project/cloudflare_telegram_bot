@@ -46,8 +46,8 @@ Prioritize spam, promotions and scams. Technical URLs alone are not ads. "questi
 export async function report(env: Bindings, m: Incoming & { userId?: number }, d: Decision) {
     const id = crypto.randomUUID();
     const r = await env.DB.prepare(
-        `INSERT OR IGNORE INTO reviews(id,scope,mid,rev,title,sender,user_id,body,reason,risk,created)
-        SELECT ?,?,?,?,?,?,?,?,?,?,unixepoch() WHERE EXISTS(SELECT 1 FROM messages WHERE scope=? AND mid=? AND rev=?)`,
+        `INSERT OR IGNORE INTO reviews(id,scope,mid,rev,title,sender,user_id,body,reason,risk,confidence,created)
+        SELECT ?,?,?,?,?,?,?,?,?,?,?,unixepoch() WHERE EXISTS(SELECT 1 FROM messages WHERE scope=? AND mid=? AND rev=? AND deleted_at IS NULL)`,
     )
         .bind(
             id,
@@ -60,6 +60,7 @@ export async function report(env: Bindings, m: Incoming & { userId?: number }, d
             m.body,
             mask(d.reason).slice(0, 240),
             d.kind,
+            d.confidence,
             m.scope,
             m.mid,
             m.rev,
