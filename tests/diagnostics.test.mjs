@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Hono } from "hono";
-import { Telegram } from "telegraf";
+import { Telegram, TelegramError } from "telegraf";
 import { runnerImport } from "vite";
 import { database } from "./d1.mjs";
 
@@ -34,7 +34,11 @@ test("diagnostics compare Telegram permissions with scoped verification records 
         assert.equal(method, "getChatMember");
         seen.push(args.user_id);
         if (args.user_id === 12345009) throw new Error("unavailable");
-        return { user: { id: args.user_id }, ...states[args.user_id - 12345002] ?? states[0] };
+        if (args.user_id === 12345010)
+            throw new TelegramError({ error_code: 400, description: "Bad Request: USER_DEACTIVATED" });
+        if (args.user_id === 12345011)
+            throw new TelegramError({ error_code: 400, description: "private 12345011" });
+        return { user: { id: args.user_id }, ...(states[args.user_id - 12345002] ?? states[0]) };
     });
     const app = new Hono().use("/admin/*", auth).route("/admin", admin);
     const request = (query, secret = "test") => app.request("/admin/diagnostics?scope=" + query,
@@ -54,6 +58,9 @@ test("diagnostics compare Telegram permissions with scoped verification records 
     assert.equal(first.members[3].inGroup, false);
     assert.equal(first.members[5].until, 0);
     assert.equal(first.members[7].status, "unknown");
+    assert.equal(first.members[7].reason, "request_failed");
+    assert.equal(first.members[8].reason, "user_deactivated");
+    assert.equal(first.members[9].reason, "telegram_error");
     defaults = true;
     const last = await (await request("1:-5&after=" + first.next)).json();
     assert.equal(last.next, null);

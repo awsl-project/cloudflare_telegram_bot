@@ -1,8 +1,16 @@
 import { Hono } from "hono";
-import { Telegram } from "telegraf";
+import { Telegram, TelegramError } from "telegraf";
 import type { HonoCustomType } from "../type";
 import { chatIds, resolveScope } from "../utils";
 import { sender } from "../messages/store";
+
+function lookupFailure(error: unknown) {
+    if (!(error instanceof TelegramError)) return { reason: "request_failed" };
+    const reason = error.description.replace(/^Bad Request: /i, "").toLowerCase().replaceAll(" ", "_");
+    const known = ["user_not_found", "member_not_found", "user_id_invalid", "participant_id_invalid",
+        "user_not_participant", "user_deactivated", "peer_id_invalid", "chat_admin_required"];
+    return { code: error.code, reason: known.includes(reason) ? reason : "telegram_error" };
+}
 
 const pageSize = 16;
 export const diagnostics = new Hono<HonoCustomType>();
@@ -32,9 +40,11 @@ diagnostics.get("/diagnostics", async (c) => {
     for (let i = 0; i < page.length; i += 4) {
         const batch = await Promise.all(page.slice(i, i + 4).map(async (row) => {
             const info = { sender: sender(c.env, scope, row.user_id), verification: row.status };
-            const member = await api.getChatMember(chatId, row.user_id).catch(() => null);
-            if (!member || member.user.id !== row.user_id)
-                return { ...info, status: "unknown", inGroup: null, canSend: null };
+            const member = await api.getChatMember(chatId, row.user_id).catch(lookupFailure);
+            if ("reason" in member || member.user.id !== row.user_id) {
+                const failure = "reason" in member ? member : { reason: "identity_mismatch" };
+                return { ...info, status: "unknown", inGroup: null, canSend: null, ...failure };
+            }
             const { status } = member;
             if (status === "restricted") return {
                 ...info, status, inGroup: member.is_member, until: member.until_date,
