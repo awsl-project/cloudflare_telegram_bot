@@ -194,6 +194,19 @@ Scores alone never authorize removal or bans.
 Removed messages keep their text in the admin history under the usual retention
 limits. The bot excludes them from subsequent D1 context and tool lookups.
 
+### Group permissions
+
+Authenticated `GET /admin/diagnostics?scope=<bot_id>:<chat_id>` checks a
+configured verification group's default text permission, slow mode and
+member count. Each page checks up to 16 accounts from that group's D1
+verification records against Telegram. Pass `next` as `after` until it is
+null. This read-only check covers known accounts only.
+
+Each row pairs a group alias and stored verification state with live Telegram
+membership. `canSend` covers text permission. It is null for absent accounts
+and unavailable permissions. A failed lookup returns `status: "unknown"`.
+`until` is a Unix timestamp or zero for an indefinite restriction or ban.
+
 ### Moderation audit
 
 After database setup, authenticated `GET /admin/audit` returns the latest 100

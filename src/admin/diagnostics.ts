@@ -1,0 +1,50 @@
+import { Hono } from "hono";
+import { Telegram } from "telegraf";
+import type { HonoCustomType } from "../type";
+import { chatIds, resolveScope } from "../utils";
+import { sender } from "../messages/store";
+
+const pageSize = 16;
+export const diagnostics = new Hono<HonoCustomType>();
+
+diagnostics.get("/diagnostics", async (c) => {
+    const scope = c.req.query("scope") ?? "";
+    const after = c.req.query("after") ?? "0";
+    if (!/^\d+:-\d+$/.test(scope) || !/^\d+$/.test(after) || !Number.isSafeInteger(+after))
+        return c.text("Invalid scope or cursor", 400);
+    const access = resolveScope(c.env, scope);
+    if (!access || !chatIds(c.env.VERIFY_CHAT_IDS).has(access.chat)) return c.text("Unknown group", 403);
+
+    const api = new Telegram(access.token);
+    const chatId = Number(access.chat);
+    const chat = await api.getChat(chatId).catch(() => null);
+    if (!chat || chat.type !== "supergroup" || chat.id !== chatId) return c.text("Group unavailable", 502);
+    const defaultCanSend = chat.permissions?.can_send_messages ?? null;
+    const memberCount = await api.getChatMembersCount(chatId).catch(() => null);
+    const { results } = await c.env.DB.prepare(
+        `SELECT rowid AS cursor,user_id,status FROM verifications
+         WHERE bot_id=? AND chat_id=? AND rowid>? ORDER BY rowid LIMIT ?`,
+    ).bind(Number(access.bot), chatId, +after, pageSize + 1).all<{ cursor: number; user_id: number; status: string }>();
+
+    const page = results.slice(0, pageSize);
+    const next = results.length > pageSize ? page.at(-1)?.cursor : null;
+    const members = [];
+    for (let i = 0; i < page.length; i += 4) {
+        const batch = await Promise.all(page.slice(i, i + 4).map(async (row) => {
+            const info = { sender: sender(c.env, scope, row.user_id), verification: row.status };
+            const member = await api.getChatMember(chatId, row.user_id).catch(() => null);
+            if (!member || member.user.id !== row.user_id)
+                return { ...info, status: "unknown", inGroup: null, canSend: null };
+            const { status } = member;
+            if (status === "restricted") return {
+                ...info, status, inGroup: member.is_member, until: member.until_date,
+                canSend: member.is_member ? member.can_send_messages : null,
+            };
+            if (status === "left" || status === "kicked")
+                return { ...info, status, inGroup: false, canSend: null, until: status === "kicked" ? member.until_date : undefined };
+            return { ...info, status, inGroup: true, canSend: status === "member" ? defaultCanSend : true };
+        }));
+        members.push(...batch);
+    }
+    return c.json({ defaultCanSend, slowModeSeconds: chat.slow_mode_delay ?? 0, memberCount, members, next });
+});
