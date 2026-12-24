@@ -18,6 +18,8 @@ export const diagnostics = new Hono<HonoCustomType>();
 diagnostics.get("/diagnostics", async (c) => {
     const scope = c.req.query("scope") ?? "";
     const after = c.req.query("after") ?? "0";
+    const view = c.req.query("view") ?? "members";
+    if (view !== "members" && view !== "administrators") return c.text("Invalid view", 400);
     if (!/^\d+:-\d+$/.test(scope) || !/^\d+$/.test(after) || !Number.isSafeInteger(+after))
         return c.text("Invalid scope or cursor", 400);
     const access = resolveScope(c.env, scope);
@@ -27,6 +29,21 @@ diagnostics.get("/diagnostics", async (c) => {
     const chatId = Number(access.chat);
     const chat = await api.getChat(chatId).catch(() => null);
     if (!chat || chat.type !== "supergroup" || chat.id !== chatId) return c.text("Group unavailable", 502);
+    if (view === "administrators") {
+        const params = { chat_id: chatId, return_bots: true };
+        const admins = await api.callApi("getChatAdministrators", params).catch(() => null);
+        if (!admins) return c.text("Administrators unavailable", 502);
+        const administrators = admins.map((admin) => ({
+            actorAlias: sender(c.env, scope, admin.user.id),
+            username: admin.is_anonymous ? null : admin.user.username ?? null,
+            role: admin.status,
+            bot: admin.user.is_bot,
+            self: admin.user.id === Number(access.bot),
+            canBan: admin.status === "creator" || admin.can_restrict_members === true,
+        }));
+        return c.json({ administrators });
+    }
+
     const defaultCanSend = chat.permissions?.can_send_messages ?? null;
     const memberCount = await api.getChatMembersCount(chatId).catch(() => null);
     const { results } = await c.env.DB.prepare(

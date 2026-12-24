@@ -207,6 +207,11 @@ membership. `canSend` covers text permission. It is null for absent accounts
 and unavailable permissions. A failed lookup returns `status: "unknown"`.
 `until` is a Unix timestamp or zero for an indefinite restriction or ban.
 
+Add `&view=administrators` to list current administrators including bots.
+`canBan` reflects current rights. Match `actorAlias` with the actor in
+`membership` audit events to investigate a specific ban. Anonymous accounts
+are shown by alias only. This endpoint does not retrieve historical events.
+
 ### Moderation audit
 
 After database setup, authenticated `GET /admin/audit` returns the latest 100

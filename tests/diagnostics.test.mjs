@@ -68,3 +68,40 @@ test("diagnostics compare Telegram permissions with scoped verification records 
     assert.equal(last.members[0].canSend, true);
     assert.deepEqual(seen, Array.from({ length: 17 }, (_, i) => 12345002 + i));
 });
+
+test("administrator diagnostics include bots, separate ban rights and preserve audit aliases", async (t) => {
+    const env = { ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", VERIFY_CHAT_IDS: "-5" };
+    const { module: { sender } } = await runnerImport("./src/messages/store.ts");
+    const app = new Hono().use("/admin/*", auth).route("/admin", admin);
+    const request = (scope, key = "test") => app.request(
+        "/admin/diagnostics?view=administrators&scope=" + scope, { headers: { "x-admin-auth": key } }, env,
+    );
+    const calls = [];
+    let unavailable = false;
+    t.mock.method(Telegram.prototype, "callApi", async (method, args) => {
+        calls.push(method);
+        if (method === "getChat") return { id: -5, type: "supergroup" };
+        assert.deepEqual(args, { chat_id: -5, return_bots: true });
+        if (unavailable) throw new Error("private");
+        return [
+            { user: { id: 12345678, username: "private", is_bot: false }, status: "creator", is_anonymous: true },
+            { user: { id: 1, username: "our_bot", is_bot: true }, status: "administrator", can_restrict_members: true },
+            { user: { id: 2, username: "other_bot", is_bot: true }, status: "administrator", can_restrict_members: false },
+        ];
+    });
+    assert.equal((await request("1:-5", "wrong")).status, 401);
+    assert.equal((await request("1:-6")).status, 403);
+    assert.equal((await request("2:-5")).status, 403);
+    assert.deepEqual(calls, []);
+    const response = await request("1:-5");
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    const { administrators } = await response.json();
+    assert.deepEqual(calls, ["getChat", "getChatAdministrators"]);
+    assert.deepEqual(administrators.map(a => [a.username, a.canBan, a.bot, a.self]), [
+        [null, true, false, false], ["our_bot", true, true, true], ["other_bot", false, true, false],
+    ]);
+    assert.equal(administrators[1].actorAlias, sender(env, "1:-5", 1));
+    assert.doesNotMatch(JSON.stringify(administrators), /12345678|private/);
+    unavailable = true;
+    assert.equal((await request("1:-5")).status, 502);
+});
