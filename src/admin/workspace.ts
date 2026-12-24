@@ -10,7 +10,9 @@ export const workspace = new Hono<HonoCustomType>();
 
 workspace.get("/summary", async (c) => {
     const db = c.env.DB;
-    const ready = !!(await db.prepare("SELECT 1 FROM sqlite_master WHERE name='subscriptions'").first());
+    const ready = !!(await db.prepare(
+        "SELECT count(*) FROM sqlite_master WHERE name IN ('subscriptions','audit_events') HAVING count(*)=2",
+    ).first());
     const groups = new Set<string>();
     const keys = Object.keys(groupFeatures) as (keyof typeof groupFeatures)[];
     const lists = keys.map((key) => chatIds(c.env[key]));

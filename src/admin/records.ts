@@ -43,3 +43,24 @@ records.get("/list/:kind", async (c) => {
         .all<Item>();
     return c.json(rows.results);
 });
+
+records.get("/audit", async (c) => {
+    const filters: string[] = [];
+    const values: (string | number)[] = [];
+    for (const key of ["scope", "sender", "event", "mid", "before"]) {
+        const value = c.req.query(key);
+        if (value === undefined) continue;
+        if (key === "mid" || key === "before") {
+            if (!Number.isSafeInteger(+value) || +value < 1) return c.text("Invalid filter", 400);
+            filters.push(key === "mid" ? "mid=?" : "id<?");
+            values.push(+value);
+        } else {
+            filters.push(key + "=?");
+            values.push(value);
+        }
+    }
+    const where = filters.length ? " WHERE " + filters.join(" AND ") : "";
+    const query = c.env.DB.prepare("SELECT * FROM audit_events" + where + " ORDER BY id DESC LIMIT 100");
+    const rows = await (values.length ? query.bind(...values) : query).all<{ detail: string }>();
+    return c.json(rows.results.map(row => ({ ...row, detail: JSON.parse(row.detail) })));
+});

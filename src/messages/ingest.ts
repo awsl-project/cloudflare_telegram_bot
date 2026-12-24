@@ -1,3 +1,4 @@
+import { audit } from "../audit";
 import type { Telegraf } from "telegraf";
 import type { Bindings } from "../type";
 import { groupAccess } from "../utils";
@@ -53,15 +54,23 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
         const enqueue = moderate || mention || automatic;
         if (!keep && !enqueue && !ctx.editedMessage) return next();
         const fresh = await record(env.DB, input, keep);
-        if (fresh && body && enqueue) {
-            await env.AGENT.getByName(topicKey(scope, input.topic)).enqueue({
-                ...input,
-                mention,
-                automatic,
-                moderate,
-                userId: moderate && !m.sender_chat ? m.from.id : undefined,
-                received: Date.now(),
-            });
+        if (fresh) {
+            const info = { topic: input.topic, mention, moderate, automatic, edited: !!ctx.editedMessage };
+            let result = "stored";
+            try {
+                if (body && enqueue) {
+                    result = "enqueue_failed";
+                    await env.AGENT.getByName(topicKey(scope, input.topic)).enqueue({
+                        ...input,
+                        mention, automatic, moderate,
+                        userId: moderate && !m.sender_chat ? m.from.id : undefined,
+                        received: Date.now(),
+                    });
+                    result = "queued";
+                }
+            } finally {
+                await audit(env.DB, input, "message", { ...info, result }, ctx.editedMessage?.edit_date ?? m.date);
+            }
         }
         if (mention || ctx.editedMessage) return;
         return next();

@@ -73,5 +73,9 @@ export async function report(env: Bindings, m: Incoming & { userId?: number }, d
             m.rev,
         )
         .run();
-    if (r.meta.changes) await notify(env, id).catch(() => console.warn("Review push failed"));
+    if (!r.meta.changes) return null;
+    return notify(env, id).catch(() => {
+        console.warn("Review push failed");
+        return 0;
+    });
 }

@@ -1,3 +1,4 @@
+import { audit } from "../audit";
 import { createHash } from "node:crypto";
 import { Telegram, TelegramError } from "telegraf";
 import type { Bindings } from "../type";
@@ -56,13 +57,32 @@ export async function membership(env: Bindings, r: Review, enforce = false): Pro
     const { api, chatId, botId } = chat;
     const user = await target(env, r);
     if (!user || user === botId) return null;
-    const member = await api.getChatMember(chatId, user);
-    if (member.user.id !== user || member.user.is_bot || ["administrator", "creator"].includes(member.status))
-        return null;
-    const permanent = member.status === "kicked" && member.until_date === 0;
-    if (!enforce || permanent) return { status: member.status, permanent };
-    if (!(await api.banChatMember(chatId, user, 0, { revoke_messages: true }))) throw new Error("Ban failed");
-    return membership(env, r);
+    async function inspect(id: number) {
+        const member = await api.getChatMember(chatId, id);
+        if (member.user.id !== id || member.user.is_bot || ["administrator", "creator"].includes(member.status))
+            return null;
+        return { status: member.status, permanent: member.status === "kicked" && member.until_date === 0 };
+    }
+    if (!enforce) return inspect(user);
+    const before = await inspect(user).catch(async error => {
+        await audit(env.DB, r, "ban", { result: "precheck_failed" });
+        throw error;
+    });
+    if (!before || before.permanent) {
+        await audit(env.DB, r, "ban", { result: before ? "already_banned" : "protected", before });
+        return before;
+    }
+    let accepted = false;
+    try {
+        accepted = await api.banChatMember(chatId, user, 0, { revoke_messages: true });
+        if (!accepted) throw new Error("Ban failed");
+        const after = await inspect(user);
+        await audit(env.DB, r, "ban", { result: after?.permanent ? "confirmed" : "unconfirmed", before, after });
+        return after;
+    } catch (error) {
+        await audit(env.DB, r, "ban", { result: accepted ? "check_failed" : "request_failed", before });
+        throw error;
+    }
 }
 
 export async function retryRemoval(env: Bindings, r: Review, ids: number[], ban: boolean) {
@@ -87,6 +107,7 @@ export async function retryRemoval(env: Bindings, r: Review, ids: number[], ban:
             else failed.push(mid);
         }
     }
+    await audit(env.DB, r, "retry", { ban, deleted, absent, failed });
     return { member, deleted, absent, failed };
 }
 
@@ -105,7 +126,9 @@ export async function remove(env: Bindings, r: Review, version?: string, ban = f
     const ids = batch?.ids ?? [r.mid];
     for (let i = 0; i < ids.length; i += 100) {
         const chunk = ids.slice(i, i + 100);
-        const removed = batch ? await api.deleteMessages(chatId, chunk) : await api.deleteMessage(chatId, r.mid);
+        const removed = await (batch ? api.deleteMessages(chatId, chunk) : api.deleteMessage(chatId, r.mid))
+            .catch(() => false);
+        await audit(db, r, "delete", { ids: chunk, batch: !!batch, accepted: !!removed });
         if (!removed) return 502;
         const args = [r.scope, r.sender, JSON.stringify(chunk)];
         await db.batch([

@@ -32,7 +32,7 @@ TOML. Preserve the existing database and routes. Wrangler provisions the
 `WRANGLER_TOML` secret before pushing to main.
 
 After upgrading an existing installation, run authenticated `POST /admin/setup`
-once to add missing review and message columns. This does not reinitialize the webhook.
+once to create the audit table and add missing columns. This does not reinitialize the webhook.
 
 Open the production Worker URL over HTTPS. Log in, click **准备数据库** if
 prompted, then go to **系统设置 → 初始化机器人**. This step creates missing
@@ -193,6 +193,29 @@ Scores alone never authorize removal or bans.
 
 Removed messages keep their text in the admin history under the usual retention
 limits. The bot excludes them from subsequent D1 context and tool lookups.
+
+### Moderation audit
+
+After database setup, authenticated `GET /admin/audit` returns the latest 100
+events. Filter by `scope` (bot ID and chat ID joined by a colon), `sender`
+(group alias), `mid` or `event`. Pass the last ID as `before` for the next page.
+Use the same scope and alias to follow a member across messages and topics.
+
+- `membership` records Telegram status changes for verification and moderation
+  groups, with the actor type and alias. `verification` tracks challenges.
+- `message` and `ai` trace intake, topic, classification, response decisions
+  and review creation. New reviews include a verification snapshot when
+  the sender is a user. A missing record alone cannot establish a bypass.
+- `ban` records checks before and after enforcement. A `member_check` is a
+  snapshot at query time. `delete` records Telegram's batch acknowledgement,
+  which cannot prove each message existed. `retry` records per-message results.
+  `review` captures the action requested through the shared admin account.
+
+`occurred` uses the Telegram event time when available. `recorded` is the
+database write time. Both use Unix seconds. Audit writes are best effort,
+without historical backfill, message bodies or raw member IDs. Cleanup
+retains events for up to 30 days or the shorter configured age limit.
+Removing history rows also prunes their `message` and `ai` events.
 
 ### Context and retention
 

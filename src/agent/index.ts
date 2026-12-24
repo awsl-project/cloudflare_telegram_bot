@@ -1,7 +1,8 @@
+import { audit } from "../audit";
 import { DurableObject } from "cloudflare:workers";
 import { Telegram } from "telegraf";
 import type { Bindings } from "../type";
-import { resolveScope } from "../utils";
+import { modelId, resolveScope } from "../utils";
 import { settings } from "../settings";
 import { record, type Incoming } from "../messages/store";
 import { answer } from "./session";
@@ -46,11 +47,14 @@ export class GroupAgent extends DurableObject<Bindings> {
         const [item] = await store.list<Job>({ prefix: "job:", limit: 1 });
         if (item) {
             const [key, job] = item;
+            const trace: Record<string, string | number | null> = { topic: job.topic, model: modelId(this.env) };
+            let result = "failed";
             try {
-                if (job.received > Date.now() - 900000) await this.process(job);
+                result = job.received > Date.now() - 900000 ? await this.process(job, trace) : "expired";
             } catch {
                 console.warn("Group job failed");
             }
+            await audit(this.env.DB, job, "ai", { ...trace, result, elapsedMs: Date.now() - job.received });
             await store.transaction(async (tx) => {
                 if ((await tx.get<Job>(key))?.rev === job.rev) await tx.delete(key);
             });
@@ -72,38 +76,68 @@ export class GroupAgent extends DurableObject<Bindings> {
             .first();
     }
 
-    private async process(m: Job) {
+    private async process(m: Job, trace: Record<string, string | number | null>) {
         const env = this.env;
         const access = resolveScope(env, m.scope);
-        if (!access || !(await this.current(m))) return;
+        if (!access) return "disabled";
+        if (!(await this.current(m))) return "superseded";
         const { token, chat, keep } = access;
         const mention = m.mention && access.ai;
         const auto = m.automatic && access.auto;
         const moderate = m.moderate && access.moderate;
-        if (!mention && !auto && !moderate) return;
+        if (!mention && !auto && !moderate) return "disabled";
         const config = await settings(env.DB);
         if (moderate || auto) {
             const result = await classify(env, m.body, config).catch(() => null);
             if (!result) {
                 console.warn("Message classification failed");
-                if (mention && (await this.current(m)))
-                    await new Telegram(token).sendMessage(Number(chat), "AI 暂时不可用，请稍后重试。", {
+                if (mention && (await this.current(m))) {
+                    trace.stage = "send";
+                    trace.fallback = "classification_failed";
+                    const sent = await new Telegram(token).sendMessage(Number(chat), "AI 暂时不可用，请稍后重试。", {
                         reply_parameters: { message_id: m.mid },
                         message_thread_id: m.topic ?? undefined,
                     });
-                return;
+                    trace.replyMid = sent.message_id;
+                    delete trace.stage;
+                }
+                return "classification_failed";
             }
+            trace.kind = result.kind;
+            trace.confidence = result.confidence;
             if (result.kind === "ad" || result.kind === "scam") {
-                if (moderate && result.confidence >= config.adThreshold / 100) await report(env, m, result);
-                return;
+                if (!moderate) return "moderation_disabled";
+                trace.threshold = config.adThreshold;
+                if (result.confidence < config.adThreshold / 100) return "below_ad_threshold";
+                trace.stage = "review";
+                const pushes = await report(env, m, result);
+                delete trace.stage;
+                if (pushes === null) return "superseded";
+                trace.pushes = pushes;
+                if (m.userId) {
+                    const [bot, group] = m.scope.split(":").map(Number);
+                    try {
+                        const state = await env.DB.prepare(
+                            "SELECT status,updated_at FROM verifications WHERE bot_id=? AND chat_id=? AND user_id=?",
+                        ).bind(bot, group, m.userId).first<{ status: string; updated_at: number }>();
+                        trace.verification = state?.status ?? "missing";
+                        trace.verificationUpdatedAt = state?.updated_at ?? null;
+                    } catch {
+                        trace.verification = "unavailable";
+                    }
+                }
+                return "review_created";
             }
-            if (!mention && (result.kind !== "question" || result.confidence < config.replyThreshold / 100))
-                return;
+            if (!mention && result.kind !== "question") return "not_question";
+            if (!mention) {
+                trace.threshold = config.replyThreshold;
+                if (result.confidence < config.replyThreshold / 100) return "below_reply_threshold";
+            }
         }
-        if (!mention && !auto) return;
+        if (!mention && !auto) return "reply_disabled";
         const store = this.ctx.storage;
         if (!mention && ((await store.get<number>("lastReply")) ?? 0) + config.cooldown * 1000 > Date.now())
-            return;
+            return "cooldown";
         const persist = keep && !(await store.get("reset"));
         const api = new Telegram(token);
         let reply: string;
@@ -111,19 +145,24 @@ export class GroupAgent extends DurableObject<Bindings> {
             reply = await answer(env, m, config, mention, keep, persist ? store : undefined);
         } catch {
             console.warn("Pi session failed");
-            if (!mention) return;
+            if (!mention) return "answer_failed";
+            trace.fallback = "answer_failed";
             reply = "AI 暂时不可用，请稍后重试。";
         }
         if (!reply || reply === "[SKIP]") {
-            if (!mention) return;
+            if (!mention) return "skipped";
+            trace.fallback = "clarification";
             reply = "Could you clarify your question? / 请补充一下问题细节。";
         }
-        if (!(await this.current(m))) return;
+        if (!(await this.current(m))) return "superseded";
+        trace.stage = "send";
         const message = await api.sendMessage(Number(chat), reply, {
             reply_parameters: { message_id: m.mid },
             message_thread_id: m.topic ?? undefined,
             link_preview_options: { is_disabled: true },
         });
+        trace.replyMid = message.message_id;
+        trace.stage = "record";
         await store.put({ cursor: m.mid, lastReply: Date.now() });
         if (keep)
             await record(
@@ -139,5 +178,7 @@ export class GroupAgent extends DurableObject<Bindings> {
                 },
                 true,
             );
+        delete trace.stage;
+        return "sent";
     }
 }

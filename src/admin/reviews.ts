@@ -1,3 +1,4 @@
+import { audit } from "../audit";
 import { settings } from "../settings";
 import { Hono } from "hono";
 import type { HonoCustomType } from "../type";
@@ -84,6 +85,7 @@ reviews.get("/reviews/:id/member", async (c) => {
         .first<Review>();
     if (!r) return c.text("Review expired", 410);
     const member = await membership(c.env, r);
+    if (member) await audit(c.env.DB, r, "member_check", member);
     return member ? c.json(member) : c.text("Member unavailable", 403);
 });
 
@@ -130,8 +132,12 @@ reviews.post("/reviews/:id", async (c) => {
         .bind(action === "deleted" ? "deleting" : action, id)
         .first<Review>();
     if (!r) return c.text("Review changed", 409);
-    if (action !== "deleted") return c.json({ ok: true });
+    if (action !== "deleted") {
+        await audit(db, r, "review", { action });
+        return c.json({ ok: true });
+    }
     const status = await remove(c.env, r, version, ban).catch(() => 502 as const);
+    await audit(db, r, "review", { action, bulk: !!version, ban: !!ban, status });
     if (status !== 200) {
         await db
             .prepare("UPDATE reviews SET status='pending' WHERE id=? AND status='deleting'")

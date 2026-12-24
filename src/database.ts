@@ -1,3 +1,4 @@
+import { auditSchema } from "./audit";
 import type { Bindings } from "./type";
 import { topicKey } from "./messages/store";
 import { settings } from "./settings";
@@ -10,6 +11,7 @@ export async function setup(db: D1Database) {
         `CREATE TABLE IF NOT EXISTS messages (
             scope TEXT, mid INTEGER, rev INTEGER, title TEXT, sender TEXT, body TEXT,
             sent INTEGER, reply INTEGER, topic INTEGER, deleted_at INTEGER, PRIMARY KEY(scope,mid))`,
+        ...auditSchema,
         "CREATE INDEX IF NOT EXISTS messages_sent ON messages(sent)",
         "CREATE INDEX IF NOT EXISTS messages_topic ON messages(scope,topic,mid)",
         "CREATE INDEX IF NOT EXISTS messages_group ON messages(scope,sent)",
@@ -78,6 +80,12 @@ export async function cleanup(env: Bindings) {
                 .first<number>("mid");
             if (mid != null) await prune("scope=? AND mid<=?", scope, mid);
         }
+    }
+    if (await db.prepare("SELECT 1 FROM sqlite_master WHERE name='audit_events'").first()) {
+        tasks.push(
+            db.prepare("DELETE FROM audit_events WHERE recorded<=unixepoch()-?*86400")
+                .bind(Math.min(30, days || 30)),
+        );
     }
     await db.batch(tasks);
     return config;

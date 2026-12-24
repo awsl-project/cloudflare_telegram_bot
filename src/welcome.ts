@@ -1,3 +1,5 @@
+import { audit } from "./audit";
+import { sender } from "./messages/store";
 import { settings } from "./settings";
 import { Markup, type Telegraf } from "telegraf";
 import { message } from "telegraf/filters";
@@ -12,9 +14,19 @@ function absent(member: ChatMember) {
         (member.status === "restricted" && !member.is_member);
 }
 
+function memberState(m: ChatMember) {
+    return {
+        status: m.status,
+        member: !absent(m),
+        until: "until_date" in m ? m.until_date : undefined,
+        canSend: m.status === "restricted" ? m.can_send_messages : undefined,
+    };
+}
+
 export function registerWelcome(bot: Telegraf, env: Bindings) {
     const verify = chatIds(env.VERIFY_CHAT_IDS);
     const greet = chatIds(env.GREET_CHAT_IDS);
+    const moderate = chatIds(env.MODERATION_CHAT_IDS);
 
     bot.on(message("new_chat_members"), async ctx => {
         const chat = ctx.chat;
@@ -24,6 +36,26 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
         if (!members.length) return;
         const users = join(members.map(user => mention(user.first_name, user)), ", ");
         return ctx.reply(join((await settings(env.DB)).welcome.split("{user}"), users));
+    });
+
+    bot.on("chat_member", async (ctx, next) => {
+        const { chat, from, date, old_chat_member: old, new_chat_member: current } = ctx.chatMember;
+        const id = String(chat.id);
+        if (current.user.is_bot || (!verify.has(id) && !moderate.has(id))) return next();
+        const scope = ctx.botInfo.id + ":" + id;
+        const actor = from.id === ctx.botInfo.id ? "bot" : from.id === current.user.id ? "self" :
+            from.is_bot ? "other_bot" : "other_user";
+        const logged = audit(env.DB, {
+            scope, sender: sender(env, scope, current.user.id), rev: ctx.update.update_id,
+        }, "membership", {
+            actor, actorAlias: sender(env, scope, from.id),
+            before: memberState(old), after: memberState(current),
+        }, date);
+        try {
+            await next();
+        } finally {
+            await logged;
+        }
     });
 
     bot.on("chat_member", async ctx => {
@@ -41,6 +73,10 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
         if (!verify.has(String(chat.id))) return;
         if (current.status !== "member" && (current.status !== "restricted" || current.until_date !== 0)) return;
 
+        const scope = ctx.botInfo.id + ":" + chat.id;
+        const record = (result: string, mid?: number) => audit(env.DB, {
+            scope, sender: sender(env, scope, user.id), mid, rev: update,
+        }, "verification", { result });
         const copy = await settings(env.DB);
         const alreadyMuted = isMuted(current);
         const attempt = await session.begin(date, update, alreadyMuted);
@@ -56,6 +92,7 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
                 });
             } else if ((!resuming && !alreadyMuted) || !isMuted(member)) {
                 await session.transition(challenge, "joining", "cancelled");
+                await record("permissions_changed");
                 return;
             }
             muted = true;
@@ -63,8 +100,10 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
                 join(copy.verify.split("{user}"), mention(user.first_name, user)),
                 Markup.inlineKeyboard([Markup.button.callback(copy.button, `verify:${user.id}:${challenge}`)])
             );
-            await session.transition(challenge, "joining", "pending", sent.message_id);
+            if (await session.transition(challenge, "joining", "pending", sent.message_id))
+                await record("pending", sent.message_id);
         } catch (error) {
+            await record(muted ? "challenge_failed" : "restriction_failed");
             if (muted) await session.restore(challenge, null);
             else await session.transition(challenge, "joining", resuming ? "retry_muted" : "retry");
             throw error;
@@ -88,6 +127,9 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
 
         const session = new Verification(env.DB, ctx.telegram, msg.chat.id, user.id);
         if (!await session.restore(challenge, msg.message_id)) return ctx.answerCbQuery(invalid);
+        const scope = ctx.botInfo.id + ":" + msg.chat.id;
+        await audit(env.DB, { scope, sender: sender(env, scope, user.id), mid: msg.message_id, rev: ctx.update.update_id },
+            "verification", { result: "verified" });
         await ctx.editMessageText(
             join(copy.verified.split("{user}"), mention(user.first_name, user)),
             { reply_markup: { inline_keyboard: [] } }

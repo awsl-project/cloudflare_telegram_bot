@@ -7,7 +7,7 @@ const { module: moderation } = await runnerImport("./src/admin/moderation.ts");
 const { module: store } = await runnerImport("./src/messages/store.ts");
 
 async function run(t, statuses, failDelete = false) {
-    const calls = [];
+    const calls = [], events = [];
     const env = {
         ADMIN_SECRET: "test",
         TELEGRAM_BOT_TOKENS: "1:mock",
@@ -15,7 +15,12 @@ async function run(t, statuses, failDelete = false) {
         DB: {
             prepare() {
                 return {
-                    bind() { return this; },
+                    bind(...values) { this.values = values; return this; },
+                    run() {
+                        const [, , , , event, detail] = this.values;
+                        const { result, accepted } = JSON.parse(detail);
+                        events.push([event, result ?? accepted]);
+                    },
                     all() { return { results: [{ mid: 10, rev: 1 }] }; },
                 };
             },
@@ -41,12 +46,13 @@ async function run(t, statuses, failDelete = false) {
     });
     const { version } = await moderation.selection(env.DB, review);
     const status = await moderation.remove(env, review, version, true);
-    return { calls, status };
+    return { calls, status, events };
 }
 
 test("confirm a permanent ban and explicitly delete the selected messages before marking them deleted", async (t) => {
     assert.deepEqual(await run(t, ["member", "kicked"]), {
         calls: ["getChatMember", "banChatMember", "getChatMember", "deleteMessages", "commit"],
+        events: [["ban", "confirmed"], ["delete", true]],
         status: 200,
     });
 });
@@ -54,6 +60,7 @@ test("confirm a permanent ban and explicitly delete the selected messages before
 test("a successful ban request alone does not confirm removal", async (t) => {
     assert.deepEqual(await run(t, ["member", "member"]), {
         calls: ["getChatMember", "banChatMember", "getChatMember"],
+        events: [["ban", "unconfirmed"]],
         status: 502,
     });
 });
@@ -61,6 +68,7 @@ test("a successful ban request alone does not confirm removal", async (t) => {
 test("retry deletion for an already banned sender and keep failed deletions pending", async (t) => {
     assert.deepEqual(await run(t, ["kicked"], true), {
         calls: ["getChatMember", "deleteMessages"],
+        events: [["ban", "already_banned"], ["delete", false]],
         status: 502,
     });
 });

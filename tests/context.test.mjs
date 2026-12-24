@@ -65,6 +65,10 @@ test("mentions, memory, history tools and cleanup isolate topics and distinguish
         });
     }
     assert.equal(jobs.length, 4);
+    const audit = env.DB.prepare("SELECT detail FROM audit_events WHERE event='message' AND mid=12").first();
+    assert.equal(JSON.parse(audit.detail).result, "queued");
+    assert.equal(JSON.parse(audit.detail).topic, 3);
+    assert.ok(!audit.detail.includes("introduce"));
     assert.ok(jobs.every((j) => j.m.mention));
     assert.equal(new Set(jobs.map((j) => j.name)).size, 3);
     assert.equal(jobs[1].name, jobs[3].name);
@@ -91,6 +95,7 @@ test("mentions, memory, history tools and cleanup isolate topics and distinguish
     env.DB.prepare("UPDATE settings SET value=? WHERE id=1").bind('{"days":0,"count":3}').run();
     await cleanup(env);
     assert.deepEqual(evicted, [{ name: jobs[0].name, mid: 11 }]);
+    assert.equal(env.DB.prepare("SELECT min(mid) FROM audit_events").first("min(mid)"), 12);
 });
 
 test("classification rejects invented evidence and sends only the target message", async (t) => {
@@ -165,4 +170,43 @@ test("settings merge old values and Wiki sync follows added, edited and removed 
         ["three", "one"],
     );
     assert.equal(pages[1].title, "Page 2");
+});
+
+test("membership audit keeps distinct ban and unban events without storing identities", async (t) => {
+    const env = { ADMIN_SECRET: "test", MODERATION_CHAT_IDS: "-5", DB: database(t) };
+    await setup(env.DB);
+    await setup(env.DB);
+    const bot = newTelegramBot(env, "1:test");
+    bot.botInfo = { id: 1, is_bot: true, username: "demo_bot", first_name: "Test" };
+    const user = { id: 123456789, is_bot: false, first_name: "Sensitive" };
+    const kicked = { user, status: "kicked", until_date: 0 };
+    const update = {
+        chat: { type: "supergroup", id: -5 },
+        date: 1700000000,
+        from: { id: 987654321, is_bot: false },
+        old_chat_member: { user, status: "member" },
+        new_chat_member: kicked,
+    };
+    for (let i = 0; i < 2; i++) await bot.handleUpdate({ update_id: 11, chat_member: update });
+    await bot.handleUpdate({
+        update_id: 12,
+        chat_member: { ...update, from: bot.botInfo, old_chat_member: kicked, new_chat_member: { user, status: "left" } },
+    });
+    await bot.handleUpdate({ update_id: 13, chat_member: { ...update, chat: { ...update.chat, id: -6 } } });
+    const { module: { records } } = await runnerImport("./src/admin/records.ts");
+    const list = async (query) => (await records.request("/audit" + query, {}, env)).json();
+    const events = await list("");
+    assert.equal(events.length, 2);
+    assert.doesNotMatch(JSON.stringify(events), /123456789|987654321|Sensitive/);
+    const [unban, ban] = events;
+    assert.equal(ban.sender, unban.sender);
+    assert.equal(ban.detail.actor, "other_user");
+    assert.equal(ban.detail.after.until, 0);
+    assert.equal(unban.detail.actor, "bot");
+    assert.equal(unban.detail.before.status, "kicked");
+    assert.equal(unban.detail.after.status, "left");
+    assert.deepEqual(await list("?event=membership&sender=" + ban.sender + "&before=" + unban.id), [ban]);
+    env.DB.prepare("UPDATE audit_events SET recorded=unixepoch()-31*86400").run();
+    await cleanup(env);
+    assert.deepEqual(await list(""), []);
 });
