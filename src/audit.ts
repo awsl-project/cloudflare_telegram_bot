@@ -1,5 +1,5 @@
 type Target = { scope: string; sender: string; mid?: number | string; rev?: number };
-type Event = "membership" | "verification" | "member_check" | "ban" | "delete" | "retry" | "review" | "message" | "ai";
+type Event = "membership" | "verification" | "ban" | "delete" | "review" | "message" | "ai";
 
 export const auditSchema = [
     `CREATE TABLE IF NOT EXISTS audit_events (

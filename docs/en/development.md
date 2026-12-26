@@ -47,7 +47,7 @@ Every path below starts at `/api`. Send JSON for writes. In admin-key mode use t
 | Request | Use |
 | --- | --- |
 | `GET /api/summary` | Read readiness, services, bots, groups, settings and current versions |
-| `GET /api/settings`, `POST /api/settings` | Read or patch shared settings. Omitted fields stay unchanged. Send a complete list when editing libraries |
+| `POST /api/settings` | Patch shared settings. Omitted fields stay unchanged. Send a complete list when editing libraries |
 | `PUT /api/bots/<id>` | Update one profile using its current version. Send rules, library IDs or a name in separate requests |
 | `POST /api/init?bot=<id>` | Register one Telegram bot against the current hostname |
 | `GET /api/status?bot=<id>&verification=1` | Read webhook state, menu and verification permission counts |
@@ -67,9 +67,7 @@ Example body for `PUT /api/bots/10000`. Read the version first. Without `group`,
 
 ## Diagnose a decision
 
-- `POST /api/messages/classify` accepts the retained Telegram message’s `scope` and `mid` from the message list. Moderation must be enabled. By default it returns only the kind, confidence and reason. Pass `enqueue: true` and the current `rev` to queue a suspected ad or scam from the last 48 hours and trigger notifications once per revision. For non-ads, `preview: true` uses the live AI service, read-only tools and temporary memory when history and mentions are enabled. It does not send a reply or append to topic memory.
-- `POST /api/reviews/<id>/score` records a reassessment for an eligible pending review missing a score. A score alone cannot authorize deletion.
-- `GET /api/diagnostics?scope=<bot_id>:<chat_id>` checks verification-enabled supergroups. It reads default text permissions, slow mode, member count and up to 16 known accounts per page. Pass `next` as `after` until null. A null `canSend` means unavailable or absent. `until` is Unix time, with zero for indefinite restrictions. Append `&view=administrators` for current administrators, including bots.
+- `POST /api/messages/classify` requires moderation. Send `scope`, `mid`, and `rev` from the message list with `enqueue: true`. The service reclassifies retained Telegram messages from the last 48 hours, queues suspected ads and scams for review, and notifies administrators. It queues each revision at most once.
 - `GET /api/audit` returns the latest 100 events. Filter with `group`, `scope`, `sender` (platform ID), `member` (name or username), `mid`, `event`, `since` (inclusive) and `until` (exclusive). The time range uses event time in Unix seconds. Pass the last ID as `before`. Compare membership actors, verification challenges, message and AI decisions, reviews, bans, member checks, deletions and retries. A batch acknowledgement cannot prove each message existed. `occurred` and `recorded` are Unix seconds. Audit is best effort, without backfill. See [retention](moderation.md).
 
 Related project · [cfworker-middleware-telegraf](https://github.com/Tsuk1ko/cfworker-middleware-telegraf).

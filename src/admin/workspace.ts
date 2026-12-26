@@ -82,8 +82,6 @@ workspace.put("/groups/nickname", async (c) => {
     return c.json({ ok: true });
 });
 
-workspace.get("/settings", async (c) => c.json(await settings(c.env.DB)));
-
 workspace.post("/settings", async (c) => {
     await migrateBots(c.env);
     const current = await settings(c.env.DB);

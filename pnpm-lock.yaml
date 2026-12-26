@@ -200,9 +200,6 @@ importers:
       '@earendil-works/pi-schema':
         specifier: 1.11.0
         version: 1.11.0
-      '@fontsource-variable/manrope':
-        specifier: ^5.3.2
-        version: 5.3.2
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -647,9 +644,6 @@ packages:
 
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
-
-  '@fontsource-variable/manrope@5.3.2':
-    resolution: {integrity: sha512-j5bkPIJfdCdwLbeqxTn+/eCWEA5MYDC47nQTQI55OaXT6JfjjeHZpSkFpVsEVHaZC9DU63RITWnw0UDoro6raw==}
 
   '@google/genai@3.6.1':
     resolution: {integrity: sha512-DQIkZkl+VoZc+RUSaJ41vRuywjQDpP0t/oUf5/ddQhNW6JsPjVULW2EgHmuJ1mrr6ACtrmUdPlqtNXF1yfKySg==}
@@ -3052,8 +3046,6 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
 
   '@floating-ui/utils@0.2.13': {}
-
-  '@fontsource-variable/manrope@5.3.2': {}
 
   '@google/genai@3.6.1(supports-color@10.2.2)':
     dependencies:

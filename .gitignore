@@ -7,6 +7,5 @@ dist
 package-lock.json
 yarn.lock
 bun.lockb
-.dev.vars
 wrangler.toml
 .DS_Store

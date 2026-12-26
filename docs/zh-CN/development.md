@@ -47,7 +47,7 @@ flowchart LR
 | 请求 | 用途 |
 | --- | --- |
 | `GET /api/summary` | 查看初始化状态、服务、机器人、群组、设置和当前配置版本 |
-| `GET /api/settings`、`POST /api/settings` | 读取或部分更新共享配置，省略的字段保持原值。修改知识库时提交完整列表 |
+| `POST /api/settings` | 部分更新共享配置，省略的字段保持原值。修改知识库时提交完整列表 |
 | `PUT /api/bots/<id>` | 携带当前配置版本，分别提交规则、知识库 ID 列表或名称 |
 | `POST /api/init?bot=<id>` | 使用当前访问域名注册指定 Telegram Bot |
 | `GET /api/status?bot=<id>&verification=1` | 查看回调状态、菜单和验证权限统计 |
@@ -65,11 +65,9 @@ flowchart LR
 }
 ```
 
-## 排查审核和权限问题
+## 消息审核与审计
 
-- `POST /api/messages/classify` 接受消息列表中仍有正文的 Telegram 消息的 `scope` 和 `mid`。需要开启审核。默认仅返回类别、置信度和原因。传入 `enqueue: true` 和列表中的 `rev` 可将最近 48 小时的疑似广告或诈骗送审并触发通知，同一版本不会重复送审。对非广告消息，在已开启记录和 @ 答疑时传入 `preview: true` 可用实际 AI 服务、只读工具和临时记忆预览回答。预览不会发到群里，也不追加到话题会话。
-- `POST /api/reviews/<id>/score` 可为符合条件且缺少评分的待审记录补评。评分本身无法授权删除。
-- `GET /api/diagnostics?scope=<bot_id>:<chat_id>` 检查已开启验证的超级群组，返回默认文字权限、慢速模式、成员数量和每页最多 16 个已知账号。将 `next` 作为 `after` 继续读取，直到返回空值。`canSend` 为空表示成员不在群内或权限不可用。`until` 是 Unix 时间戳，零表示无限期限制。附加 `&view=administrators` 查询当前管理员和管理机器人。
+- `POST /api/messages/classify` 需要开启审核。请传入消息列表中的 `scope`、`mid`、`rev` 和 `enqueue: true`。服务会重新分类最近 48 小时内仍有正文的 Telegram 消息，对疑似广告或诈骗发起审核并通知管理员。同一版本不会重复送审。
 - `GET /api/audit` 返回最近 100 条事件，可用 `group`、`scope`、`sender`（平台 ID）、`member`（姓名或用户名）、`mid` 和 `event` 筛选。`since`（含）和 `until`（不含）按事件发生时间筛选，单位为 Unix 秒。将最后一条 ID 作为 `before` 翻页。可对照成员变更操作账号、验证、消息和 AI 决策、审核、封禁、成员检查、删除及重试记录。批量删除回执无法证明每条消息都曾存在。`occurred` 和 `recorded` 使用 Unix 秒。审计可能不完整，不回填历史。参阅[保留策略](moderation.md)。
 
 相关项目 · [cfworker-middleware-telegraf](https://github.com/Tsuk1ko/cfworker-middleware-telegraf)。

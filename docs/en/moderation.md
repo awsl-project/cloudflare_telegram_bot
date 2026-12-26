@@ -40,4 +40,4 @@ Inform members before enabling collection. Content goes to your selected model p
 
 **Shortening retention can permanently remove existing records at the next cleanup.** When both limits are disabled, there is no fallback expiry for history. Pruning the earliest session context resets that topic. Edits may remain in existing model memory. Removed messages remain in admin history until retention applies and are excluded from future D1 context and tool lookups. Temporary job and deduplication records can exist even with history disabled.
 
-See [diagnostics and audit](development.md) for troubleshooting.
+See [moderation and audit](development.md) for troubleshooting.

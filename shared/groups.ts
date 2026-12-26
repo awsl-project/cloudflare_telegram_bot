@@ -14,9 +14,8 @@ export const groupFeatures = {
   },
 } as const;
 
-export type Platform = keyof typeof groupFeatures;
 export type Group = {
-  platform: Platform;
+  platform: keyof typeof groupFeatures;
   id: string;
   nickname?: string;
   title?: string;

@@ -75,6 +75,7 @@ test("manual classification rejects stale revisions and queues a flagged message
             ],
         }),
     );
+    assert.equal((await post("messages/classify", { ...m, enqueue: false })).status, 400);
     assert.equal((await post("messages/classify", { ...m, rev: 1 })).status, 409);
     assert.equal((await (await post("messages/classify", m)).json()).queued, true);
     assert.equal((await post("messages/classify", m)).status, 409);
