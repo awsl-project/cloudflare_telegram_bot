@@ -1,3 +1,4 @@
+import { Libraries } from "@/components/libraries";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { RefreshCw, ShieldCheck, Radio, Cpu } from "lucide-react";
@@ -46,7 +47,7 @@ const sections = ["常规", "AI 与审核", "知识库", "消息文案"];
 export function Settings({ tools, summary: s, refresh }: Props) {
   const { busy, run } = useTask();
   const [status, setStatus] = useState<BotStatus[]>();
-  const [confirm, setConfirm] = useState<Prefs>();
+  const [confirm, setConfirm] = useState<Partial<Prefs>>();
   const [draft, setDraft] = useState<Partial<Prefs>>({});
   const values = { ...s.settings, ...draft };
   const dirty = Object.keys(draft).length > 0;
@@ -95,7 +96,7 @@ export function Settings({ tools, summary: s, refresh }: Props) {
   async function check() {
     setStatus(await api<BotStatus[]>("status?verification=1"));
   }
-  function save(prefs: Prefs) {
+  function save(prefs: Partial<Prefs>) {
     void run(async () => {
       await api("settings", "POST", prefs);
       await refresh();
@@ -117,15 +118,23 @@ export function Settings({ tools, summary: s, refresh }: Props) {
         return;
       }
     }
+    const names = new Set<string>();
+    for (const lib of prefs.libraries) {
+      if (!lib.name.trim() || !lib.repo.trim() || !lib.branch.trim())
+        return void toast.error("请填写知识库名称、仓库和分支");
+      if (names.has(lib.name.trim())) return void toast.error("知识库名称不能重复");
+      if (!lib.groups.length) return void toast.error(`请为「${lib.name}」选择至少一个群组`);
+      names.add(lib.name.trim());
+    }
     const { days, count } = s.settings;
     if ((prefs.days && (!days || prefs.days < days)) || (prefs.count && (!count || prefs.count < count)))
-      return setConfirm(prefs);
-    save(prefs);
+      return setConfirm(draft);
+    save(draft);
   }
   return (
     <div className="wrap manage">
       <h1>系统设置</h1>
-      <p className="lead">设置对所有机器人生效。群组的功能开关由各自的白名单控制。</p>
+      <p className="lead">管理机器人行为、知识库的可用范围和通知文案。</p>
       <Tabs defaultValue={sections[0]} className="gap-0">
         <TabsList className="mb-5 w-full rounded-full bg-foreground/8 sm:w-fit">
           {sections.map((label) => (
@@ -224,44 +233,13 @@ export function Settings({ tools, summary: s, refresh }: Props) {
             </p>
           </div>
         </TabsContent>
-        <TabsContent value={sections[2]} className="setting-group space-y-6 divide-y-0 py-5">
-          <div>
-            <h2>项目文档与 Issues</h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              填写公开 GitHub 仓库和文档目录。机器人会递归索引 Markdown 文件，每 15 分钟检查更新。
-            </p>
-          </div>
-          <div className="grid gap-5 sm:grid-cols-[2fr_1fr]">
-            {field("repo", "GitHub 仓库", 0, "owner/repository")}
-            {field("branch", "分支", 0, "main")}
-          </div>
-          {field("docs", "文档目录", 0, "留空使用仓库根目录")}
-          {field("wiki", "Wiki 公开地址", 0, "https://docs.example.com/guide/")}
-          <div className="setting-row border-t">
-            <p>留空 Wiki 地址可关闭文档检索。手动同步使用已保存的设置。</p>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={busy || dirty || !s.settings.wiki}
-              onClick={() =>
-                run(async () => {
-                  const { total, remaining } = await api<{ total: number; remaining: number }>(
-                    "wiki/sync",
-                    "POST",
-                  );
-                  if (!total) return void toast.warning("未找到文档，请检查目录");
-                  toast.success(
-                    remaining
-                      ? `已同步 ${total - remaining} / ${total} 篇，余下文档将自动同步`
-                      : `已同步 ${total} 篇文档`,
-                  );
-                })
-              }
-            >
-              <RefreshCw />
-              同步文档
-            </Button>
-          </div>
+        <TabsContent value={sections[2]}>
+          <Libraries
+            libraries={values.libraries}
+            groups={s.groups}
+            dirty={dirty}
+            onChange={(libraries) => setDraft({ ...draft, libraries })}
+          />
         </TabsContent>
         <TabsContent value={sections[3]} className="setting-group mt-5 space-y-5 divide-y-0 py-5">
           <h2>欢迎与验证</h2>

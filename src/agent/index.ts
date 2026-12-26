@@ -90,7 +90,7 @@ export class GroupAgent extends DurableObject<Bindings> {
         if (!mention && !auto && !moderate) return "disabled";
         const config = await settings(env.DB);
         if (moderate || auto) {
-            const result = await classify(env, m.body, config).catch(() => null);
+            const result = await classify(env, m.body, config, m.scope).catch(() => null);
             if (!result) {
                 console.warn("Message classification failed");
                 if (mention && (await this.current(m))) {

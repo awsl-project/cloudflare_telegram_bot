@@ -77,7 +77,7 @@ export async function ingest(env: Bindings, type: string, event: Message) {
     await audit(env.DB, input, "message", { moderate: channel.moderate, edited: type === "MESSAGE_UPDATE" });
     if (!channel.moderate || !input.body.trim()) return;
     const config = await settings(env.DB);
-    const decision = await classify(env, input.body, config);
+    const decision = await classify(env, input.body, config, input.scope);
     if ((decision.kind === "ad" || decision.kind === "scam") && decision.confidence >= config.adThreshold / 100)
         await report(env, { ...input, actor: { id: m.author.id, name: m.author.global_name || m.author.username } }, decision);
 }

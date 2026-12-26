@@ -2,7 +2,7 @@ import { defineTool } from "@earendil-works/pi-durable";
 import { obj, str, int, opt } from "@earendil-works/pi-schema";
 import type { Bindings } from "../type";
 import type { Settings } from "../../shared/admin";
-import { github, publicRepo, readWiki, searchWiki } from "./wiki";
+import { github, librariesFor, publicRepo, readWiki, searchWiki } from "./wiki";
 import { mask, type Incoming } from "../messages/store";
 
 type Issue = {
@@ -28,7 +28,13 @@ export function groupTools(
     config: Settings,
     storage?: DurableObjectStorage,
 ) {
-    const { repo, wiki } = config;
+    const libraries = librariesFor(config, scope);
+    const repos = [...new Set(libraries.map(lib => lib.repo))];
+    function repository(requested?: string) {
+        const repo = requested || (repos.length === 1 ? repos[0] : undefined);
+        if (!repo || !repos.includes(repo)) throw new Error("Choose an available repository");
+        return repo;
+    }
     const output = (value: unknown) => ({
         output: [
             {
@@ -60,7 +66,7 @@ export function groupTools(
             parameters: obj({ query: opt(str()), sender: opt(str()), since: opt(int()), until: opt(int()) }),
             execute: async (a) =>
                 rows(
-                    `SELECT ${fields} FROM messages WHERE scope=? AND topic IS ? AND deleted_at IS NULL AND body IS NOT NULL
+                    `SELECT ${fields} FROM messages WHERE scope=? AND topic IS ? AND deleted_at IS NULL AND body IS NOT NULL AND sender!='Bot'
                 AND instr(lower(body),lower(?)) AND (?='' OR sender=?) AND sent BETWEEN ? AND ? ORDER BY mid DESC LIMIT 12`,
                     a.query ?? "",
                     a.sender ?? "",
@@ -75,7 +81,7 @@ export function groupTools(
             parameters: messageId,
             execute: async (a) =>
                 rows(
-                    `SELECT * FROM (SELECT ${fields} FROM messages WHERE scope=? AND topic IS ? AND deleted_at IS NULL AND body IS NOT NULL
+                    `SELECT * FROM (SELECT ${fields} FROM messages WHERE scope=? AND topic IS ? AND deleted_at IS NULL AND body IS NOT NULL AND sender!='Bot'
                 ORDER BY abs(mid-?) LIMIT 11) ORDER BY mid`,
                     a.mid,
                 ),
@@ -89,7 +95,7 @@ export function groupTools(
                     `WITH RECURSIVE chain(mid,depth) AS (SELECT ?3,1 UNION ALL
                 SELECT m.reply,depth+1 FROM messages m JOIN chain c ON m.mid=c.mid
                 WHERE m.scope=?1 AND m.topic IS ?2 AND m.deleted_at IS NULL AND m.reply IS NOT NULL AND depth<12)
-                SELECT ${fields} FROM messages WHERE scope=?1 AND topic IS ?2 AND deleted_at IS NULL AND body IS NOT NULL AND mid IN (SELECT mid FROM chain) ORDER BY mid`,
+                SELECT ${fields} FROM messages WHERE scope=?1 AND topic IS ?2 AND deleted_at IS NULL AND body IS NOT NULL AND sender!='Bot' AND mid IN (SELECT mid FROM chain) ORDER BY mid`,
                     a.mid,
                 ),
         }),
@@ -99,17 +105,17 @@ export function groupTools(
                 "Find official Wiki guides by keywords. Returns matched excerpts and paths for read_wiki.",
             parameters: obj({ query: str() }),
             async execute({ query }) {
-                return output(await searchWiki(env.DB, config, query));
+                return output(await searchWiki(env.DB, libraries, query));
             },
         }),
         defineTool({
             name: "read_wiki",
-            description: "Read a Wiki path (without extension). Use offset to continue.",
-            parameters: obj({ path: str(), offset: opt(int({ minimum: 0 })) }),
-            async execute({ path, offset = 0 }) {
-                const text = await readWiki(env.DB, config, path);
+            description: "Use the exact library and path returned by search_wiki. Use offset to continue.",
+            parameters: obj({ library: opt(str()), path: str(), offset: opt(int({ minimum: 0 })) }),
+            async execute({ library, path, offset = 0 }) {
+                const { text, url } = await readWiki(env.DB, libraries, path, library);
                 return output({
-                    url: wiki + path.split("/").map(encodeURIComponent).join("/"),
+                    url,
                     length: text.length,
                     content: text.slice(offset, offset + 7400),
                 });
@@ -119,8 +125,9 @@ export function groupTools(
             name: "search_issues",
             description:
                 "Search public project issues by generic keywords and optional open/closed state. Never send private chat content or identifiers.",
-            parameters: obj({ query: str(), state: opt(str()) }),
-            async execute({ query, state }) {
+            parameters: obj({ repo: opt(str()), query: str(), state: opt(str()) }),
+            async execute({ query, state, repo: requested }) {
+                const repo = repository(requested);
                 await publicRepo(env, repo);
                 const keywords = mask(query)
                     .replace(/[^\p{L}\p{N}._ -]/gu, " ")
@@ -140,8 +147,9 @@ export function groupTools(
         defineTool({
             name: "read_issue",
             description: "Read a project issue and a page of comments.",
-            parameters: obj({ number: int({ minimum: 1 }), page: opt(int({ minimum: 1 })) }),
-            async execute({ number, page = 1 }) {
+            parameters: obj({ repo: opt(str()), number: int({ minimum: 1 }), page: opt(int({ minimum: 1 })) }),
+            async execute({ number, page = 1, repo: requested }) {
+                const repo = repository(requested);
                 await publicRepo(env, repo);
                 const path = `repos/${repo}/issues/${number}`;
                 const issue = await github<Issue>(env, path);
@@ -154,8 +162,8 @@ export function groupTools(
             },
         }),
     ].filter((tool) => {
-        if (tool.name.endsWith("_wiki")) return !!wiki;
-        if (tool.name.includes("issue")) return !!repo;
+        if (tool.name.endsWith("_wiki")) return libraries.some(lib => lib.wiki);
+        if (tool.name.includes("issue")) return repos.length > 0;
         return enabled;
     });
 }

@@ -31,7 +31,7 @@ reviews.post("/messages/classify", async (c) => {
         .first<Incoming>();
     if (!m?.body) return c.text("Message unavailable", 404);
     const config = await settings(env.DB);
-    const result = await classify(env, m.body, config).catch(() => null);
+    const result = await classify(env, m.body, config, m.scope).catch(() => null);
     if (!result) return c.text("Classification unavailable", 502);
     const decision = { ...result, reason: mask(result.reason).slice(0, 240) };
     if (input.preview !== true || result.kind === "ad" || result.kind === "scam") return c.json(decision);
@@ -53,7 +53,7 @@ reviews.post("/reviews/:id/score", async (c) => {
     if (!r?.body) return c.text("Review changed", 409);
     const access = resolveScope(env, r.scope);
     if (!access?.moderate) return c.text("Moderation unavailable", 403);
-    const result = await classify(c.env, r.body, await settings(c.env.DB)).catch(() => null);
+    const result = await classify(c.env, r.body, await settings(c.env.DB), r.scope).catch(() => null);
     if (!result) return c.text("Classification unavailable", 502);
     const { kind, confidence } = result;
     const saved = await env.DB.prepare(

@@ -72,8 +72,10 @@ workspace.post("/settings", async (c) => {
     const current = await settings(c.env.DB);
     let next: Settings;
     try {
-        next = updateSettings(current, await c.req.json());
-    } catch {
+        next = updateSettings(current, await c.req.json(), groups(c.env).map(groupKey));
+    } catch (error) {
+        if (error instanceof Error && error.message === "Overlapping document directories")
+            return c.text(error.message, 409);
         return c.text("Invalid settings", 400);
     }
     await c.env.DB.prepare("INSERT OR REPLACE INTO settings VALUES (1,?)").bind(JSON.stringify(next)).run();
@@ -82,7 +84,7 @@ workspace.post("/settings", async (c) => {
 
 workspace.post("/wiki/sync", async (c) => {
     const config = await settings(c.env.DB);
-    if (!config.wiki) return c.text("Wiki disabled", 400);
+    if (!config.libraries.some(lib => lib.wiki)) return c.text("Wiki disabled", 400);
     const result = await syncWiki(c.env, config).catch(() => null);
     return result ? c.json(result) : c.text("Wiki unavailable", 502);
 });

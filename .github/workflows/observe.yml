@@ -25,7 +25,15 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set -o pipefail
-          (timeout -k 5s -s INT 60s node_modules/.bin/wrangler tail cloudflare_telegram_bot --format json 2>/dev/null || test "$?" = 124) |
+          observe() {
+            local start=$SECONDS rc=0
+            timeout -k 5s 60s node_modules/.bin/wrangler tail cloudflare_telegram_bot --format json 2>/dev/null || rc=$?
+            if (( SECONDS - start < 59 )); then
+              echo "Tail exited early (status $rc)" >&2
+              return 1
+            fi
+          }
+          observe |
           jq -nc 'reduce inputs as $r (
             {events:0, verified:0, ok:0, exceptions:0, errors:0, warnings:0, telegram:0, discord:0, status:{}};
             .events += 1 |
@@ -56,10 +64,12 @@ jobs:
             {modelSource: (if . == null or .text == "" then "default" else "binding" end)}'
           sql="SELECT (SELECT count(*) FROM json_each((SELECT value FROM settings WHERE id=4))) AS titles,
             (SELECT count(*) FROM pragma_table_info('reviews') WHERE name='actor') AS migrated,
+            EXISTS(SELECT 1 FROM audit_events WHERE scope NOT LIKE 'discord:%' AND event IN ('message','membership','verification')
+              AND recorded>(SELECT json_extract(value,'$.verified')/1000 FROM settings WHERE id=5)) AS received,
             (SELECT count(*) FROM settings WHERE id=5 AND json_extract(value,'$.verified')>0) AS verified,
             (SELECT coalesce(max(json_extract(value,'$.pending')),0) FROM settings WHERE id=5) AS pending,
             (SELECT count(*) FROM (SELECT DISTINCT substr(scope,instr(scope,':')+1) AS chat FROM messages
               WHERE scope NOT LIKE 'discord:%') WHERE 'telegram:'||chat NOT IN
               (SELECT j.key FROM settings s,json_each(s.value) j WHERE s.id IN (3,4))) AS unnamed"
           node_modules/.bin/wrangler d1 execute cloudflare-telegram-bot-db --remote --command "$sql" --json 2>/dev/null |
-          jq -ec '.[0].results[0] | select([.titles,.migrated,.unnamed,.verified,.pending] | all(type=="number")) | {titles,migrated,unnamed,verified,pending}'
+          jq -ec '.[0].results[0] | select([.titles,.migrated,.unnamed,.verified,.pending,.received] | all(type=="number")) | {titles,migrated,unnamed,verified,pending,received}'

@@ -213,13 +213,20 @@ Use **系统设置** or authenticated `GET /admin/settings` and `POST /admin/set
 POST accepts a partial JSON object. Omitted fields keep their existing values.
 Changes apply to all bots. Credentials remain in Worker secrets.
 
-- **知识库** uses `repo` (public owner/repository), `branch`, `docs` (folder relative
-  to the repository root) and `wiki` (the corresponding public HTTPS URL).
-  Configure these after upgrading. Leave the Wiki URL empty to disable document
-  retrieval. A repository alone enables Issue lookup.
+- **知识库** manages a list of `libraries`. Each has a unique `name`, a public
+  GitHub `repo` (owner/repository), `branch`, `docs` directory, public HTTPS
+  `wiki` URL and `groups`. Use `"all"` for a global library or an array of one
+  or more group keys such as `["telegram:-100123", "telegram:-100456"]`.
+  Existing single-repository settings appear as one global library. Empty
+  Wiki URLs enable Issue lookup only. Each group can use all global libraries
+  plus its assigned libraries. Issue access covers the entire repository.
+  On one branch, use separate directories to keep document sets distinct.
+  Changing the effective library list separates the AI session from old tool
+  results. It does not retract replies already posted to the group.
 - **同步文档** or `POST /admin/wiki/sync` updates the D1 cache from the recursive
-  Git tree. Each 15-minute cron run also checks for changes. Each pass downloads
-  up to 16 changed Markdown files of at most 512,000 bytes each. Repeat until
+  Git tree. Each 15-minute cron run also checks for changes. Each pass divides a budget of 16
+  downloads between sources with at least one per source. Markdown files must be
+  at most 512,000 bytes each. Check `failed` for unavailable sources. Repeat until
   `remaining` is zero for an immediate initial import.
 - **AI 与审核** controls `instructions`, `classification`, `cooldown` in seconds,
   and the integer percentages `adThreshold` (80) and `replyThreshold` (90).

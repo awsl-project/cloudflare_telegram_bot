@@ -128,9 +128,7 @@ export function App() {
           <b className="block truncate text-sm" title={summary.accessEmail}>
             {summary.accessEmail || "管理员"}
           </b>
-          <p className="truncate text-xs text-muted-foreground">
-            {summary.groups.length} 个群组 · {new Set(summary.groups.map((g) => g.platform)).size} 个平台
-          </p>
+          <p className="truncate text-xs text-muted-foreground">{summary.bot || "Bot Console"}</p>
         </div>
         <IconButton
           label="退出登录"
@@ -163,9 +161,7 @@ export function App() {
             <IconButton icon={PanelLeft} label="切换侧栏" onClick={() => setCollapsed(!collapsed)} />
           </div>
           <span className="mr-auto ml-1 truncate text-sm font-medium">
-            {["reviews", "messages", "verification"].includes(page)
-              ? pages[page][0]
-              : summary.bot || "群聊管理"}
+            {["reviews", "messages", "verification"].includes(page) ? pages[page][0] : "Bot Console"}
           </span>
           <div ref={setTools} className="flex items-center gap-2 empty:hidden sm:gap-3" />
           <Menu.Root>

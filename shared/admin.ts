@@ -8,11 +8,15 @@ export const settingLimits = {
   adThreshold: 100,
   replyThreshold: 100,
 };
-export const textLimits = {
+export const libraryLimits = {
+  name: 64,
   repo: 160,
   branch: 128,
   docs: 256,
   wiki: 1024,
+};
+export type Library = Record<keyof typeof libraryLimits, string> & { groups: "all" | string[] };
+export const textLimits = {
   instructions: 4000,
   classification: 2000,
   welcome: 1800,
@@ -25,7 +29,8 @@ export const textLimits = {
   pushTitle: 60,
   pushBody: 180,
 };
-export type Settings = Record<keyof typeof settingLimits, number> & Record<keyof typeof textLimits, string>;
+export type Settings = Record<keyof typeof settingLimits, number> &
+  Record<keyof typeof textLimits, string> & { libraries: Library[] };
 
 export type Summary = {
   ready: boolean;

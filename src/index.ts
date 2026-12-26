@@ -39,6 +39,6 @@ export default {
         if (config) await syncGroupTitles(env).catch(() => console.warn("Group title sync failed"));
         if (config && env.DISCORD_BOT_TOKEN && env.DISCORD_GATEWAY)
             await env.DISCORD_GATEWAY.getByName("bot").startGateway().catch(() => console.warn("Discord connection failed"));
-        if (config?.wiki) await syncWiki(env, config).catch(() => console.warn("Wiki refresh failed"));
+        if (config) await syncWiki(env, config).catch(() => console.warn("Wiki refresh failed"));
     },
 };

@@ -127,17 +127,15 @@ test("classification rejects invented evidence and sends only the target message
 test("settings merge old values and Wiki sync follows added, edited and removed documents", async (t) => {
     const env = { DB: database(t) };
     const config = updateSettings(defaults, {
-        repo: "org/project",
-        docs: "docs",
-        wiki: "https://docs.example.org",
+        libraries: [{ name: "Project", groups: "all", repo: "org/project", branch: "main", docs: "docs", wiki: "https://docs.example.org" }],
         days: 0,
     });
     assert.equal(updateSettings(config, { cooldown: 10 }).days, 0);
     for (const patch of [
         { adThreshold: 101 },
         { replyThreshold: -1 },
-        { repo: "x/.." },
-        { docs: "../private" },
+        { libraries: [{ ...config.libraries[0], repo: "x/.." }] },
+        { libraries: [{ ...config.libraries[0], docs: "../private" }] },
         { verify: "missing" },
     ])
         assert.throws(() => updateSettings(config, patch));
@@ -164,7 +162,7 @@ test("settings merge old values and Wiki sync follows added, edited and removed 
     entries = ["one", "three"];
     rev++;
     await syncWiki(env, config);
-    const pages = await searchWiki(env.DB, config, "three");
+    const pages = await searchWiki(env.DB, config.libraries, "three");
     assert.deepEqual(
         pages.map((p) => p.path),
         ["three", "one"],
@@ -209,4 +207,49 @@ test("membership audit keeps distinct ban and unban events without storing ident
     env.DB.prepare("UPDATE audit_events SET recorded=unixepoch()-31*86400").run();
     await cleanup(env);
     assert.deepEqual(await list(""), []);
+});
+
+test("one group can combine global and shared libraries without accessing other groups' docs or Issues", async t => {
+    const { module: { settings } } = await runnerImport("./src/settings.ts");
+    const env = { DB: database(t) };
+    await setup(env.DB);
+    const old = { repo: "org/global", branch: "main", docs: "docs", wiki: "https://docs.example.org/" };
+    env.DB.prepare("INSERT INTO settings VALUES (1, ?)").bind(JSON.stringify(old)).run();
+    const migrated = await settings(env.DB);
+    assert.deepEqual(migrated.libraries, [{ ...old, name: old.repo, groups: "all" }]);
+    const groups = ["telegram:-2", "telegram:-3", "telegram:-4"];
+    const shared = { ...old, name: "Shared", repo: "org/shared", groups: groups.slice(0, 2) };
+    const other = { ...old, name: "Other", repo: "org/other", groups: [groups[2]] };
+    for (const wrong of [[], null, ["telegram:-999"], "telegram:-2"]) {
+        assert.throws(() => updateSettings(defaults, { libraries: [{ ...shared, groups: wrong }] }, groups));
+    }
+    const nested = { ...shared, repo: old.repo, docs: "docs/restricted" };
+    assert.throws(() => updateSettings(migrated, { libraries: [...migrated.libraries, nested] }, groups), /Overlapping/);
+    const config = updateSettings(defaults, { libraries: [...migrated.libraries, shared, other] }, groups);
+    t.mock.method(globalThis, "fetch", async url => {
+        if (url.startsWith("https://api.github.com/repos/"))
+            return Response.json({ sha: "head", tree: [{ type: "blob", path: "docs/start.md", sha: "v1", size: 10 }] });
+        assert.ok(url.startsWith("https://raw.githubusercontent.com/"));
+        return new Response("# " + url.split("/")[4]);
+    });
+    assert.deepEqual(await syncWiki(env, config), { total: 3, remaining: 0, failed: 0 });
+    const tools = (scope, prefs = config) => {
+        const all = groupTools(env, { scope, topic: null }, false, prefs);
+        return async (name, args) => JSON.parse((await all.find(x => x.name === name).execute(args)).output[0].text);
+    };
+    for (const scope of ["1:-2", "1:-3", "2:-3"]) {
+        const run = tools(scope);
+        const hits = await run("search_wiki", { query: "start" });
+        assert.deepEqual(hits.map(p => p.title).sort(), ["global", "shared"]);
+        assert.equal((await run("read_wiki", { path: "start", library: "Shared" })).content, "# shared");
+        await assert.rejects(run("read_wiki", { path: "start", library: "Other" }), /library/);
+        await assert.rejects(run("read_issue", { repo: "org/other", number: 1 }), /repository/);
+        await assert.rejects(run("search_issues", { repo: "org/other", query: "start" }), /repository/);
+    }
+    assert.equal(groupTools(env, { scope: "1:-2", topic: null }, false, { ...config, libraries: [other] }).length, 0);
+    const only = tools("1:-4");
+    assert.deepEqual((await only("search_wiki", { query: "start" })).map(hit => hit.title).sort(), ["global", "other"]);
+    await assert.rejects(only("read_wiki", { path: "start", library: "Shared" }), /library/);
+    await syncWiki(env, migrated);
+    assert.equal(env.DB.prepare("SELECT count(*) n FROM wiki_docs").first("n"), 1);
 });

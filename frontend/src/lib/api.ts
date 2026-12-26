@@ -60,8 +60,10 @@ export async function api<T = unknown>(
   if (path === "discord/connect" && !r.ok) throw new Error("请检查 Discord Gateway 绑定和机器人配置。");
   if (path === "discord/sync" && !r.ok)
     throw new Error("同步失败，请检查 Discord 应用、机器人权限和频道白名单。");
+  if (path === "settings" && r.status === 409)
+    throw new Error("同一分支的文档目录不能重叠。共享同一知识库时，请在指定群组里多选。");
   if (path === "settings" && r.status === 400)
-    throw new Error("请检查仓库、分支和文档路径、HTTPS 地址，以及未填写的文案。");
+    throw new Error("请检查群组范围、仓库、分支、文档路径、HTTPS 地址和必填文案。");
   if (path === "wiki/sync" && r.status === 502)
     throw new Error("文档同步失败，请检查仓库权限、分支和 GitHub 限流。");
   if (path === "commands" && r.status === 400)
