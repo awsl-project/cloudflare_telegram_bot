@@ -1,0 +1,37 @@
+[Cloudflare Bot Console](../../README.md) · English · [简体中文](../zh-CN/moderation.md)
+
+# Moderation, notifications and privacy
+
+## Review a message
+
+Enable **Ad review** for one test group or channel after [configuring the model](knowledge.md). Telegram checks new or edited member text and captions, including commands and mentions. The classifier sees the current message and must cite evidence for an ad decision. A failed model request can skip a review or automatic reply.
+
+![A pending Telegram review with a reason and three possible actions](../images/review-en.png)
+
+1. In **Review queue**, check the source, sender, original message, confidence and reason. Inspect available context. The score can be wrong. The model cannot delete messages.
+2. Choose **False positive** for a classification mistake or **Ignore** to leave the message in place. An edit can invalidate a pending review. Refresh if someone else has acted.
+3. For removal, inspect the confirmation dialog. **Telegram can preselect bulk removal and a permanent ban when available.** To delete only the flagged message, clear both options before confirming. Discord supports removing the selected message only.
+
+Bulk removal targets messages recorded from that sender in the same group over the last 48 hours, including ordinary conversation. The server rechecks the selection. Refresh after a partial failure or changed selection. Ban requires a verified user ID and permission to restrict members. The bot verifies the ban, requests history revocation and deletes selected IDs explicitly. Older removals cannot be independently confirmed. A permanent ban lasts until an administrator lifts it.
+
+## Notifications
+
+Set a `mailto:` or HTTPS contact under **Settings → Push service**. First activation generates application keys. Clearing the contact pauses delivery and preserves keys. On each device, open **Notifications → Enable notifications**, then send a test. On iPhone, install the site on the Home Screen first. Check the [Access exceptions](deploy.md) if its icon is missing.
+
+Devices can mute individual bots. Review notifications carry a review ID and configured copy. Avoid private text in notification templates. Failed delivery leaves the review available. Expired subscriptions returning 404 or 410 are removed.
+
+## Data lifetimes
+
+Inform members before enabling collection. Content goes to your selected model provider for classification or replies. Issue queries go to GitHub. Masking common credentials and email addresses is best effort.
+
+| Data | Storage and expiry |
+| --- | --- |
+| Message history | By default, up to 100,000 messages per bot and group and up to 30 days. Zero disables the corresponding limit. Cleanup runs every 15 minutes. |
+| Review data | Even without history, flagged messages can be stored. Pending items expire after 24 hours. Cleanup clears review text, reasons and sender identities at that age. Review metadata expires after 90 days. |
+| Sender identity | Pending reviews show available names and IDs to administrators. Anonymous posts can identify a sending chat. History, model context and audit use group-scoped aliases. Verification state is stored separately. |
+| Topic memory | With history on, Pi Durable keeps one SQLite session per bot, group and topic. It reads up to 20 recent messages and can query older retained history. It compacts context within a 32k-token budget. With history off, answers use temporary memory. |
+| Audit | Up to 30 days or the shorter age limit. Deleting a history row prunes the corresponding message and AI audit events. |
+
+**Shortening retention can permanently remove existing records at the next cleanup.** When both limits are disabled, there is no fallback expiry for history. Pruning the earliest session context resets that topic. Edits may remain in existing model memory. Removed messages remain in admin history until retention applies and are excluded from future D1 context and tool lookups. Temporary job and deduplication records can exist even with history disabled.
+
+See [diagnostics and audit](development.md) for troubleshooting.
