@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { DropdownMenu as Menu } from "radix-ui";
+import { Check, ChevronsUpDown, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { validateRequest, commandName, reserved, type Command } from "../../../shared/commands";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,44 @@ type Props = {
   save: (commands: Command[]) => void;
   close: () => void;
 };
+
+function Picker<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: T;
+  options: Record<T, string>;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger className="flex min-h-12 w-full items-center justify-between gap-2">
+        {label}
+        <span className="flex items-center gap-1.5 text-primary">
+          {options[value]}
+          <ChevronsUpDown size={16} />
+        </span>
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content align="end" sideOffset={4} collisionPadding={12} className="action-menu">
+          <Menu.RadioGroup value={value} onValueChange={(key) => onChange(key as T)}>
+            {Object.keys(options).map((key) => (
+              <Menu.RadioItem value={key} key={key}>
+                {options[key as T]}
+                <Menu.ItemIndicator className="ml-auto text-primary">
+                  <Check />
+                </Menu.ItemIndicator>
+              </Menu.RadioItem>
+            ))}
+          </Menu.RadioGroup>
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  );
+}
 
 export function CommandEditor({ commands, index, busy, save, close }: Props) {
   const [draft, setDraft] = useState(commands[index] ?? blank);
@@ -61,9 +100,9 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
         if (!open && !busy) close();
       }}
     >
-      <SheetContent className="w-full gap-0 sm:max-w-[470px]">
+      <SheetContent className="w-full gap-0 pt-[env(safe-area-inset-top)] max-sm:rounded-none sm:max-w-[470px]">
         <SheetHeader className="border-b px-5 py-4 pr-14">
-          <SheetTitle className="text-xl text-primary">{index < 0 ? "新增命令" : "编辑命令"}</SheetTitle>
+          <SheetTitle className="text-xl">{index < 0 ? "新增命令" : "编辑命令"}</SheetTitle>
           <SheetDescription>只填写可信的公开 HTTPS 地址，请勿在地址中放入密钥。</SheetDescription>
         </SheetHeader>
         <form
@@ -73,7 +112,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
             submit();
           }}
         >
-          <div className="flex-1 space-y-4 overflow-y-auto px-6 py-4 text-sm [&_input:not([type=checkbox])]:mt-2">
+          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 text-[15px] [&_input:not([type=checkbox])]:mt-2">
             <label className="block">
               命令名称
               <Input
@@ -108,27 +147,19 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                 onChange={(e) => setDraft({ ...draft, url: e.target.value })}
               />
             </label>
-            <div className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2 [&_select]:mt-2 [&_select]:block [&_select]:h-10 [&_select]:min-w-0 [&_select]:w-full [&_select]:rounded-md [&_select]:border [&_select]:bg-background [&_select]:px-2">
-              <label>
-                请求方法
-                <select
-                  value={draft.method}
-                  onChange={(e) => setDraft({ ...draft, method: e.target.value as Command["method"] })}
-                >
-                  <option>GET</option>
-                  <option>POST</option>
-                </select>
-              </label>
-              <label>
-                回复方式
-                <select
-                  value={draft.reply}
-                  onChange={(e) => setDraft({ ...draft, reply: e.target.value as Command["reply"] })}
-                >
-                  <option value="text">文本</option>
-                  <option value="photo">图片链接转图片</option>
-                </select>
-              </label>
+            <div className="divide-y border-y">
+              <Picker
+                label="请求方法"
+                value={draft.method}
+                options={{ GET: "GET", POST: "POST" }}
+                onChange={(method) => setDraft({ ...draft, method })}
+              />
+              <Picker
+                label="回复方式"
+                value={draft.reply}
+                options={{ text: "文本", photo: "图片链接转图片" }}
+                onChange={(reply) => setDraft({ ...draft, reply })}
+              />
             </div>
             <label className="block">
               JSONPath <span className="text-muted-foreground">（可选）</span>
@@ -143,7 +174,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                 留空使用原文，$ 读取 JSON 根值。图片需返回 HTTPS 链接。
               </span>
             </label>
-            <details open={!!draft.headers || !!draft.body} className="border-y py-3">
+            <details open={!!draft.headers || !!draft.body} className="border-y py-1">
               <summary className="cursor-pointer font-medium">自定义请求</summary>
               <p className="mt-2 text-xs leading-5 text-muted-foreground">
                 内容对管理员可见。请勿填写密钥、Cookie 或其他凭据。
@@ -178,26 +209,28 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                 </label>
               )}
             </details>
-            <label className="flex items-center gap-3">
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
               <input
                 type="checkbox"
-                className="switch"
+                className="switch order-last"
+                role="switch"
                 checked={draft.passArgs}
                 onChange={(e) => setDraft({ ...draft, passArgs: e.target.checked })}
               />
-              将命令后的文字作为 args 发给 Webhook
+              向 Webhook 传递命令参数（args）
             </label>
-            <label className="flex items-center gap-3">
+            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
               <input
                 type="checkbox"
-                className="switch"
+                className="switch order-last"
+                role="switch"
                 checked={draft.enabled}
                 onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
               />
               启用命令
             </label>
           </div>
-          <div className="flex items-center flex-wrap justify-end gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+          <div className="flex flex-wrap items-center justify-end gap-1 border-t p-3 max-sm:[&_button]:px-3 sm:gap-2 pb-[max(.75rem,env(safe-area-inset-bottom))]">
             {index >= 0 && (
               <Confirm
                 title={`删除 /${commands[index].command}？`}

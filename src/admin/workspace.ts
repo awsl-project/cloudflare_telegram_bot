@@ -4,7 +4,8 @@ import { groups, syncGroupTitles } from "../groups";
 import type { Settings } from "../../shared/admin";
 import { Hono } from "hono";
 import type { HonoCustomType } from "../type";
-import { modelId } from "../utils";
+import { botId, migrateBots, profile } from "../profiles";
+import { modelId, getTelegramTokens } from "../utils";
 import { settings, updateSettings } from "../settings";
 import { vapid } from "../moderation/push";
 
@@ -21,10 +22,11 @@ workspace.get("/summary", async (c) => {
         model: modelId(c.env),
         defaultModel: !c.env.OPENAI_MODEL,
         pushKey: vapid(c.env)?.publicKey,
-        bot: c.env.BOT_NAME,
+
         accessEmail: c.get("accessEmail"),
     };
     if (!ready) return c.json(config);
+    const bots = await Promise.all(getTelegramTokens(c.env).map(t => profile(c.env, botId(t))));
     const [stats, activity, devices, names] = await db.batch<Record<string, unknown>>([
         db.prepare(`SELECT (SELECT count(*) FROM reviews WHERE status='pending' AND created>unixepoch()-86400) AS pending,
             (SELECT count(*) FROM reviews WHERE status='deleted' AND modified>unixepoch()-86400) AS removed,
@@ -32,7 +34,7 @@ workspace.get("/summary", async (c) => {
             (SELECT count(*) FROM verifications WHERE status='pending') AS verifying`),
         db.prepare(`SELECT sent/3600 AS hour,count(*) AS total FROM messages
             WHERE sent>unixepoch()-86400 AND body IS NOT NULL GROUP BY hour ORDER BY hour`),
-        db.prepare("SELECT id,device,created FROM subscriptions ORDER BY created DESC"),
+        db.prepare("SELECT id,device,created,json_extract(data,'$.muted') AS muted FROM subscriptions ORDER BY created DESC"),
         db.prepare("SELECT id,value FROM settings WHERE id IN (3,4)"),
     ]);
     const stored = (id: number) => JSON.parse(String(names.results.find(row => row.id === id)?.value ?? "{}"));
@@ -44,9 +46,10 @@ workspace.get("/summary", async (c) => {
     }
     return c.json({
         ...config,
+        bots,
         stats: stats.results[0],
         activity: activity.results,
-        devices: devices.results,
+        devices: devices.results.map(d => ({ ...d, muted: JSON.parse(String(d.muted ?? "{}")) })),
         settings: await settings(db),
     });
 });
@@ -71,10 +74,14 @@ workspace.put("/groups/nickname", async (c) => {
 workspace.get("/settings", async (c) => c.json(await settings(c.env.DB)));
 
 workspace.post("/settings", async (c) => {
+    await migrateBots(c.env);
     const current = await settings(c.env.DB);
     let next: Settings;
     try {
-        next = updateSettings(current, await c.req.json(), groups(c.env).map(groupKey));
+        const patch = await c.req.json();
+        if (!patch || typeof patch !== "object" || Object.keys(patch).some(k => !["days", "count", "pushTitle", "pushBody", "libraries"].includes(k)))
+            return c.text("Use bot settings for rule changes", 400);
+        next = updateSettings(current, patch, groups(c.env).map(groupKey));
     } catch (error) {
         if (error instanceof Error && error.message === "Overlapping document directories")
             return c.text(error.message, 409);

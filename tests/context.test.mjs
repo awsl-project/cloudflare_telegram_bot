@@ -30,6 +30,7 @@ test("mentions, memory, history tools and cleanup isolate topics and distinguish
         evicted = [];
     const env = {
         ADMIN_SECRET: "test",
+        TELEGRAM_BOT_TOKENS: "1:test",
         CONTEXT_CHAT_IDS: "-2",
         AI_CHAT_IDS: "-2",
         DB: database(t),
@@ -89,7 +90,7 @@ test("mentions, memory, history tools and cleanup isolate topics and distinguish
             .sort();
         assert.deepEqual(ids, tool.name === "get_reply_chain" ? [14] : [12, 14]);
     }
-    env.DB.prepare("INSERT INTO settings VALUES(1,?)").bind('{"days":0,"count":0}').run();
+    env.DB.prepare("INSERT OR REPLACE INTO settings VALUES(1,?)").bind('{"days":0,"count":0}').run();
     await cleanup(env);
     assert.equal(evicted.length, 0);
     env.DB.prepare("UPDATE settings SET value=? WHERE id=1").bind('{"days":0,"count":3}').run();
@@ -172,7 +173,7 @@ test("settings merge old values and Wiki sync follows added, edited and removed 
 });
 
 test("membership audit keeps distinct ban and unban events without storing identities", async (t) => {
-    const env = { ADMIN_SECRET: "test", MODERATION_CHAT_IDS: "-5", DB: database(t) };
+    const env = { ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", MODERATION_CHAT_IDS: "-5", DB: database(t) };
     await setup(env.DB);
     await setup(env.DB);
     const bot = newTelegramBot(env, "1:test");
@@ -211,12 +212,12 @@ test("membership audit keeps distinct ban and unban events without storing ident
 });
 
 test("one group can combine global and shared libraries without accessing other groups' docs or Issues", async t => {
-    const { module: { settings } } = await runnerImport("./src/settings.ts");
+    const { module: { importSettings } } = await runnerImport("./src/settings.ts");
     const env = { DB: database(t) };
     await setup(env.DB);
     const old = { repo: "org/global", branch: "main", docs: "docs", wiki: "https://docs.example.org/" };
     env.DB.prepare("INSERT INTO settings VALUES (1, ?)").bind(JSON.stringify(old)).run();
-    const migrated = await settings(env.DB);
+    const migrated = await importSettings(env.DB);
     assert.deepEqual(migrated.libraries, [{ ...old, name: old.repo, groups: "all" }]);
     const groups = ["telegram:-2", "telegram:-3", "telegram:-4"];
     const shared = { ...old, name: "Shared", repo: "org/shared", groups: groups.slice(0, 2) };

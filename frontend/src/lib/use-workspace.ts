@@ -81,7 +81,7 @@ export function useWorkspace() {
     setLoading(true);
     try {
       await api("setup", "POST");
-      location.hash = "settings";
+      location.hash = "bots";
       await refresh();
     } catch (e) {
       toast.error((e as Error).message);

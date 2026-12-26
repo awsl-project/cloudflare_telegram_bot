@@ -26,7 +26,12 @@ export const defaults: Settings = {
 export async function settings(db: D1Database): Promise<Settings> {
     const saved = await db.prepare("SELECT value FROM settings WHERE id=1").first<string>("value");
     if (!saved) return defaults;
-    const { repo, branch, docs, wiki, ...values } = JSON.parse(saved);
+    return { ...defaults, ...JSON.parse(saved) };
+}
+
+export async function importSettings(db: D1Database): Promise<Settings> {
+    const saved = await db.prepare("SELECT value FROM settings WHERE id=1").first<string>("value");
+    const { repo, branch, docs, wiki, ...values } = JSON.parse(saved ?? "{}");
     if (repo && !values.libraries)
         values.libraries = [
             {
@@ -48,7 +53,13 @@ export function updateSettings(current: Settings, patch: unknown, groups: string
     for (const [key, value] of Object.entries(patch)) {
         if (key === "libraries") {
             if (!Array.isArray(value)) throw new Error(key);
-            next.libraries = value.map((item) => validateLibrary(item, groups));
+            next.libraries = value.map((item) => {
+                const lib = validateLibrary(item, groups);
+                if (item.id !== undefined && !current.libraries.some(l => l.id === item.id))
+                    throw new Error("Unknown library");
+                return { ...lib, id: item.id ?? crypto.randomUUID() };
+            });
+            if (new Set(next.libraries.map(lib => lib.id)).size !== value.length) throw new Error("id");
             if (new Set(next.libraries.map((lib) => lib.name)).size !== value.length) throw new Error("name");
             const docs = next.libraries.filter((lib) => lib.wiki);
             for (const [i, lib] of docs.entries()) {

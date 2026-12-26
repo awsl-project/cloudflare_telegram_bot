@@ -2,14 +2,14 @@ import { Telegram } from "telegraf";
 import type { Actor } from "../../shared/admin";
 import { telegramActor } from "../messages/actor";
 import type { Bindings } from "../type";
-import { resolveScope } from "../utils";
+import { resolveScope } from "../profiles";
 import { target, type Review } from "./moderation";
 
 export type StoredActor = { actor: string | null; user_id: number | null };
 type Row = StoredActor & Pick<Review, "scope" | "sender"> & { state: string };
 
 async function lookup(env: Bindings, row: Row) {
-    const access = resolveScope(env, row.scope);
+    const access = await resolveScope(env, row.scope);
     if (!access?.moderate || !row.sender.startsWith("U-")) return;
     const id = await target(env, row);
     if (!id) return;

@@ -16,7 +16,7 @@ export const libraryLimits = {
   docs: 256,
   wiki: 1024,
 };
-export type Library = Record<keyof typeof libraryLimits, string> & { groups: "all" | string[] };
+export type Library = Record<keyof typeof libraryLimits, string> & { id?: string; groups: "all" | string[] };
 export const textLimits = {
   instructions: 4000,
   classification: 2000,
@@ -39,11 +39,11 @@ export type Summary = {
   model: string;
   defaultModel: boolean;
   pushKey?: string;
-  bot: string;
+  bots: BotProfile[];
   accessEmail?: string;
   stats: { pending: number; removed: number; total: number; verifying: number };
   activity: { hour: number; total: number }[];
-  devices: { id: string; device: string; created: number }[];
+  devices: { id: string; device: string; created: number; muted: Record<string, boolean> }[];
   settings: Settings;
 };
 export type Actor = { id: string; name?: string };
@@ -83,3 +83,43 @@ export type BotStatus = {
     publicGroups?: { username: string; canDeleteMessages: boolean }[];
   };
 };
+
+export const features = {
+  greet: "双语欢迎",
+  verify: "入群验证",
+  keep: "聊天记录",
+  ai: "@ 答疑",
+  auto: "自动答疑",
+  moderate: "广告审核",
+} as const;
+export const ruleKeys = [
+  "cooldown",
+  "replyThreshold",
+  "adThreshold",
+  "instructions",
+  "classification",
+  "welcome",
+  "verify",
+  "button",
+  "verified",
+  "onlyMember",
+  "unavailable",
+  "success",
+] as const;
+export type Rules = Pick<Settings, (typeof ruleKeys)[number]> & {
+  switches: Record<keyof typeof features, boolean>;
+};
+export type Overrides = Partial<Omit<Rules, "switches">> & { switches?: Partial<Rules["switches"]> };
+export type BotProfile = {
+  id: string;
+  name: string;
+  username?: string;
+  version: string;
+  rules: Rules;
+  groups: Record<string, Overrides>;
+  libraries: string[];
+};
+export function effectiveRules(bot: BotProfile, group?: string): Rules {
+  const changes = (group && bot.groups[group]) || {};
+  return { ...bot.rules, ...changes, switches: { ...bot.rules.switches, ...changes.switches } };
+}

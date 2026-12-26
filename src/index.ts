@@ -4,6 +4,7 @@ import { Hono } from "hono";
 
 import { HonoCustomType } from "./type";
 import { telegramWebhooks } from "./telegram";
+import { identifyBots, migrateBots } from "./profiles";
 import { migrateWebhook } from "./admin/bots";
 import { admin } from "./admin/routes";
 import { auth } from "./admin/auth";
@@ -25,6 +26,8 @@ export default {
     fetch: app.fetch,
     async scheduled(_event: ScheduledController, env: HonoCustomType["Bindings"]) {
         if (!(await env.DB.prepare("SELECT 1 FROM sqlite_master WHERE name='settings'").first())) return;
+        await migrateBots(env);
+        await identifyBots(env).catch(() => console.warn("Bot identity sync failed"));
         const config = await settings(env.DB);
         await cleanup(env, config).catch(() => console.warn("Cleanup failed"));
         await migrateWebhook(env).catch(() => console.warn("Telegram migration failed"));

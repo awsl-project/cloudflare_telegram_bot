@@ -18,10 +18,10 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
     });
   }
   return (
-    <div className="mt-2 text-[13px] text-muted-foreground [overflow-wrap:anywhere] sm:mt-0 sm:ml-11">
+    <div className="mt-2 text-[13px] text-muted-foreground [overflow-wrap:anywhere] sm:mt-0 sm:ml-12">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {item.risk && (
-          <span className="inline-flex items-center gap-1 font-medium text-orange-600 dark:text-orange-400">
+          <span className="inline-flex items-center gap-1 font-medium text-amber-800 dark:text-orange-400">
             <ShieldAlert size={15} /> {item.risk === "scam" ? "疑似诈骗" : "疑似广告"} · {score(item)}
           </span>
         )}
@@ -46,7 +46,7 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
         )}
       </div>
       {item.reply && (
-        <div className="mt-3 flex gap-2 border-l-2 border-primary pl-3">
+        <div className="mt-3 flex gap-2 rounded-xl bg-foreground/5 p-3">
           <CornerUpLeft className="size-4 shrink-0" />
           <p>
             回复 #{item.reply}

@@ -23,7 +23,7 @@ export function Devices({ summary: s, refresh }: Props) {
       window.removeEventListener("focus", check);
     };
   }, [s.devices]);
-  const enabled = s.devices.some((d) => d.id === device);
+  const enabled = s.devices.find((d) => d.id === device);
   const hint = !s.pushKey
     ? "请先配置 VAPID_KEYS 和 VAPID_SUBJECT。"
     : !supported
@@ -55,7 +55,7 @@ export function Devices({ summary: s, refresh }: Props) {
             检查中…
           </span>
         ) : enabled ? (
-          <span className="text-sm font-medium text-green-600 dark:text-green-400" role="status">
+          <span className="text-sm font-medium text-green-700 dark:text-green-400" role="status">
             已开启
           </span>
         ) : (
@@ -73,6 +73,32 @@ export function Devices({ summary: s, refresh }: Props) {
           </Button>
         )}
       </section>
+      {enabled && s.bots.length > 0 && (
+        <>
+          <h2 className="mt-7 mb-2">本机接收提醒的 Bot</h2>
+          <section className="setting-group">
+            {s.bots.map((bot) => (
+              <label key={bot.id} className="flex min-h-14 items-center justify-between gap-2">
+                <span className="truncate">{bot.name}</span>
+                <input
+                  className="switch"
+                  type="checkbox"
+                  role="switch"
+                  disabled={busy}
+                  checked={!enabled.muted[bot.id]}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    void run(async () => {
+                      await api("devices/" + enabled.id + "/bots/" + bot.id, "PUT", { enabled: checked });
+                      await refresh();
+                    });
+                  }}
+                />
+              </label>
+            ))}
+          </section>
+        </>
+      )}
       <h2 className="mt-9 mb-3">
         已订阅设备 <span className="ml-1 text-muted-foreground">{s.devices.length}</span>
       </h2>
@@ -89,7 +115,7 @@ export function Devices({ summary: s, refresh }: Props) {
                 <p>{date(d.created)} 订阅</p>
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 disabled={busy}
                 variant="outline"

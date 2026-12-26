@@ -3,13 +3,12 @@ import { ensureActorColumn } from "../database";
 import { removeDiscord } from "../discord/messages";
 import { nicknameSql } from "../groups";
 import { audit } from "../audit";
-import { settings } from "../settings";
 import { Hono } from "hono";
 import type { HonoCustomType } from "../type";
 import { membership, remove, retryRemoval, selection, target, type Review } from "./moderation";
 import { history, mask, type Incoming } from "../messages/store";
 import { classify } from "../moderation";
-import { resolveScope } from "../utils";
+import { resolveScope, scopedSettings } from "../profiles";
 
 export const reviews = new Hono<HonoCustomType>();
 
@@ -24,13 +23,13 @@ reviews.post("/messages/classify", async (c) => {
         return c.text("Invalid message", 400);
     const { scope, mid } = input;
     const env = c.env;
-    const access = resolveScope(env, scope);
+    const access = await resolveScope(env, scope);
     if (!access?.moderate) return c.text("Moderation unavailable", 403);
     const m = await env.DB.prepare("SELECT * FROM messages WHERE scope=? AND mid=? AND sender!='Bot'")
         .bind(scope, mid)
         .first<Incoming>();
     if (!m?.body) return c.text("Message unavailable", 404);
-    const config = await settings(env.DB);
+    const config = await scopedSettings(env, access.owner, access.chat);
     const result = await classify(env, m.body, config, m.scope).catch(() => null);
     if (!result) return c.text("Classification unavailable", 502);
     const decision = { ...result, reason: mask(result.reason).slice(0, 240) };
@@ -51,9 +50,9 @@ reviews.post("/reviews/:id/score", async (c) => {
         .bind(id)
         .first<{ scope: string; mid: number; body: string }>();
     if (!r?.body) return c.text("Review changed", 409);
-    const access = resolveScope(env, r.scope);
+    const access = await resolveScope(env, r.scope);
     if (!access?.moderate) return c.text("Moderation unavailable", 403);
-    const result = await classify(c.env, r.body, await settings(c.env.DB), r.scope).catch(() => null);
+    const result = await classify(c.env, r.body, await scopedSettings(env, access.owner, access.chat), r.scope).catch(() => null);
     if (!result) return c.text("Classification unavailable", 502);
     const { kind, confidence } = result;
     const saved = await env.DB.prepare(

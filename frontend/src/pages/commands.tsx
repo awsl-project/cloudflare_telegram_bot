@@ -7,33 +7,36 @@ import { Button } from "@/components/ui/button";
 import { CommandEditor } from "@/components/command-editor";
 import { Confirm, Empty, Loading, useTask } from "@/components/common";
 
-export function Commands({ discord }: { discord: boolean }) {
+export function Commands({ id }: { id: string }) {
+  const discord = id === "discord";
+  const url = "commands?bot=" + id;
   const [data, setData] = useState<Catalog>();
   const [error, setError] = useState("");
   const [index, setIndex] = useState<number | null>(null);
   const { busy, run } = useTask();
   useEffect(() => {
-    api<Catalog>("commands")
+    api<Catalog>(url)
       .then(setData)
       .catch((e) => setError(e.message));
-  }, []);
+  }, [url]);
   if (error) return <Empty text={error} />;
   if (!data) return <Loading />;
   const { commands, version } = data;
   function save(next: Command[]) {
     void run(async () => {
-      const result = await api<Catalog & { synced: boolean }>("commands", "PUT", {
+      const result = await api<Catalog & { synced: boolean }>(url, "PUT", {
         commands: next,
         version,
       });
       setData(result);
       setIndex(null);
-      if (result.synced) toast.success("已保存并同步 Telegram 菜单");
+      if (discord) toast.success("已保存，请同步 Discord 命令");
+      else if (result.synced) toast.success("已保存并同步 Telegram 菜单");
       else toast.warning("配置已保存，Telegram 菜单同步失败，请重试同步。");
     });
   }
   return (
-    <div className="wrap manage">
+    <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>命令管理</h1>
         <div className="flex flex-wrap gap-2">
@@ -55,20 +58,22 @@ export function Commands({ discord }: { discord: boolean }) {
               </Button>
             </Confirm>
           )}
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              run(async () => {
-                const { synced } = await api<{ synced: boolean }>("commands/sync", "POST");
-                if (!synced) throw new Error("未能同步菜单，请检查机器人配置");
-                toast.success("Telegram 菜单已同步");
-              })
-            }
-          >
-            <RefreshCw />
-            {discord ? "同步 Telegram" : "同步菜单"}
-          </Button>
+          {!discord && (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  const { synced } = await api<{ synced: boolean }>("commands/sync?bot=" + id, "POST");
+                  if (!synced) throw new Error("未能同步菜单，请检查机器人配置");
+                  toast.success("Telegram 菜单已同步");
+                })
+              }
+            >
+              <RefreshCw />
+              同步菜单
+            </Button>
+          )}
           <Button disabled={busy || commands.length >= maxCommands} onClick={() => setIndex(-1)}>
             <Plus />
             新增命令
@@ -91,13 +96,13 @@ export function Commands({ discord }: { discord: boolean }) {
               key={c.command}
               onClick={() => setIndex(i)}
               disabled={busy}
-              className="group flex w-full items-center gap-3 py-4 text-left hover:bg-accent/50 sm:gap-4"
+              className="group flex w-full items-center gap-3 py-4 text-left hover:text-primary sm:gap-4"
             >
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-violet-500/10 text-violet-500">
+              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
                 <Icon size={18} />
               </span>
               <span className="min-w-0 flex-1">
-                <b className="block truncate font-mono text-[15px]">/{c.command}</b>
+                <b className="block truncate text-base">/{c.command}</b>
                 <span className="mt-1 block truncate text-sm text-muted-foreground">{c.description}</span>
               </span>
               <span className="hidden w-[35%] text-sm text-muted-foreground sm:block">
@@ -125,7 +130,9 @@ export function Commands({ discord }: { discord: boolean }) {
         })}
       </div>
       <p className="mt-6 text-sm text-muted-foreground">
-        系统保留 /start 和 /ping。保存后自动同步 Telegram 菜单。{discord && "Discord 需单独点击同步。"}
+        {discord
+          ? "保存后请手动同步 Discord 菜单。"
+          : "系统保留 /start 和 /ping。保存后仅同步当前 Bot 的菜单。"}
       </p>
       {index !== null && (
         <CommandEditor

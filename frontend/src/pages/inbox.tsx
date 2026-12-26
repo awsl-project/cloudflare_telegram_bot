@@ -40,6 +40,7 @@ function day(sent: number) {
 
 type Props = {
   groups: Summary["groups"];
+  bots: Summary["bots"];
   tools: HTMLDivElement | null;
   kind: keyof typeof tabs;
   title: string;
@@ -48,8 +49,9 @@ type Props = {
   initial?: string;
   refresh: () => void;
 };
-export function Inbox({ groups, tools, kind, title, version, id, initial, refresh }: Props) {
+export function Inbox({ groups, bots, tools, kind, title, version, id, initial, refresh }: Props) {
   const [filter, setFilter] = useState(initial || tabs[kind][0]);
+  const [bot, setBot] = useState("");
   const [group, setGroup] = useState("");
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
@@ -58,6 +60,7 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
     q: query,
     [kind === "messages" ? "author" : "state"]: filter === "all" ? "" : filter,
   });
+  if (bot) params.set("bot", bot);
   if (group) params.set("group", group);
   const url = "list/" + kind + "?" + params;
   useEffect(() => {
@@ -121,7 +124,7 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
       <h1 className="flex justify-between gap-3">
         {heading}
         {rows && (
-          <span className="font-semibold tabular-nums">
+          <span className="page-count">
             {rows.length}
             {more && "+"}
           </span>
@@ -162,19 +165,24 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
                 </Button>
               </Popover.Trigger>
               <Popover.Portal>
-                <Popover.Content className="action-menu w-72 max-w-[90vw]" sideOffset={8} align="end">
+                <Popover.Content
+                  className="action-menu w-80 max-w-[92vw]"
+                  sideOffset={6}
+                  collisionPadding={12}
+                  align="end"
+                >
                   <Input
                     aria-label={"搜索" + title}
                     placeholder={"搜索" + title}
                     value={input}
-                    className="rounded-full border-none pr-10"
+                    className="rounded-2xl bg-transparent pr-11"
                     onChange={(e) => setInput(e.target.value)}
                   />
                   {input && (
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      className="absolute right-2 top-2"
+                      className="absolute top-1/2 right-2 -translate-y-1/2"
                       aria-label="清空搜索"
                       onClick={() => setInput("")}
                     >
@@ -189,7 +197,7 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
                 <Button
                   variant="ghost"
                   size="icon"
-                  className={cn((filtered || group) && "text-primary")}
+                  className={cn((filtered || group || bot) && "text-primary")}
                   aria-label="筛选"
                 >
                   <ListFilter />
@@ -198,9 +206,26 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
               <Menu.Portal>
                 <Menu.Content
                   align="end"
-                  sideOffset={8}
+                  sideOffset={6}
+                  collisionPadding={12}
                   className="action-menu max-h-[min(70dvh,var(--radix-dropdown-menu-content-available-height))] max-w-[min(85vw,330px)] overflow-y-auto"
                 >
+                  {bots.length > 1 && (
+                    <>
+                      <Menu.Label className="px-3 py-1.5 text-xs text-muted-foreground">Bot</Menu.Label>
+                      <Menu.RadioGroup value={bot} onValueChange={setBot}>
+                        {[{ id: "", name: "全部 Bot" }, ...bots].map((b) => (
+                          <Menu.RadioItem key={b.id} value={b.id}>
+                            <span className="truncate">{b.name}</span>
+                            <Menu.ItemIndicator className="ml-auto text-primary">
+                              <Check />
+                            </Menu.ItemIndicator>
+                          </Menu.RadioItem>
+                        ))}
+                      </Menu.RadioGroup>
+                      <Menu.Separator className="my-1 border-t" />
+                    </>
+                  )}
                   <Menu.Label className="px-3 py-1.5 text-xs text-muted-foreground">
                     {kind === "messages" ? "发送者" : "状态"}
                   </Menu.Label>
@@ -259,8 +284,14 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
           </>,
           tools,
         )}
-      {(filtered || group || input) && (
+      {(filtered || group || input || bot) && (
         <div className="mt-3 flex flex-wrap gap-2">
+          {bot && (
+            <Button variant="outline" size="sm" onClick={() => setBot("")}>
+              {bots.find((b) => b.id === bot)?.name}
+              <X />
+            </Button>
+          )}
           {group && (
             <Button variant="outline" className="max-w-full" size="sm" onClick={() => setGroup("")}>
               <span className="truncate">{chosen ? groupName(chosen) : group}</span>
@@ -302,7 +333,7 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
           const record = open && current ? current : item;
           return (
             <Fragment key={item.id ?? [item.scope, item.mid, item.sender].join(":")}>
-              {(!i || label !== day(rows[i - 1].sent)) && <h2 className="mt-5 mb-2">{label}</h2>}
+              {(!i || label !== day(rows[i - 1].sent)) && <h2 className="mt-7 mb-1 text-base">{label}</h2>}
               <article
                 ref={open ? expanded : undefined}
                 className={cn("record scroll-mt-3", open && "expanded")}
@@ -312,13 +343,13 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
                   aria-expanded={open}
                   onClick={() => setSelected(open ? undefined : item)}
                 >
-                  <GroupAvatar group={messageSource(item).group} size={open ? 32 : 28} />
+                  <GroupAvatar group={messageSource(item).group} size={36} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <b
                         className={cn(
                           "mr-auto group-hover:text-primary",
-                          open ? "text-[17px] [overflow-wrap:anywhere]" : "truncate text-[15px]",
+                          open ? "text-[17px] [overflow-wrap:anywhere]" : "truncate text-base",
                         )}
                       >
                         {record.nickname || record.title}
@@ -332,8 +363,21 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
                         <Status value={record.state} />
                       )}
                       <time>{new Date(item.sent * 1000).toTimeString().slice(0, 5)}</time>
-                      {!open && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" />}
+                      {
+                        <ChevronRight
+                          className={cn(
+                            "size-4 shrink-0 text-muted-foreground transition-transform",
+                            open && "rotate-90",
+                          )}
+                        />
+                      }
                     </span>
+                    {bots.length > 1 && !messageSource(record).discord && (
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {bots.find((b) => b.id === record.scope.split(":")[0])?.name ||
+                          record.scope.split(":")[0]}
+                      </span>
+                    )}
                     <ReviewIdentity item={record} />
                     {!open && (
                       <span className="block truncate pr-5 text-muted-foreground">

@@ -1,12 +1,11 @@
 import { audit } from "./audit";
 import { sender } from "./messages/store";
-import { settings } from "./settings";
+import { resolveScope, scopedSettings } from "./profiles";
 import { Markup, type Telegraf } from "telegraf";
 import { message } from "telegraf/filters";
 import { join, mention } from "telegraf/format";
 import type { ChatMember } from "telegraf/types";
 import type { Bindings } from "./type";
-import { chatIds } from "./utils";
 import { isMuted, Verification } from "./verification";
 
 function absent(member: ChatMember) {
@@ -24,25 +23,23 @@ function memberState(m: ChatMember) {
 }
 
 export function registerWelcome(bot: Telegraf, env: Bindings) {
-    const verify = chatIds(env.VERIFY_CHAT_IDS);
-    const greet = chatIds(env.GREET_CHAT_IDS);
-    const moderate = chatIds(env.MODERATION_CHAT_IDS);
-
     bot.on(message("new_chat_members"), async ctx => {
         const chat = ctx.chat;
-        if (chat.type === "supergroup" && verify.has(String(chat.id))) return;
-        if (!greet.has(String(chat.id))) return;
+        const access = await resolveScope(env, ctx.botInfo.id + ":" + chat.id);
+        if (!access?.greet || (chat.type === "supergroup" && access.verify)) return;
         const members = ctx.message.new_chat_members.filter(user => !user.is_bot);
         if (!members.length) return;
         const users = join(members.map(user => mention(user.first_name, user)), ", ");
-        return ctx.reply(join((await settings(env.DB)).welcome.split("{user}"), users));
+        return ctx.reply(join((await scopedSettings(env, access.owner, access.chat)).welcome.split("{user}"), users));
     });
 
     bot.on("chat_member", async (ctx, next) => {
         const { chat, from, date, old_chat_member: old, new_chat_member: current } = ctx.chatMember;
         const id = String(chat.id);
-        if (current.user.is_bot || (!verify.has(id) && !moderate.has(id))) return next();
+        if (current.user.is_bot) return next();
         const scope = ctx.botInfo.id + ":" + id;
+        const access = await resolveScope(env, scope);
+        if (!access?.verify && !access?.moderate) return next();
         const actor = from.id === ctx.botInfo.id ? "bot" : from.id === current.user.id ? "self" :
             from.is_bot ? "other_bot" : "other_user";
         const logged = audit(env.DB, {
@@ -70,14 +67,15 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
             }
             return;
         }
-        if (!verify.has(String(chat.id))) return;
+        const access = await resolveScope(env, ctx.botInfo.id + ":" + chat.id);
+        if (!access?.verify) return;
         if (current.status !== "member" && (current.status !== "restricted" || current.until_date !== 0)) return;
 
         const scope = ctx.botInfo.id + ":" + chat.id;
         const record = (result: string, mid?: number) => audit(env.DB, {
             scope, sender: sender(env, scope, user.id), mid, rev: update,
         }, "verification", { result });
-        const copy = await settings(env.DB);
+        const copy = await scopedSettings(env, access.owner, access.chat);
         const alreadyMuted = isMuted(current);
         const attempt = await session.begin(date, update, alreadyMuted);
         if (!attempt) return;
@@ -113,7 +111,9 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
     bot.action(/^verify:(\d+):([a-f0-9-]{36})$/, async ctx => {
         const [data, userId, challenge] = ctx.match;
         const user = ctx.from;
-        const copy = await settings(env.DB);
+        const access = await resolveScope(env, ctx.botInfo.id + ":" + ctx.chat?.id);
+        if (!access) return ctx.answerCbQuery("验证已失效");
+        const copy = await scopedSettings(env, access.owner, access.chat);
         if (String(user.id) !== userId) {
             return ctx.answerCbQuery(copy.onlyMember);
         }

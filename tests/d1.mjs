@@ -4,7 +4,17 @@ export function database(t) {
     const sqlite = new DatabaseSync(":memory:");
     t.after(() => sqlite.close());
     return {
-        batch: (items) => items.map((item) => item.run()),
+        batch(items) {
+            sqlite.exec("BEGIN");
+            try {
+                const results = items.map(item => item.run());
+                sqlite.exec("COMMIT");
+                return results;
+            } catch (error) {
+                sqlite.exec("ROLLBACK");
+                throw error;
+            }
+        },
         prepare(sql) {
             let params = [];
             const indexes = [];
@@ -26,6 +36,7 @@ export function database(t) {
                     return { results: stmt().all(...params) };
                 },
                 run() {
+                    if (/^\s*SELECT/i.test(sql)) return this.all();
                     return { meta: stmt().run(...params) };
                 },
             };

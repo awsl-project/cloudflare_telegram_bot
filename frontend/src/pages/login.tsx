@@ -1,6 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, Eye, EyeOff, KeyRound, LoaderCircle, LockKeyhole } from "lucide-react";
-import { Brand } from "@/components/common";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -34,18 +33,13 @@ export function Login({
   }
   return (
     <main className="flex min-h-dvh flex-col">
-      <header className="toolbar">
-        <div className="mr-auto text-foreground">
-          <Brand />
-        </div>
-        {theme}
-      </header>
+      <header className="flex justify-end px-5 pt-[max(1rem,env(safe-area-inset-top))]">{theme}</header>
       <div className="grid flex-1 place-items-center px-6 py-10">
         <form onSubmit={submit} className="w-full max-w-[356px] pb-16">
-          <img src="/icon.svg" alt="" className="mx-auto mb-6 size-20" />
+          <img src="/icon.svg" alt="" className="mx-auto mb-5 size-20" />
           <h1 className="text-center">Bot Console</h1>
           <p className="mt-3 mb-8 text-center text-sm text-muted-foreground">
-            登录后可管理各平台的群组、审核消息和配置机器人。
+            登录以管理群组、审核消息和设置机器人。
           </p>
           <label htmlFor="secret" className="text-sm font-semibold">
             管理密钥
@@ -57,7 +51,7 @@ export function Login({
               name="secret"
               id="secret"
               className="h-12 rounded-2xl px-11"
-              placeholder="输入 ADMIN_SECRET"
+              placeholder="输入管理密钥"
               autoComplete="current-password"
               required
             />

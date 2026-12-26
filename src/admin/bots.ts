@@ -1,31 +1,34 @@
 import { createHash } from "node:crypto";
 import { syncDiscord } from "../discord/commands";
-import type { BotStatus } from "../../shared/admin";
 import { Hono } from "hono";
 import type { Bindings, HonoCustomType } from "../type";
 import { Telegram } from "telegraf";
 import { getTelegramTokens, webhookPath, webhookSecret } from "../utils";
 import { setup } from "../database";
-import { syncMenus } from "../commands/telegram";
+import { botToken, migrateBots, profile, telegramGroups, validateRules } from "../profiles";
+import { effectiveRules, type Overrides, type BotStatus } from "../../shared/admin";
+import { settings } from "../settings";
+import { syncMenu } from "../commands/telegram";
 import { releaseDisabledGroups, verificationStatus } from "../verification";
 
 export const bots = new Hono<HonoCustomType>();
 
 bots.post("/setup", async (c) => {
     await setup(c.env.DB);
+    await migrateBots(c.env);
     return c.json({ ok: true });
 });
 
 const webhookUrl = (host: string, token: string) => "https://" + host + webhookPath(token);
 
-async function initialize(env: Bindings, host: string, automatic = false) {
-    const tokens = getTelegramTokens(env);
+async function initialize(env: Bindings, host: string, selected?: string) {
+    const tokens = selected ? [selected] : getTelegramTokens(env);
     if (!tokens.length) throw new Error("No bot configured");
     const urls = tokens.map((token) => webhookUrl(host, token));
     const fingerprint = createHash("sha256")
         .update(JSON.stringify([...urls].sort()))
         .digest("hex");
-    if (automatic) {
+    if (!selected) {
         const previous = await env.DB.prepare(
             "SELECT json_extract(value,'$.fingerprint') AS hash FROM settings WHERE id=5",
         ).first("hash");
@@ -51,7 +54,7 @@ async function initialize(env: Bindings, host: string, automatic = false) {
         });
         if (!ok) throw new Error("Webhook registration failed");
     }
-    if (!(await syncMenus(env))) throw new Error("Command registration failed");
+    for (const token of tokens) if (!(await syncMenu(env, token))) throw new Error("Command registration failed");
     for (const bot of clients) await releaseDisabledGroups(env, bot);
     let pending = 0;
     for (const [i, bot] of clients.entries()) {
@@ -60,6 +63,7 @@ async function initialize(env: Bindings, host: string, automatic = false) {
             throw new Error("Telegram verification failed");
         pending += info.pending_update_count;
     }
+    if (selected) return clients;
     await env.DB.prepare("INSERT OR REPLACE INTO settings(id,value) VALUES(5,?)")
         .bind(JSON.stringify({ fingerprint, bots: clients.length, pending, verified: Date.now() }))
         .run();
@@ -70,32 +74,32 @@ async function initialize(env: Bindings, host: string, automatic = false) {
 export async function migrateWebhook(env: Bindings) {
     const host = env.TELEGRAM_WEBHOOK_HOST;
     if (!host || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) return;
-    await initialize(env, host, true);
+    await initialize(env, host);
 }
 
 bots.post("/init", async (c) => {
     const { env } = c;
     if (!env.DB) return c.text("Missing D1 binding DB", 503);
-    if (!getTelegramTokens(env).length) return c.text("No bot configured", 503);
-    const clients = await initialize(env, env.TELEGRAM_WEBHOOK_HOST || new URL(c.req.url).host).catch(() => null);
+    const token = botToken(env, c.req.query("bot") ?? "");
+    if (!token) return c.notFound();
+    const clients = await initialize(env, env.TELEGRAM_WEBHOOK_HOST || new URL(c.req.url).host, token).catch(
+        () => null,
+    );
     if (!clients) return c.text("Telegram initialization failed", 502);
     return c.json({ message: `webhooks set for ${clients.length} bots` });
 });
 
 bots.get("/status", async (c) => {
-    const tokens = getTelegramTokens(c.env);
-    const res: BotStatus[] = [];
-    for (const token of tokens) {
-        const bot = new Telegram(token);
-        const { url, ...info } = await bot.getWebhookInfo();
-        const commands = await bot.getMyCommands();
-        res.push({
-            commands,
-            info: { ...info, configured: !!url },
-            verification: c.req.query("verification") === "1" ? await verificationStatus(c.env, bot) : undefined,
-        });
-    }
-    return c.json(res);
+    const token = botToken(c.env, c.req.query("bot") ?? "");
+    if (!token) return c.notFound();
+    const bot = new Telegram(token);
+    const { url, ...info } = await bot.getWebhookInfo();
+    const commands = await bot.getMyCommands();
+    return c.json({
+        commands,
+        info: { ...info, configured: !!url },
+        verification: c.req.query("verification") === "1" ? await verificationStatus(c.env, bot) : undefined,
+    } satisfies BotStatus);
 });
 
 bots.post("/discord/sync", async (c) => {
@@ -107,4 +111,76 @@ bots.post("/discord/connect", async (c) => {
     if (!c.env.DISCORD_GATEWAY) return c.text("Discord Gateway not bound", 503);
     const state = await c.env.DISCORD_GATEWAY.getByName("bot").startGateway();
     return c.json({ state });
+});
+
+bots.put("/bots/:id", async (c) => {
+    const id = c.req.param("id");
+    const token = botToken(c.env, id);
+    if (!token) return c.notFound();
+    const input = await c.req
+        .json<{ version: string; group?: string; rules?: Overrides; libraries?: string[] }>()
+        .catch(() => null);
+    if (
+        !input ||
+        typeof input.version !== "string" ||
+        Object.keys(input).some((k) => !["version", "group", "rules", "libraries"].includes(k))
+    )
+        return c.text("Invalid update", 400);
+    const current = await profile(c.env, id);
+    if (current.version !== input.version) return c.text("Profile changed", 409);
+    const next = { ...current, version: crypto.randomUUID(), groups: { ...current.groups } };
+    const chats = telegramGroups(c.env);
+    if (input.libraries !== undefined) {
+        const allowed = (await settings(c.env.DB)).libraries.map((lib) => lib.id);
+        if (
+            input.group !== undefined ||
+            input.rules !== undefined ||
+            !Array.isArray(input.libraries) ||
+            !input.libraries.every((key) => typeof key === "string" && allowed.includes(key))
+        )
+            return c.text("Invalid libraries", 400);
+        next.libraries = [...new Set(input.libraries)];
+    } else {
+        let rules;
+        try {
+            rules = validateRules(input.rules);
+        } catch {
+            return c.text("Invalid rules", 400);
+        }
+        if (input.group !== undefined) {
+            if (!chats.some((g) => g.id === input.group)) return c.text("Unknown group", 400);
+            if (Object.keys(rules).length) next.groups[input.group] = rules;
+            else delete next.groups[input.group];
+        } else {
+            next.rules = {
+                ...current.rules,
+                ...rules,
+                switches: { ...current.rules.switches, ...rules.switches },
+            };
+        }
+    }
+    const result = await c.env.DB.prepare(
+        `UPDATE bot_profiles SET profile=json_set(profile,
+            '$.version',?, '$.rules',json(?), '$.groups',json(?), '$.libraries',json(?))
+        WHERE id=? AND json_extract(profile,'$.version')=?`,
+    )
+        .bind(
+            next.version,
+            JSON.stringify(next.rules),
+            JSON.stringify(next.groups),
+            JSON.stringify(next.libraries),
+            id,
+            input.version,
+        )
+        .run();
+    if (!result.meta.changes) return c.text("Profile changed", 409);
+    const disabled = chats.some(
+        (g) => effectiveRules(current, g.id).switches.verify && !effectiveRules(next, g.id).switches.verify,
+    );
+    let released = true;
+    if (disabled)
+        await releaseDisabledGroups(c.env, new Telegram(token)).catch(() => {
+            released = false;
+        });
+    return c.json({ released });
 });

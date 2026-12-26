@@ -29,6 +29,12 @@ records.get("/list/:kind", async (c) => {
     const offset = Math.max(0, Number.parseInt(c.req.query("offset") || "0") || 0);
     let sql = `SELECT *, ${nicknameSql} AS nickname FROM (${queries[kind]}) WHERE 1`;
     const args: string[] = [];
+    const bot = c.req.query("bot");
+    if (bot) {
+        if (!/^\d+$/.test(bot)) return c.text("Invalid bot", 400);
+        sql += " AND substr(scope,1,instr(scope,':')-1)=?";
+        args.push(bot);
+    }
     const group = c.req.query("group");
     if (group) {
         sql += ` AND ${groupKeySql}=?`;

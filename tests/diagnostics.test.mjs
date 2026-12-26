@@ -7,11 +7,11 @@ import { database } from "./d1.mjs";
 
 const { module: { admin } } = await runnerImport("./src/admin/routes.ts");
 const { module: { auth } } = await runnerImport("./src/admin/auth.ts");
-const { module: { initVerification } } = await runnerImport("./src/verification.ts");
+const { module: { setup } } = await runnerImport("./src/database.ts");
 
 test("diagnostics compare Telegram permissions with scoped verification records without changing them", async (t) => {
     const env = { DB: database(t), ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", VERIFY_CHAT_IDS: "-5" };
-    await initVerification(env.DB);
+    await setup(env.DB);
     for (let i = 0; i < 19; i++) {
         env.DB.prepare("INSERT INTO verifications VALUES(?,?,?,1,1,'private',?,NULL,1)")
             .bind(i === 0 ? 2 : 1, i === 1 ? -6 : -5, 12345000 + i, i === 3 ? "pending" : "verified").run();
@@ -70,7 +70,8 @@ test("diagnostics compare Telegram permissions with scoped verification records 
 });
 
 test("administrator diagnostics include bots, separate ban rights and preserve audit aliases", async (t) => {
-    const env = { ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", VERIFY_CHAT_IDS: "-5" };
+    const env = { DB: database(t), ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", VERIFY_CHAT_IDS: "-5" };
+    await setup(env.DB);
     const { module: { sender } } = await runnerImport("./src/messages/store.ts");
     const app = new Hono().use("/admin/*", auth).route("/admin", admin);
     const request = (scope, key = "test") => app.request(

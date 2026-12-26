@@ -65,6 +65,7 @@ jobs:
           sql="SELECT (SELECT count(*) FROM json_each((SELECT value FROM settings WHERE id=4))) AS titles,
             EXISTS(SELECT 1 FROM settings s,json_each(s.value) j WHERE s.id=7 AND j.value>0) AS titleClock,
             EXISTS(SELECT 1 FROM settings s,json_each(s.value) j WHERE s.id=6 AND j.value>0) AS wikiClock,
+            EXISTS(SELECT 1 FROM settings WHERE id=8 AND json_extract(value,'$.migrated')>0) AS upgraded,
             (SELECT count(*) FROM pragma_table_info('reviews') WHERE name='actor') AS migrated,
             EXISTS(SELECT 1 FROM audit_events WHERE scope NOT LIKE 'discord:%' AND event IN ('message','membership','verification')
               AND recorded>(SELECT json_extract(value,'$.verified')/1000 FROM settings WHERE id=5)) AS received,
@@ -75,4 +76,13 @@ jobs:
               WHERE scope NOT LIKE 'discord:%') WHERE 'telegram:'||chat NOT IN
               (SELECT j.key FROM settings s,json_each(s.value) j WHERE s.id IN (3,4))) AS unnamed"
           node_modules/.bin/wrangler d1 execute cloudflare-telegram-bot-db --remote --command "$sql" --json 2>/dev/null |
-          jq -ec '.[0].results[0] | select([.titles,.migrated,.unnamed,.verified,.pending,.received,.titleClock,.wikiClock] | all(type=="number")) | {titles,migrated,unnamed,verified,pending,received,titleClock,wikiClock}'
+          jq -ec '.[0].results[0] | select([.titles,.migrated,.unnamed,.verified,.pending,.received,.titleClock,.wikiClock,.upgraded] | all(type=="number")) | {titles,migrated,unnamed,verified,pending,received,titleClock,wikiClock,upgraded}'
+          sql="SELECT count(*) AS profiles,
+            count(json_extract(profile,'$.username')) AS identified,
+            coalesce(sum(json_extract(profile,'$.id')=id AND json_type(profile,'$.rules.switches')='object'
+              AND json_type(profile,'$.groups')='object' AND json_type(catalog,'$.commands')='array'),0) AS valid,
+            (SELECT count(*) FROM json_each((SELECT value FROM settings WHERE id=1),'$.libraries')
+              WHERE json_extract(value,'$.id') IS NULL) AS unassigned
+            FROM bot_profiles"
+          node_modules/.bin/wrangler d1 execute cloudflare-telegram-bot-db --remote --command "$sql" --json 2>/dev/null |
+          jq -ec '.[0].results[0] | select(.valid == .profiles and .unassigned == 0) | {profiles,identified,valid,unassigned}'

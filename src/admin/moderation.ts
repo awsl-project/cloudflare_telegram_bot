@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { Telegram, TelegramError } from "telegraf";
 import type { Bindings } from "../type";
 import { sender } from "../messages/store";
-import { resolveScope } from "../utils";
+import { resolveScope } from "../profiles";
 
 export type Review<M = number> = {
     id: string;
@@ -45,14 +45,14 @@ export async function selection(db: D1Database, r: Review) {
     return { ids: results.map((m) => m.mid), version };
 }
 
-function client(env: Bindings, r: Review) {
-    const access = resolveScope(env, r.scope);
+async function client(env: Bindings, r: Review) {
+    const access = await resolveScope(env, r.scope);
     if (!access?.moderate) return null;
     return { api: new Telegram(access.token), chatId: Number(access.chat), botId: Number(access.bot) };
 }
 
 export async function membership(env: Bindings, r: Review, enforce = false): Promise<{ status: string; permanent: boolean } | null> {
-    const chat = client(env, r);
+    const chat = await client(env, r);
     if (!chat) return null;
     const { api, chatId, botId } = chat;
     const user = await target(env, r);
@@ -86,7 +86,7 @@ export async function membership(env: Bindings, r: Review, enforce = false): Pro
 }
 
 export async function retryRemoval(env: Bindings, r: Review, ids: number[], ban: boolean) {
-    const chat = client(env, r);
+    const chat = await client(env, r);
     if (!chat) return null;
     const { results } = await env.DB.prepare(
         `SELECT mid FROM messages WHERE scope=? AND sender=? AND deleted_at IS NOT NULL
@@ -112,7 +112,7 @@ export async function retryRemoval(env: Bindings, r: Review, ids: number[], ban:
 }
 
 export async function remove(env: Bindings, r: Review, version?: string, ban = false) {
-    const chat = client(env, r);
+    const chat = await client(env, r);
     if (!chat) return 403;
     const { api, chatId } = chat;
     const db = env.DB;

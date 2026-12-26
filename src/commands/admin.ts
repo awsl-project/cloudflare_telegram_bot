@@ -2,11 +2,19 @@ import { Hono } from "hono";
 import type { HonoCustomType } from "../type";
 import type { Catalog } from "../../shared/commands";
 import { catalog, replaceCatalog, validate } from "./catalog";
-import { syncMenus } from "./telegram";
+import { botToken } from "../profiles";
+import { discordChannels } from "../groups";
+import { syncMenu } from "./telegram";
 
 export const commands = new Hono<HonoCustomType>();
 
-commands.get("/", async (c) => c.json(await catalog(c.env)));
+commands.use("*", async (c, next) => {
+    const id = c.req.query("bot") ?? "";
+    if (botToken(c.env, id) || (id === "discord" && discordChannels(c.env).some((g) => g.commands))) return next();
+    return c.text("Unknown bot", 404);
+});
+
+commands.get("/", async (c) => c.json(await catalog(c.env, c.req.query("bot"))));
 
 commands.put("/", async (c) => {
     const input = await c.req.json<Catalog>().catch(() => null);
@@ -17,8 +25,13 @@ commands.put("/", async (c) => {
     } catch {
         return c.text("Invalid command configuration", 400);
     }
-    if (!(await replaceCatalog(c.env.DB, input.version, next))) return c.text("Command list changed", 409);
-    return c.json({ ...next, synced: await syncMenus(c.env, next) });
+    const id = c.req.query("bot")!;
+    if (!(await replaceCatalog(c.env.DB, input.version, next, id))) return c.text("Command list changed", 409);
+    return c.json({ ...next, synced: id !== "discord" && (await syncMenu(c.env, botToken(c.env, id)!, next)) });
 });
 
-commands.post("/sync", async (c) => c.json({ synced: await syncMenus(c.env) }));
+commands.post("/sync", async (c) => {
+    const token = botToken(c.env, c.req.query("bot")!);
+    if (!token) return c.notFound();
+    return c.json({ synced: await syncMenu(c.env, token) });
+});

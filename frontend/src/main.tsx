@@ -11,7 +11,7 @@ createRoot(document.getElementById("root")!).render(
       position="top-center"
       offset={76}
       mobileOffset={{ top: "calc(76px + env(safe-area-inset-top))" }}
-      richColors
+      toastOptions={{ className: "notice" }}
     />
   </TooltipProvider>,
 );

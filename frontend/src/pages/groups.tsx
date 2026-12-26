@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { refreshDays } from "../../../shared/admin";
-import { Check, CircleMinus, Pencil, Radio, RefreshCw, UsersRound } from "lucide-react";
+import type { BotProfile } from "../../../shared/admin";
+import { ChevronRight, Check, CircleMinus, Pencil, Radio, RefreshCw, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { groupFeatures, groupName, type Group } from "../../../shared/groups";
 import { GroupAvatar } from "@/components/group-avatar";
@@ -9,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, type Summary } from "@/lib/api";
 
-function GroupRow({ group, refresh }: { group: Group; refresh: () => Promise<void> }) {
+function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promise<void>; bot?: BotProfile }) {
   const { id, platform, nickname, flags } = group;
   const [editing, setEditing] = useState(false);
   const { busy, run } = useTask();
@@ -17,7 +18,13 @@ function GroupRow({ group, refresh }: { group: Group; refresh: () => Promise<voi
   const features = Object.values(groupFeatures[platform]);
   const name = groupName(group);
   return (
-    <div className="grid items-center gap-4 py-5 lg:grid-cols-[minmax(230px,1.15fr)_2fr]">
+    <div
+      className={
+        bot
+          ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3 has-[form]:grid-cols-1"
+          : "grid items-center gap-4 py-5 lg:grid-cols-[minmax(230px,1.15fr)_2fr]"
+      }
+    >
       <div className="flex min-w-0 items-center gap-3">
         <GroupAvatar group={id} size={36} />
         <div className="min-w-0 flex-1">
@@ -61,7 +68,7 @@ function GroupRow({ group, refresh }: { group: Group; refresh: () => Promise<voi
             </form>
           ) : (
             <button
-              className="flex max-w-full items-center gap-2 text-left font-semibold hover:text-primary"
+              className="flex min-h-8 max-w-full items-center gap-2 text-left font-semibold hover:text-primary"
               aria-label={"编辑昵称 " + name}
               onClick={() => setEditing(true)}
             >
@@ -84,31 +91,50 @@ function GroupRow({ group, refresh }: { group: Group; refresh: () => Promise<voi
           </p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-        {features.map((f, i) => (
-          <span className="flex items-center gap-2" key={f}>
-            {flags[i] ? (
-              <Check className="size-4 text-emerald-600" aria-label="已开启" />
-            ) : (
-              <CircleMinus className="size-4 text-muted-foreground" aria-label="未开启" />
-            )}
-            {f}
-          </span>
-        ))}
-      </div>
+      {bot ? (
+        <a
+          href={"#bots/" + bot.id + "/groups/" + id}
+          className="flex min-h-11 items-center justify-between gap-2 text-sm text-muted-foreground hover:text-primary lg:justify-end"
+        >
+          <span>{bot.groups[id] ? "有单独设置" : "跟随 Bot"}</span>
+          <ChevronRight size={16} />
+        </a>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+          {features.map((f, i) => (
+            <span className="flex items-center gap-2" key={f}>
+              {flags[i] ? (
+                <Check className="size-4 text-emerald-700 dark:text-emerald-400" aria-label="已开启" />
+              ) : (
+                <CircleMinus className="size-4 text-muted-foreground/70" aria-label="未开启" />
+              )}
+              {f}
+            </span>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
 
-export function Groups({ summary: s, refresh }: { summary: Summary; refresh: () => Promise<void> }) {
+export function Groups({
+  summary,
+  refresh,
+  bot,
+}: {
+  summary: Summary;
+  refresh: () => Promise<void>;
+  bot?: BotProfile;
+}) {
+  const s = { groups: summary.groups.filter((g) => g.platform === (bot ? "telegram" : "discord")) };
   const { busy, run } = useTask();
   return (
-    <div className="wrap">
+    <div>
       <h1 className="flex justify-between">
-        群组管理 <span className="font-semibold">{s.groups.length}</span>
+        群组管理 <span className="page-count">{s.groups.length}</span>
       </h1>
       <p className="lead">
-        每 {refreshDays} 天更新一次 Telegram 群名。自定义昵称只在后台显示，更新群名时会保留。
+        {bot && <>这里列出白名单中的群组。群名每 {refreshDays} 天更新一次。</>}群昵称在控制台内共享。
       </p>
       {!s.groups.length && <Empty icon={UsersRound} text="还没有配置群组" />}
       {(["telegram", "discord"] as const).map((platform) => {
@@ -167,7 +193,7 @@ export function Groups({ summary: s, refresh }: { summary: Summary; refresh: () 
             </div>
             <div className="setting-group">
               {groups.map((g) => (
-                <GroupRow key={g.id} group={g} refresh={refresh} />
+                <GroupRow key={g.id} group={g} refresh={refresh} bot={bot} />
               ))}
             </div>
           </section>

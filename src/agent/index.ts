@@ -3,8 +3,8 @@ import { audit } from "../audit";
 import { DurableObject } from "cloudflare:workers";
 import { Telegram } from "telegraf";
 import type { Bindings } from "../type";
-import { modelId, resolveScope } from "../utils";
-import { settings } from "../settings";
+import { modelId } from "../utils";
+import { resolveScope, scopedSettings } from "../profiles";
 import { record, type Incoming } from "../messages/store";
 import { answer } from "./session";
 import { classify, report } from "../moderation";
@@ -80,7 +80,7 @@ export class GroupAgent extends DurableObject<Bindings> {
 
     private async process(m: Job, trace: Record<string, string | number | null>) {
         const env = this.env;
-        const access = resolveScope(env, m.scope);
+        const access = await resolveScope(env, m.scope);
         if (!access) return "disabled";
         if (!(await this.current(m))) return "superseded";
         const { token, chat, keep } = access;
@@ -88,7 +88,7 @@ export class GroupAgent extends DurableObject<Bindings> {
         const auto = m.automatic && access.auto;
         const moderate = m.moderate && access.moderate;
         if (!mention && !auto && !moderate) return "disabled";
-        const config = await settings(env.DB);
+        const config = await scopedSettings(env, access.owner, access.chat);
         if (moderate || auto) {
             const result = await classify(env, m.body, config, m.scope).catch(() => null);
             if (!result) {

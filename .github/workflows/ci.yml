@@ -68,5 +68,10 @@ jobs:
           unset "${keys[@]}"
           set --
           if [ -s "$secrets_file" ]; then set -- --secrets-file "$secrets_file"; fi
+          if grep -q 'cloudflare-telegram-bot-db' wrangler.toml; then
+            node_modules/.bin/wrangler d1 time-travel info cloudflare-telegram-bot-db --json 2>/dev/null |
+              jq -e '(.bookmark // .result.bookmark) | type == "string" and length > 0' >/dev/null
+            echo "D1 recovery point verified at $(date -u +%FT%TZ)"
+          fi
           pnpm run deploy "$@" >/dev/null 2>&1
           echo "Deployment succeeded"

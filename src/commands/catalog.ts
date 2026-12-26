@@ -7,6 +7,7 @@ import {
     type Catalog,
 } from "../../shared/commands";
 import type { Bindings } from "../type";
+import { profile } from "../profiles";
 import { endpoint, tokens } from "./webhook";
 
 export function validate(input: unknown): Command[] {
@@ -49,7 +50,14 @@ export function validate(input: unknown): Command[] {
     });
 }
 
-export async function catalog(env: Bindings): Promise<Catalog> {
+export async function catalog(env: Bindings, id = "discord"): Promise<Catalog> {
+    if (id !== "discord") {
+        await profile(env, id);
+        const data = await env.DB.prepare("SELECT catalog FROM bot_profiles WHERE id=?")
+            .bind(id)
+            .first<string>("catalog");
+        return JSON.parse(data!);
+    }
     const read = () => env.DB.prepare("SELECT value FROM settings WHERE id=2").first<string>("value");
     const saved = await read();
     if (saved) return JSON.parse(saved);
@@ -61,7 +69,14 @@ export async function catalog(env: Bindings): Promise<Catalog> {
     return JSON.parse((await read())!);
 }
 
-export async function replaceCatalog(db: D1Database, version: string, next: Catalog) {
+export async function replaceCatalog(db: D1Database, version: string, next: Catalog, id: string) {
+    if (id !== "discord") {
+        const result = await db
+            .prepare("UPDATE bot_profiles SET catalog=? WHERE id=? AND json_extract(catalog,'$.version')=?")
+            .bind(JSON.stringify(next), id, version)
+            .run();
+        return result.meta.changes > 0;
+    }
     const saved = await db
         .prepare("UPDATE settings SET value=? WHERE id=2 AND json_extract(value,'$.version')=?")
         .bind(JSON.stringify(next), version)

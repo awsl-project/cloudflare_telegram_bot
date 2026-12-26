@@ -1,11 +1,12 @@
-import { discordCommandsEnabled } from "../../shared/groups";
+import { GroupAvatar } from "@/components/group-avatar";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Bell,
   Menu,
-  SquareTerminal,
+  BookOpen,
+  Bot,
   Database,
   LayoutDashboard,
   LogOut,
@@ -15,7 +16,6 @@ import {
   RefreshCw,
   Inbox as InboxIcon,
   Sun,
-  UsersRound,
   UserRoundCheck,
   PanelLeft,
 } from "lucide-react";
@@ -26,11 +26,10 @@ import { Button } from "@/components/ui/button";
 import { Login } from "@/pages/login";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
 import { IconButton, Loading, Brand } from "@/components/common";
-import { Commands } from "@/pages/commands";
+import { Bots } from "@/pages/bots";
 import { Overview } from "@/pages/overview";
 import { Inbox } from "@/pages/inbox";
 import { Devices } from "@/pages/devices";
-import { Groups } from "@/pages/groups";
 import { Settings } from "@/pages/settings";
 
 const pages = {
@@ -38,8 +37,8 @@ const pages = {
   reviews: ["消息审核", InboxIcon, "bg-blue-500"],
   messages: ["群聊记录", MessagesSquare, "bg-green-500"],
   verification: ["入群验证", UserRoundCheck, "bg-orange-500"],
-  groups: ["群组管理", UsersRound, "bg-indigo-500"],
-  commands: ["命令管理", SquareTerminal, "bg-purple-500"],
+  bots: ["我的 Bot", Bot, "bg-indigo-500"],
+  libraries: ["共享知识库", BookOpen, "bg-orange-500"],
   devices: ["推送通知", Bell, "bg-red-500"],
   settings: ["系统设置", SettingsIcon, "bg-zinc-500"],
 } as const;
@@ -53,13 +52,11 @@ export function App() {
     useWorkspace();
   const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const [collapsed, setCollapsed] = useState(false);
-  const [key, id] = route.slice(1).split("/");
+  const [key, id, section, chat] = route.slice(1).split("/");
   const page: Page = Object.hasOwn(pages, key) ? (key as Page) : "overview";
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", dark ? "#19191c" : "#ffffff");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#19191c" : "#ffffff");
   }, [dark]);
   useEffect(() => {
     document.title = (summary ? pages[page][0] : "群组管理") + " · Bot Console";
@@ -88,11 +85,7 @@ export function App() {
   if (!summary) return <Login error={error} theme={toggle} onLogin={() => refresh()} />;
   const sidebar = (
     <div className="flex h-full min-h-0 flex-col sidebar">
-      <a
-        href="#overview"
-        onClick={() => setOpen(false)}
-        className="flex h-[72px] shrink-0 items-center px-2"
-      >
+      <a href="#overview" onClick={() => setOpen(false)} className="flex h-[72px] shrink-0 items-center px-2">
         <Brand />
       </a>
       <nav className="flex-1 overflow-y-auto pb-6">
@@ -100,13 +93,16 @@ export function App() {
           const [label, Icon, color] = pages[k];
           return (
             <div key={k}>
-              {k === "groups" && (
-                <div className="mt-7 mb-1.5 px-3 text-xs font-semibold text-muted-foreground">管理</div>
+              {k === "bots" && (
+                <div className="mt-7 mb-1.5 px-3 text-xs font-semibold text-muted-foreground">机器人</div>
+              )}
+              {k === "libraries" && (
+                <div className="mt-7 mb-1.5 px-3 text-xs font-semibold text-muted-foreground">控制台</div>
               )}
               <a
                 href={"#" + k}
-                className={cn("nav-link", page === k && "selected")}
-                aria-current={page === k ? "page" : undefined}
+                className={cn("nav-link", page === k && !(k === "bots" && id) && "selected")}
+                aria-current={page === k && !(k === "bots" && id) ? "page" : undefined}
                 onClick={() => setOpen(false)}
               >
                 <span className={cn("app-icon", color)}>
@@ -115,6 +111,25 @@ export function App() {
                 {label}
                 {k === "reviews" && !!summary.stats?.pending && <strong>{summary.stats.pending}</strong>}
               </a>
+              {k === "bots" &&
+                summary.ready &&
+                summary.bots.map((bot) => (
+                  <a
+                    key={bot.id}
+                    href={"#bots/" + bot.id}
+                    className={cn("nav-link my-1 h-14", page === "bots" && id === bot.id && "selected")}
+                    aria-current={page === "bots" && id === bot.id ? "page" : undefined}
+                    onClick={() => setOpen(false)}
+                  >
+                    <GroupAvatar group={bot.id} size={32} />
+                    <span className="min-w-0">
+                      <span className="block truncate">{bot.name}</span>
+                      <span className="block truncate text-xs font-normal text-muted-foreground">
+                        {bot.username ? "@" + bot.username : "Telegram · " + bot.id}
+                      </span>
+                    </span>
+                  </a>
+                ))}
             </div>
           );
         })}
@@ -153,16 +168,20 @@ export function App() {
   ] as const;
   return (
     <div className="flex h-dvh">
-      {!collapsed && <aside className="hidden w-[247px] shrink-0 border-r lg:block">{sidebar}</aside>}
+      {!collapsed && <aside className="hidden w-[252px] shrink-0 lg:block">{sidebar}</aside>}
       <section className="relative flex min-w-0 flex-1 flex-col">
         <header className="toolbar">
           <div className="hidden lg:block">
             <IconButton icon={PanelLeft} label="切换侧栏" onClick={() => setCollapsed(!collapsed)} />
           </div>
-          <span className="mr-auto ml-1 truncate text-sm font-medium">
-            {["reviews", "messages", "verification"].includes(page) ? pages[page][0] : "Bot Console"}
+          <span className="mr-auto min-w-0 truncate text-sm font-semibold">
+            {["reviews", "messages", "verification"].includes(page) ? (
+              pages[page][0]
+            ) : (
+              <span className={cn(!collapsed && "lg:hidden")}>Bot Console</span>
+            )}
           </span>
-          <div ref={setTools} className="flex items-center gap-2 empty:hidden sm:gap-3" />
+          <div ref={setTools} className="flex items-center gap-1 empty:hidden sm:gap-2" />
           <IconButton label="刷新" icon={RefreshCw} busy={loading} onClick={() => refresh(true)} />
         </header>
         <Sheet open={open} onOpenChange={setOpen}>
@@ -201,12 +220,12 @@ export function App() {
         <main
           className={cn(
             "workspace min-h-0 flex-1 overflow-auto",
-            ["settings", "commands", "devices", "groups"].includes(page) && "preferences",
+            ["settings", "bots", "devices", "libraries"].includes(page) && "preferences",
           )}
         >
           {!summary.ready ? (
-            <div className="wrap max-w-2xl pt-16">
-              <Database className="mb-6 size-9 text-primary" />
+            <div className="wrap max-w-xl pt-[12vh] text-center">
+              <Database className="mx-auto mb-6 size-12 text-primary" />
               <h1>准备工作区</h1>
               <p className="my-5 text-muted-foreground">
                 首次使用需要在 D1 创建数据表，已有记录会保留。完成后请到系统设置初始化机器人。
@@ -217,19 +236,33 @@ export function App() {
             </div>
           ) : page === "overview" ? (
             <Overview summary={summary} version={version} />
-          ) : page === "groups" ? (
-            <Groups summary={summary} refresh={refresh} />
-          ) : page === "commands" ? (
-            <Commands key={version} discord={summary.groups.some(discordCommandsEnabled)} />
+          ) : page === "bots" ? (
+            <Bots
+              key={route}
+              summary={summary}
+              tools={tools}
+              id={id}
+              section={section}
+              chat={chat}
+              version={version}
+              refresh={refresh}
+            />
           ) : page === "devices" ? (
             <Devices summary={summary} refresh={refresh} />
-          ) : page === "settings" ? (
-            <Settings tools={tools} summary={summary} refresh={refresh} />
+          ) : page === "settings" || page === "libraries" ? (
+            <Settings
+              key={page}
+              libraries={page === "libraries"}
+              tools={tools}
+              summary={summary}
+              refresh={refresh}
+            />
           ) : (
             <Inbox
               key={route}
               tools={tools}
               groups={summary.groups}
+              bots={summary.bots}
               kind={page}
               title={pages[page][0]}
               initial={page === "reviews" && id === "deleted" ? "deleted" : undefined}

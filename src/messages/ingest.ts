@@ -2,7 +2,7 @@ import { telegramActor } from "./actor";
 import { audit } from "../audit";
 import type { Telegraf } from "telegraf";
 import type { Bindings } from "../type";
-import { groupAccess } from "../utils";
+import { resolveScope } from "../profiles";
 import { mask, record, sender, topicKey } from "./store";
 
 export function registerMessages(bot: Telegraf, env: Bindings) {
@@ -16,7 +16,10 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
         )
             return next();
         const chat = String(m.chat.id);
-        const { keep, moderate, auto, ai } = groupAccess(env, chat);
+        const scope = ctx.botInfo.id + ":" + chat;
+        const access = await resolveScope(env, scope);
+        if (!access) return next();
+        const { keep, moderate, auto, ai } = access;
         if (!keep && !moderate && !auto && !ai) return next();
         const text = "text" in m ? m.text : "caption" in m ? (m.caption ?? "") : "";
         const entities = "entities" in m ? m.entities : "caption_entities" in m ? m.caption_entities : [];
@@ -30,7 +33,6 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
                     e.type === "mention" &&
                     text.slice(e.offset, e.offset + e.length).toLowerCase() === username,
             );
-        const scope = ctx.botInfo.id + ":" + chat;
         const links =
             entities
                 ?.flatMap((e) =>

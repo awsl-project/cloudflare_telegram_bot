@@ -84,7 +84,7 @@ export function DeleteDialog({
       <AlertDialogContent className="max-h-[90dvh] gap-3 overflow-y-auto sm:max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle>{ban ? "删除消息并封禁用户" : `删除 ${count} 条消息`}</AlertDialogTitle>
-          <AlertDialogDescription className="break-all">
+          <AlertDialogDescription className="break-all [&>span]:justify-center">
             {item.nickname || item.title} · #{id}
             <ReviewIdentity item={item} />
           </AlertDialogDescription>

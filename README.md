@@ -35,7 +35,7 @@ After upgrading an existing installation, run authenticated `POST /admin/setup`
 once to create the audit table and add missing columns. This does not reinitialize the webhook.
 
 Open the production Worker URL over HTTPS. Log in, click **准备数据库** if
-prompted, then go to **系统设置 → 初始化机器人**. This step creates missing
+prompted, then go to **我的 Bot → 选择机器人 → 连接状态 → 初始化机器人**. This step creates missing
 tables, updates authenticated webhooks to receive edits and membership changes,
 and removes the old `/chatgpt` command from Telegram's menu. Run it manually
 after upgrading. CI never registers webhooks. Enable new group features only
@@ -43,7 +43,7 @@ after the database is ready.
 
 ## Group names and Discord
 
-Use **群组管理** to name a Telegram group or Discord channel. Click the name,
+Use **我的 Bot → 群组** to name a Telegram group or Discord channel. Click the name,
 edit it, then save. An empty name restores the default. Names are stored in D1
 (`settings`, row 3) and shared by the console. Renaming never calls Telegram
 or Discord. The inbox filter supports individual groups and channels.
@@ -79,7 +79,7 @@ only where admins should be able to delete messages.
    starts it after D1 setup. The outbound WebSocket keeps a Durable Object
    active and incurs runtime charges. Events missed during a cold restart
    are not backfilled. Review live text messages from connection time onward.
-4. In **命令管理** choose **同步 Discord** after each catalog change.
+4. In **我的 Bot → Discord → 管理 Discord 命令** choose **同步 Discord** after each catalog change.
    This replaces **all guild commands for this application** in each listed
    command server with `/ping` and the enabled commands. Global commands
    are unchanged. Commands with arguments accept the optional `args` string.
@@ -140,24 +140,23 @@ An incomplete configuration blocks admin access. Omit both variables to use the 
 
 ## Webhook commands
 
-Open **命令管理** to add, edit, disable or remove slash commands. The list is
-shared by all bots on the Worker. Only explicit slash commands trigger these
+Open **我的 Bot → 选择机器人 → 命令** to edit the selected bot’s slash commands. Only explicit slash commands trigger these
 requests. Pi has no access to them. `/start` displays the enabled commands
 and `/ping` remains a built-in health check.
 
-Initialization registers all Telegram webhooks, reads the current D1 catalog
-once, then sets each bot’s menu to `/start` followed by the enabled commands.
+Manual initialization registers the selected webhook, reads its D1 catalog
+and sets that bot’s menu to `/start` followed by the enabled commands.
 The same list drives `/start`, explicit menu sync and command execution.
 An empty saved catalog leaves only `/start` on the menu. Saving commands
 synchronizes the menu directly without reinitializing the webhook.
 
 New installations start with an empty command list. Existing D1 commands persist across deploys.
 
-Use the same admin authentication as the console. `GET /admin/commands` returns
+Use the same admin authentication as the console. `GET /admin/commands?bot=<bot_id>` returns
 a version and a list. Edit the list and send the **entire** object back with
-`PUT /admin/commands`. A stale version returns 409. Saving also updates the
+`PUT /admin/commands?bot=<bot_id>`. A stale version returns 409. Saving also updates the
 Telegram menu. If the result has `synced: false`, the configuration was saved.
-Retry with `POST /admin/commands/sync` or **同步菜单**.
+Retry with `POST /admin/commands/sync?bot=<bot_id>` or **同步菜单**.
 
 A single entry in the `commands` array can look like this.
 
@@ -223,15 +222,41 @@ Use an OpenAI-compatible chat model with JSON output, streaming and tool calls.
 
 Use **系统设置** or authenticated `GET /admin/settings` and `POST /admin/settings`.
 POST accepts a partial JSON object. Omitted fields keep their existing values.
-Changes apply to all bots. Credentials remain in Worker secrets.
+Console settings cover retention, the shared library list and notification text.
+Credentials remain in Worker secrets.
+
+**我的 Bot** lists the configured Telegram identities. Choose a bot for its
+groups, slash commands, default rules, library grants and connection status.
+Each device can mute individual bots. Review, message and verification views
+support a bot filter. Group nicknames stay shared.
+
+The first bot access or scheduled run creates `bot_profiles` and migrates D1
+in a batch. The marker is settings row 8. It imports the six Telegram lists,
+existing rules, libraries and command catalog for each current Telegram ID.
+A feature enabled in every configured group becomes a bot default. Other
+enabled groups receive an override. The old shared catalog stays available
+to Discord. Reordering tokens and rotating a token for the same ID preserve
+the profile. A new ID added after migration starts with its group functions
+disabled, an empty command catalog and no library grants.
+
+After migration the union of the six chat ID lists is the allowlist. Configure
+individual features in **默认规则** and **群组**. A group only overrides fields
+you change. Restore inheritance by clearing its overrides. An unlisted chat
+cannot activate group features. The list represents allowed chats, not proof
+of Telegram membership. Use `GET /admin/summary` for profiles and
+`PUT /admin/bots/<bot_id>` with the current `version` and either `rules` or
+`libraries` (library IDs). Omitting `group` patches bot defaults. Including
+a group ID replaces the complete override set for that group. An empty
+group rules object restores inheritance. Stale profiles return 409.
+Use `POST /admin/init?bot=<bot_id>` to initialize a single bot.
 
 - **知识库** manages a list of `libraries`. Each has a unique `name`, a public
   GitHub `repo` (owner/repository), `branch`, `docs` directory, public HTTPS
   `wiki` URL and `groups`. Use `"all"` for a global library or an array of one
   or more group keys such as `["telegram:-100123", "telegram:-100456"]`.
   Existing single-repository settings appear as one global library. Empty
-  Wiki URLs enable Issue lookup only. Each group can use all global libraries
-  plus its assigned libraries. Issue access covers the entire repository.
+  Wiki URLs enable Issue lookup only. Telegram retrieval requires a library grant for the bot and a matching group scope.
+  Authorize new libraries under **我的 Bot → 知识库**. Preserve library IDs when editing. Issue access covers the entire repository.
   On one branch, use separate directories to keep document sets distinct.
   Changing the effective library list separates the AI session from old tool
   results. It does not retract replies already posted to the group.
@@ -465,9 +490,9 @@ Use comma-separated numeric chat IDs in Worker secrets or in `[vars]` in
 
 - `GREET_CHAT_IDS` sends an English and Chinese welcome when Telegram announces new members.
 - `VERIFY_CHAT_IDS` enables the bilingual **Verify / 点击验证** button in supergroups.
-  It takes priority over `GREET_CHAT_IDS`. Groups on neither list are ignored.
+  It takes priority over `GREET_CHAT_IDS`. These initial values are migrated into D1, then managed in the console.
 
-Authenticated `GET /admin/status?verification=1` checks bot permissions and
+Authenticated `GET /admin/status?bot=<bot_id>&verification=1` checks bot permissions and
 returns counts and deletion rights for public verification groups without revealing chat IDs.
 
 Give the bot permission to restrict members as a supergroup administrator.

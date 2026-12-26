@@ -42,7 +42,11 @@ function Activity({ activity }: { activity: Summary["activity"] }) {
       <div className="relative h-48 pt-3 pb-7 pl-8">
         <div className="relative h-full">
           {[0, 1, 2, 3, 4].map((i) => (
-            <div key={i} className="absolute w-full border-t border-dashed" style={{ bottom: i * 25 + "%" }}>
+            <div
+              key={i}
+              className="absolute w-full border-t border-dashed border-foreground/10"
+              style={{ bottom: i * 25 + "%" }}
+            >
               <span className="absolute right-full -mt-2.5 mr-3 text-[11px] text-muted-foreground">
                 {i * step}
               </span>
@@ -61,15 +65,15 @@ function Activity({ activity }: { activity: Summary["activity"] }) {
               >
                 <span
                   className={cn(
-                    "w-[56%] max-w-6 rounded-t-md transition-colors",
-                    hover === i ? "bg-primary" : total ? "bg-primary/75" : "bg-border",
+                    "w-[56%] max-w-6 rounded-[4px] transition-colors",
+                    hover === i ? "bg-primary" : total ? "bg-primary/80" : "bg-border",
                   )}
                   style={{ height: Math.max(1.5, (total / (4 * step)) * 100) + "%" }}
                 />
                 {hover === i && (
                   <span
                     className={cn(
-                      "absolute z-10 mb-2 whitespace-nowrap rounded-md bg-foreground px-2.5 py-1.5 text-xs text-background shadow-md",
+                      "absolute z-10 mb-2 whitespace-nowrap rounded-md bg-[var(--panel)] px-2.5 py-1.5 text-xs font-medium text-foreground shadow-lg",
                       i < 3 ? "left-0" : i > 20 ? "right-0" : "",
                     )}
                     style={{ bottom: (total / (4 * step)) * 100 + "%" }}
@@ -134,10 +138,10 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
         </span>
       </div>
       <a
-        href="#groups"
+        href="#bots"
         className="mt-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"
       >
-        {s.groups.length} 个群组 <ArrowUpRight size={14} />
+        {s.bots.length} 个 Bot · {s.groups.length} 个群组 <ArrowUpRight size={14} />
       </a>
       <section className="metrics">
         {metrics.map(([label, v, Icon, color, route, period]) => (
@@ -148,7 +152,9 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
               <ArrowUpRight className="size-3.5 opacity-0 group-hover:opacity-100" />
             </div>
             <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
-              <b className="text-3xl font-bold tracking-tight lg:text-[36px]">{v.toLocaleString()}</b>
+              <b className="text-3xl font-bold tracking-tight tabular-nums lg:text-[36px]">
+                {v.toLocaleString()}
+              </b>
               <span className="text-xs text-muted-foreground">{period}</span>
             </div>
           </a>
@@ -173,13 +179,13 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
         ) : (
           rows.map((r) => (
             <a
-              className="flex items-center gap-3 border-b py-4 hover:bg-accent/60"
+              className="flex items-center group gap-3 border-b py-4 last:border-b-0"
               href={"#reviews/" + r.id}
               key={r.id}
             >
               <GroupAvatar group={messageSource(r).group} />
               <div className="min-w-0 flex-1 text-sm">
-                <b className="block truncate text-[15px]">{r.nickname || r.title}</b>
+                <b className="block truncate text-base group-hover:text-primary">{r.nickname || r.title}</b>
                 <ReviewIdentity item={r} />
                 <p className="truncate text-muted-foreground">{r.body}</p>
               </div>

@@ -1,3 +1,4 @@
+import { botSchema } from "./profiles";
 import type { Settings } from "../shared/admin";
 import { auditSchema } from "./audit";
 import type { Bindings } from "./type";
@@ -18,6 +19,7 @@ export async function ensureActorColumn(db: D1Database) {
 export async function setup(db: D1Database) {
     await initVerification(db);
     const sql = [
+        botSchema,
         "CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, value TEXT NOT NULL)",
         `CREATE TABLE IF NOT EXISTS messages (
             scope TEXT, mid INTEGER, rev INTEGER, title TEXT, sender TEXT, body TEXT,

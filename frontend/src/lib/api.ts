@@ -66,9 +66,11 @@ export async function api<T = unknown>(
     throw new Error("请检查群组范围、仓库、分支、文档路径、HTTPS 地址和必填文案。");
   if (path === "wiki/sync" && r.status === 502)
     throw new Error("文档同步失败，请检查仓库权限、分支和 GitHub 限流。");
-  if (path === "commands" && r.status === 400)
+  if (path.startsWith("commands?") && r.status === 400)
     throw new Error("请检查命令名称、HTTPS 地址和 JSONPath 格式。");
-  if (path === "commands" && r.status === 409) throw new Error("命令列表已更新，请刷新后重试。");
+  if (path.startsWith("commands?") && r.status === 409) throw new Error("命令列表已更新，请刷新后重试。");
+  if (path.startsWith("bots/") && r.status === 409) throw new Error("其他页面已更新设置，请刷新后再编辑。");
+  if (path.startsWith("bots/") && r.status === 400) throw new Error("请检查规则、数值范围和消息文案。");
   if (path.startsWith("reviews/") && r.status === 403)
     throw new Error("无法确认发送者或没有操作权限，请核对群组与用户身份。");
   if (!r.ok)

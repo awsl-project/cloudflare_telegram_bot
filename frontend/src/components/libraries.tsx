@@ -137,12 +137,11 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
                   </div>
                   <fieldset className="min-w-0">
                     <legend className="mb-2 text-sm font-medium">可用范围</legend>
-                    <div className="flex rounded-xl bg-foreground/6 p-1 text-sm">
+                    <div className="segments">
                       {["全局", "指定群组"].map((text, index) => (
                         <button
                           key={text}
                           aria-pressed={everyone === (index === 0)}
-                          className="flex-1 rounded-lg py-1.5 aria-pressed:bg-background aria-pressed:font-medium aria-pressed:shadow-sm"
                           onClick={() => update({ groups: index === 0 ? "all" : selected })}
                         >
                           {text}
@@ -182,7 +181,7 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
                                   })
                                 }
                               />
-                              <Check className="size-5 rounded-full border p-0.5 text-transparent peer-checked:bg-primary peer-checked:text-white peer-focus-visible:outline-2" />
+                              <Check className="size-5 rounded-full border border-muted-foreground p-0.5 text-transparent peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:outline-2" />
                             </label>
                           );
                         })}

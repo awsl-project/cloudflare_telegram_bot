@@ -16,6 +16,7 @@ async function run(t, statuses, failDelete = false) {
             prepare() {
                 return {
                     bind(...values) { this.values = values; return this; },
+                    first() { return JSON.stringify({ rules: { switches: { moderate: true } }, groups: {} }); },
                     run() {
                         const [, , , , event, detail] = this.values;
                         const { result, accepted } = JSON.parse(detail);

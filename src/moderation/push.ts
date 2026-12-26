@@ -34,8 +34,11 @@ export function validSubscription(s: PushSubscription) {
 export async function notify(env: Bindings, review?: string, device?: string) {
     const keys = vapid(env);
     if (!keys) return 0;
-    const { results } = await env.DB.prepare("SELECT id,data FROM subscriptions WHERE ?1 IS NULL OR id=?1")
-        .bind(device ?? null)
+    const { results } = await env.DB.prepare(`SELECT id,json_remove(data,'$.muted') AS data FROM subscriptions
+        WHERE (?1 IS NULL OR id=?1) AND NOT EXISTS (
+          SELECT 1 FROM reviews r, json_each(subscriptions.data,'$.muted') m
+          WHERE r.id=?2 AND substr(r.scope,1,instr(r.scope,':')-1)=m.key AND m.value=1)`)
+        .bind(device ?? null, review ?? null)
         .all<{ id: string; data: string }>();
     const copy = review && (await settings(env.DB));
     const payload = JSON.stringify(copy ? { review, title: copy.pushTitle, body: copy.pushBody } : {});

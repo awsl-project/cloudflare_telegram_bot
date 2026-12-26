@@ -1,7 +1,7 @@
 import { Telegram, type Telegraf } from "telegraf";
 import { commandName, type Catalog } from "../../shared/commands";
 import type { Bindings } from "../type";
-import { getTelegramTokens } from "../utils";
+import { botId } from "../profiles";
 import { catalog } from "./catalog";
 import { invoke } from "./webhook";
 
@@ -14,12 +14,9 @@ function registry({ commands }: Catalog) {
     return { entries, enabled };
 }
 
-export async function syncMenus(env: Bindings, current?: Catalog) {
-    const { entries } = registry(current ?? (await catalog(env)));
-    const results = await Promise.allSettled(
-        getTelegramTokens(env).map((token) => new Telegram(token).setMyCommands(entries)),
-    );
-    return results.length > 0 && results.every((r) => r.status === "fulfilled" && r.value);
+export async function syncMenu(env: Bindings, token: string, current?: Catalog) {
+    const { entries } = registry(current ?? (await catalog(env, botId(token))));
+    return new Telegram(token).setMyCommands(entries).catch(() => false);
 }
 
 export function registerCommands(bot: Telegraf, env: Bindings) {
@@ -35,7 +32,7 @@ export function registerCommands(bot: Telegraf, env: Bindings) {
     bot.command("ping", (ctx) => ctx.reply("pong"));
 
     bot.command(commandName, async (ctx) => {
-        const { entries, enabled } = registry(await catalog(env));
+        const { entries, enabled } = registry(await catalog(env, String(ctx.botInfo.id)));
         if (ctx.command === "start")
             return ctx.reply(
                 "欢迎使用本机器人\n\n" + entries.map((c) => `/${c.command}: ${c.description}`).join("\n"),

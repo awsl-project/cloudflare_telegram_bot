@@ -44,7 +44,7 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
             .map((c) => c.args.commands.map((row) => row.command));
     assert.equal((await app.request("/admin/commands", {}, env)).status, 401);
     assert.equal((await request("setup", "POST")).status, 200);
-    const original = await (await request("commands")).json();
+    const original = await (await request("commands?bot=1")).json();
     assert.deepEqual(original.commands, []);
     const current = {
         url: "https://example.org/news",
@@ -55,26 +55,28 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
         description: "News",
         path: "$.items[0].text",
     };
-    const write = await request("commands", "PUT", {
+    const write = await request("commands?bot=1", "PUT", {
         version: original.version,
         commands: [current, { ...current, command: "disabled", enabled: false }],
     });
     const saved = await write.json();
     assert.equal(saved.synced, true);
+    assert.equal((await request("commands")).status, 404);
+    assert.equal((await request("commands?bot=999")).status, 404);
+    assert.deepEqual((await (await request("commands?bot=2")).json()).commands, []);
     const expected = [
-        ["start", "news"],
         ["start", "news"],
     ];
     assert.deepEqual(menus(), expected);
     calls.length = 0;
-    assert.equal((await request("init", "POST")).status, 200);
+    assert.equal((await request("init?bot=1", "POST")).status, 200);
     assert.deepEqual(
         calls.map((c) => c.method),
-        ["setWebhook", "setWebhook", "setMyCommands", "setMyCommands", "getWebhookInfo", "getMyCommands", "getWebhookInfo", "getMyCommands"],
+        ["setWebhook", "setMyCommands", "getWebhookInfo", "getMyCommands"],
     );
     assert.deepEqual(
         calls.map((c) => c.token),
-        ["1:test", "2:test", "1:test", "2:test", "1:test", "1:test", "2:test", "2:test"],
+        Array(4).fill("1:test"),
     );
     assert.deepEqual(menus(), expected);
 
@@ -99,10 +101,10 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
     await send("/news@demo_bot");
     assert.equal(hook.mock.callCount(), 1);
     assert.equal(calls.at(-1).args.text, "ok");
-    assert.equal((await request("commands", "PUT", { version: saved.version, commands: [] })).status, 200);
+    assert.equal((await request("commands?bot=1", "PUT", { version: saved.version, commands: [] })).status, 200);
     calls.length = 0;
-    assert.equal((await request("init", "POST")).status, 200);
-    assert.deepEqual(menus(), [["start"], ["start"]]);
+    assert.equal((await request("init?bot=1", "POST")).status, 200);
+    assert.deepEqual(menus(), [["start"]]);
     await send("/news");
     assert.equal(hook.mock.callCount(), 1);
 });
@@ -171,7 +173,7 @@ test("webhook migration verifies the new hostname and menu before recording comp
     await migrateWebhook(env);
     assert.equal(registrations, 2);
     assert.ok(!env.DB.prepare("SELECT value FROM settings WHERE id=5").first("value").includes(url));
-    const [status] = await (await admin.request("/status", {}, env)).json();
+    const status = await (await admin.request("/status?bot=1", {}, env)).json();
     assert.equal(status.info.configured, true);
     assert.equal(status.info.url, undefined);
 });

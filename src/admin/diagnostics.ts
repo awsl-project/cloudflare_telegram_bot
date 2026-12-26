@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { Telegram, TelegramError } from "telegraf";
 import type { HonoCustomType } from "../type";
-import { chatIds, resolveScope } from "../utils";
+import { resolveScope } from "../profiles";
 import { sender } from "../messages/store";
 
 function lookupFailure(error: unknown) {
@@ -22,8 +22,8 @@ diagnostics.get("/diagnostics", async (c) => {
     if (view !== "members" && view !== "administrators") return c.text("Invalid view", 400);
     if (!/^\d+:-\d+$/.test(scope) || !/^\d+$/.test(after) || !Number.isSafeInteger(+after))
         return c.text("Invalid scope or cursor", 400);
-    const access = resolveScope(c.env, scope);
-    if (!access || !chatIds(c.env.VERIFY_CHAT_IDS).has(access.chat)) return c.text("Unknown group", 403);
+    const access = await resolveScope(c.env, scope);
+    if (!access?.verify) return c.text("Unknown group", 403);
 
     const api = new Telegram(access.token);
     const chatId = Number(access.chat);
