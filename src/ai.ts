@@ -1,3 +1,4 @@
+import type { ProviderResponse } from "@earendil-works/pi-ai";
 import { createModels, createProvider } from "@earendil-works/pi-ai/models";
 import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
@@ -24,17 +25,31 @@ function parameters({ protocol = "chat", model, temperature, effort }: AI, struc
     return protocol === "responses" ? { ...options, reasoning: { effort } } : { ...options, reasoning_effort: effort };
 }
 
-export function piModels(ai: AI) {
+export type AITrace = Record<string, string | number | null>;
+
+export function rateLimited(trace: AITrace, stage: "classification" | "answer" | "compaction", retryAfter?: string | null) {
+    const key = stage + "429";
+    trace[key] = Number(trace[key] ?? 0) + 1;
+    trace.rateLimitCount = Number(trace.rateLimitCount ?? 0) + 1;
+    if (retryAfter && /^\d+$/.test(retryAfter) && Number.isSafeInteger(+retryAfter))
+        trace.retryAfterSeconds = +retryAfter;
+}
+
+export function piModels(ai: AI, onResponse: (response: ProviderResponse) => void) {
     const { protocol = "chat", model: id } = ai;
     const provider = providers[protocol];
     const baseUrl = ai.url.replace(/\/+$/, "") + (protocol === "messages" ? "" : "/v1");
     const models = createModels();
+    const api = provider.create();
     models.setProvider(createProvider({
         id: "chat",
         name: protocols[protocol].label,
         baseUrl,
         auth: { apiKey: { name: "chat", resolve: async () => ({ auth: { apiKey: ai.key } }) } },
-        api: provider.create(),
+        api: {
+            ...api,
+            streamSimple: (model, context, options) => api.streamSimple(model, context, { ...options, onResponse }),
+        },
         models: [{
             id, name: id, provider: "chat", api: provider.api, baseUrl, reasoning: false,
             input: ["text"], contextWindow: 32_768, maxTokens: 2048,
@@ -61,7 +76,7 @@ const schema = {
     additionalProperties: false,
 };
 
-export async function classificationText(ai: AI, system: string, input: string) {
+export async function classificationText(ai: AI, system: string, input: string, trace: AITrace) {
     const { protocol = "chat", model, key } = ai;
     const strict = ai.classificationFormat === "json_schema";
     const headers = new Headers({ "Content-Type": "application/json" });
@@ -89,6 +104,7 @@ export async function classificationText(ai: AI, system: string, input: string) 
         method: "POST", redirect: "manual", signal: AbortSignal.timeout(12000), headers,
         body: JSON.stringify({ model, ...body }),
     });
+    if (res.status === 429) rateLimited(trace, "classification", res.headers.get("retry-after"));
     if (!res.ok) throw new Error("Classification unavailable");
     if (protocol === "chat") {
         const data = await res.json<{ choices: { message: { content: string } }[] }>();

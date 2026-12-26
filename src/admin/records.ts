@@ -91,7 +91,11 @@ records.get("/audit", async (c) => {
     for (const key of ["scope", "sender", "event", "mid", "before", "group", "since", "until"]) {
         const value = c.req.query(key);
         if (value === undefined) continue;
-        if (key === "group") {
+        if (key === "event" && value === "rate_limited") {
+            filters.push("event='ai' AND json_extract(detail,'$.rateLimitCount')>0");
+        } else if (key === "event" && value === "compaction_failed") {
+            filters.push("event='ai' AND json_extract(detail,'$.compactionFailure') IS NOT NULL");
+        } else if (key === "group") {
             filters.push(groupKeySql + "=?");
             values.push(value);
         } else if (key === "mid" && (discord || value.startsWith("d") || discordId.test(value))) {

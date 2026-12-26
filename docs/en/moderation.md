@@ -6,6 +6,8 @@
 
 Open **Audit log** (`/audit`) to filter by group, event, name, username, member ID, message ID or local date range. Select a name to view that member’s timeline for the same bot and group. Open a row for the event details and recorded time. Membership events identify the actor when available. Missing historical events cannot be reconstructed.
 
+Select **AI rate limit (429)** to see HTTP 429 counts for classification, replies and context compaction, including successful retries. The details show the retry interval when supplied in seconds. Select **Context compaction failed** to see failed compactions and their triggers. The same AI decision can match both filters.
+
 ## Review a message
 
 **Priority reviews** lists pending items with at least 90% confidence or multiple pending items from the same sender in that group. An administrator still confirms each action. In **Chat history**, expand a retained Telegram message from the last 48 hours and choose **Reclassify**. Confirming sends it to the configured model. Suspected ads and scams enter review even below the automatic threshold.

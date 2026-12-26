@@ -13,6 +13,8 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 const events = {
   message: "消息接收",
   ai: "AI 判定",
+  rate_limited: "AI 限流（429）",
+  compaction_failed: "上下文压缩失败",
   membership: "成员变动",
   verification: "入群验证",
   member_check: "成员检查",
@@ -43,6 +45,7 @@ function outcome({ detail: d, event }: Entry) {
     question: tr("提问"),
     other: tr("其他"),
     sent: tr("已回复"),
+    classified: tr("已分类"),
     review_created: tr("已加入审核"),
     not_question: tr("非提问"),
     below_ad_threshold: tr("低于审核阈值"),
@@ -75,7 +78,15 @@ function outcome({ detail: d, event }: Entry) {
   if (event === "review" && Number(d.status) >= 400) return tr("失败") + " · " + d.status;
   const score =
     typeof d.confidence === "number" ? label(d.kind) + " " + Math.round(d.confidence * 100) + "%" : "";
-  return [score, label(d.result ?? d.action ?? d.status)].filter(Boolean).join(" · ");
+  const result = d.result === "sent" && d.fallback === "answer_failed"
+    ? tr("已发送失败提示")
+    : label(d.result ?? d.action ?? d.status);
+  return [
+    d.compactionFailure && tr("上下文压缩失败"),
+    d.rateLimitCount && tr("限流 429×{0}", Number(d.rateLimitCount)),
+    score,
+    result,
+  ].filter(Boolean).join(" · ");
 }
 
 const initial = { group: "", event: "", sender: "", mid: "", since: "", until: "", scope: "" };
@@ -156,7 +167,7 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
         )}
       </h1>
       <p className="lead">{tr("按记录时间倒序显示，最多保留 30 天。点击成员姓名查看该群内的时间线。")}</p>
-      <div className="grid grid-cols-[1fr_auto] items-center gap-2 min-[380px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
         <Select
           aria-label={tr("群组与频道")}
           value={filters.group}
@@ -170,7 +181,7 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
           ))}
         </Select>
         <Select
-          className="max-[380px]:col-span-full"
+          className="max-sm:col-span-full"
           aria-label={tr("事件类型")}
           value={filters.event}
           onChange={(e) => change({ ...filters, event: e.target.value })}
@@ -185,7 +196,7 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
         <Button
           variant={advanced ? "secondary" : "ghost"}
           size="icon"
-          className="max-[380px]:col-start-2 max-[380px]:row-start-1"
+          className="max-sm:col-start-2 max-sm:row-start-1"
           aria-label={tr("筛选")}
           aria-expanded={advanced}
           onClick={() => setAdvanced(!advanced)}
@@ -236,7 +247,7 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">{group(row.scope)}</span>
               </span>
-              <span className="block truncate text-sm">{outcome(row)}</span>
+              <span className="block text-sm text-pretty [overflow-wrap:anywhere]">{outcome(row)}</span>
             </button>
             <button
               disabled={!row.member && !/^-?\d+$/.test(row.sender)}
@@ -331,6 +342,24 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
                 ],
                 [tr("推送受理数"), selected.detail.pushes as number | undefined],
                 [tr("模型"), selected.detail.model as string | undefined],
+                [tr("分类限流次数"), selected.detail.classification429 as number | undefined],
+                [tr("答疑限流次数"), selected.detail.answer429 as number | undefined],
+                [tr("压缩限流次数"), selected.detail.compaction429 as number | undefined],
+                [
+                  tr("建议重试间隔"),
+                  typeof selected.detail.retryAfterSeconds === "number"
+                    ? tr("{0} 秒", selected.detail.retryAfterSeconds)
+                    : null,
+                ],
+                [
+                  tr("压缩触发原因"),
+                  ({
+                    threshold: tr("达到压缩阈值"),
+                    overflow: tr("上下文超限"),
+                    manual: tr("手动压缩"),
+                  } as Record<string, string>)[String(selected.detail.compactionFailure)],
+                ],
+                [tr("压缩响应状态"), selected.detail.compactionStatus as number | undefined],
                 [
                   tr("耗时"),
                   typeof selected.detail.elapsedMs === "number" ? selected.detail.elapsedMs + " ms" : null,

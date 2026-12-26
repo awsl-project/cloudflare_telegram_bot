@@ -90,7 +90,59 @@ test("automatic silence terminates without publishing accompanying text or legac
     assert.equal(calls, 2);
 });
 
+function streamReply(protocol) {
+    const chunks = streams[protocol].map(e => (e.type ? "event: " + e.type + "\n" : "") + "data: " + JSON.stringify(e) + "\n\n");
+    return new Response(chunks.join(""), { headers: { "Content-Type": "text/event-stream" } });
+}
+
+test("Pi records a failed compaction even when the model only reports a generic failure", async (t) => {
+    const DB = database(t);
+    await setup(DB);
+    const env = fixture({ DB, OPENAI_API_URL: "https://example.org", OPENAI_API_KEY: "fixture" });
+    const m = { scope: "1:-2", sender: "3", mid: 2, body: "hello?", reply: null, topic: null, sent: 5 };
+    const tool = { index: 0, id: "call", type: "function", function: { name: "search_messages", arguments: "{}" } };
+    const delta = { role: "assistant", content: "a".repeat(110000), tool_calls: [tool] };
+    let calls = 0;
+    t.mock.method(globalThis, "fetch", async () => {
+        if (++calls > 1) return new Response("private", { status: 429, headers: { "Retry-After": "7" } });
+        const chunk = {
+            choices: [{ index: 0, delta, finish_reason: "tool_calls" }],
+            usage: { prompt_tokens: 28000, completion_tokens: 40, total_tokens: 28040 },
+        };
+        return new Response("data: " + JSON.stringify(chunk) + "\n\ndata: [DONE]\n\n", {
+            headers: { "Content-Type": "text/event-stream" },
+        });
+    });
+    const trace = {};
+    await assert.rejects(answer(env, m, defaults, true, true, undefined, trace), /No answer/);
+    assert.equal(trace.piFailure, "model_error");
+    assert.equal(trace.compactionFailure, "threshold");
+    assert.equal(trace.compactionStatus, 429);
+    assert.equal(trace.compaction429, 2);
+    assert.equal(trace.rateLimitCount, 2);
+    assert.equal(trace.answer429, undefined);
+    assert.ok(!JSON.stringify(trace).includes("private"));
+});
+
 for (const protocol of Object.keys(streams)) {
+    test(protocol + " reports a 429 even if Pi retries successfully", async (t) => {
+        const DB = database(t);
+        await setup(DB);
+        const env = fixture({ DB, OPENAI_API_URL: "https://example.org", OPENAI_API_KEY: "fixture" });
+        env.config.ai.protocol = protocol;
+        let calls = 0;
+        t.mock.method(globalThis, "fetch", async () => {
+            if (++calls === 1) return Response.json({ error: { message: "private" } }, { status: 429 });
+            return streamReply(protocol);
+        });
+        const m = { scope: "1:-2", sender: "3", mid: 2, body: "hello?", reply: null, topic: null, sent: 5 };
+        const trace = {};
+        assert.equal(await answer(env, m, defaults, true, true, undefined, trace), text);
+        assert.equal(trace.answer429, 1);
+        assert.equal(trace.rateLimitCount, 1);
+        assert.equal(trace.compactionFailure, undefined);
+    });
+
     test(protocol + " sends native classification and streaming Pi requests", async (t) => {
         const DB = database(t);
         await setup(DB);
@@ -103,10 +155,7 @@ for (const protocol of Object.keys(streams)) {
             const req = new Request(url, init);
             const body = await req.json();
             seen.push({ req, body });
-            if (body.stream) {
-                const chunks = streams[protocol].map(e => (e.type ? "event: " + e.type + "\n" : "") + "data: " + JSON.stringify(e) + "\n\n");
-                return new Response(chunks.join(""), { headers: { "Content-Type": "text/event-stream" } });
-            }
+            if (body.stream) return streamReply(protocol);
             const value = JSON.stringify({ kind: "question", confidence: 0.9, reason: "test", evidence: "" });
             if (chat) return Response.json({ choices: [{ message: { content: value } }] });
             if (messages) return Response.json({ content: [{ type: "thinking" }, { type: "text", text: value }] });

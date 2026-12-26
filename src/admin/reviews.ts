@@ -34,14 +34,18 @@ reviews.post("/messages/classify", async (c) => {
     if (input.rev !== m.rev || m.sent <= Date.now() / 1000 - 172800)
         return c.text("Message changed or expired", 409);
     const config = await scopedSettings(env, access.owner, access.chat);
-    const result = await classify(env, m.body, config, m.scope).catch(() => null);
-    if (!result) return c.text("Classification unavailable", 502);
+    const trace = { model: env.config.ai.model };
+    const result = await classify(env, m.body, config, m.scope, trace).catch(() => null);
+    if (!result) {
+        await audit(env.DB, m, "ai", { ...trace, manual: true, result: "classification_failed" });
+        return c.text("Classification unavailable", 502);
+    }
     const decision = { ...result, reason: mask(result.reason).slice(0, 240) };
     const flagged = result.kind === "ad" || result.kind === "scam";
     const pushes = flagged ? await report(env, m, decision) : null;
     const outcome = !flagged ? "not_flagged" : pushes === null ? "superseded" : "review_created";
     await audit(env.DB, m, "ai", {
-        manual: true, kind: result.kind, confidence: result.confidence, result: outcome, pushes,
+        ...trace, manual: true, kind: result.kind, confidence: result.confidence, result: outcome, pushes,
     });
     if (flagged && pushes === null) return c.text("Review changed", 409);
     return c.json({ ...decision, queued: flagged });

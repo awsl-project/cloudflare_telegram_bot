@@ -1,4 +1,5 @@
 import { discordId, discordMessageKey } from "../../shared/groups";
+import type { AITrace } from "../ai";
 import { audit } from "../audit";
 import type { Review } from "../admin/moderation";
 import { discordChannels } from "../groups";
@@ -80,7 +81,13 @@ export async function ingest(env: Bindings, type: string, event: Message) {
     await audit(env.DB, input, "message", { moderate: channel.moderate, edited: type === "MESSAGE_UPDATE" });
     if (!channel.moderate || !input.body.trim()) return;
     const config = await settings(env.DB);
-    const decision = await classify(env, input.body, config, input.scope);
+    const trace: AITrace = { model: env.config.ai.model };
+    const decision = await classify(env, input.body, config, input.scope, trace).catch(async (error) => {
+        await audit(env.DB, input, "ai", { ...trace, result: "classification_failed" });
+        throw error;
+    });
+    if (trace.rateLimitCount)
+        await audit(env.DB, input, "ai", { ...trace, result: "classified", kind: decision.kind, confidence: decision.confidence });
     if ((decision.kind === "ad" || decision.kind === "scam") && decision.confidence >= config.adThreshold / 100)
         await report(env, { ...input, actor }, decision);
 }

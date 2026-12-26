@@ -4,9 +4,10 @@ import { history, mask, type Incoming } from "../messages/store";
 import type { Library, Settings } from "../../shared/admin";
 import { modelId } from "../utils";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
-import { piModels, providerRequest } from "../ai";
+import { piModels, providerRequest, rateLimited, type AITrace } from "../ai";
 import {
     AssistantEntry,
+    CompactionTask,
     MemoryStorage,
     createRegistry,
     defineExtension,
@@ -60,7 +61,7 @@ export async function answer(
     mention: boolean,
     keep: boolean,
     storage?: DurableObjectStorage,
-    trace: Record<string, string | number | null> = {},
+    trace: AITrace = {},
 ) {
     const { scope, topic, mid, sender, reply, body } = message;
     const libraries = librariesFor(config, scope);
@@ -102,7 +103,12 @@ export async function answer(
         replyTo: quoted ? describe(quoted) : null,
     });
     const id = modelId(env);
-    const models = piModels(env.config.ai);
+    let stage: "answer" | "compaction" = "answer";
+    let compactionStatus: number | undefined;
+    const models = piModels(env.config.ai, ({ status, headers }) => {
+        if (stage === "compaction") compactionStatus = status;
+        if (status === 429) rateLimited(trace, stage, headers["retry-after"]);
+    });
     const registry = createRegistry();
     const usage = { modelCalls: 0, toolCalls: 0, totalTokens: 0 };
     const seen = new Set<string>();
@@ -110,8 +116,15 @@ export async function answer(
     registry.install(defineExtension({
         name: "group",
         tools: mention ? tools : [...tools, silence],
-        hooks: [hook(GenerationTask, {
+        hooks: [hook(CompactionTask, {
+            beforeCompact() {
+                stage = "compaction";
+                compactionStatus = undefined;
+                return undefined;
+            },
+        }), hook(GenerationTask, {
             async beforeProviderRequest({ payload }, api, context) {
+                stage = "answer";
                 const live = await api.snapshot(LiveDoc, api.conversationId, context);
                 const final = (live?.run?.turns ?? 0) >= maxTurns - 1;
                 return providerRequest(env.config.ai, payload, final);
@@ -160,12 +173,21 @@ export async function answer(
             },
             ctx,
         );
+        const previous = await harness.snapshot(LiveDoc, root.id, ctx);
+        if (previous?.compactions?.some(task => task.blocking)) stage = "compaction";
         const submission = await root.submit(
             { type: "input", requestId: message.scope + ":" + message.mid, content },
             ctx,
         );
         const result = await submission.wait(ctx);
-        if (result.status === "unanswered") trace.piFailure = result.reason;
+        if (result.status === "unanswered") {
+            trace.piFailure = result.reason;
+            const failure = (await harness.snapshot(LiveDoc, root.id, ctx))?.compactionFailure;
+            if (failure && failure.taskId !== previous?.compactionFailure?.taskId) {
+                trace.compactionFailure = failure.trigger;
+                if (compactionStatus) trace.compactionStatus = compactionStatus;
+            }
+        }
         if (result.status !== "done" || result.type !== "input") throw new Error("No answer");
         const answer = await root.commit((tx) => tx.entry(AssistantEntry, result.answer), ctx);
         const msg = answer?.model?.[0];

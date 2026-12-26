@@ -1,5 +1,6 @@
 import { chinese } from "../language";
 import type { Actor } from "../../shared/admin";
+import type { AITrace } from "../ai";
 import { audit } from "../audit";
 import { DurableObject } from "cloudflare:workers";
 import { Telegram } from "telegraf";
@@ -53,7 +54,7 @@ export class GroupAgent extends DurableObject<WorkerEnv> {
         if (item) {
             const [key, job] = item;
             const env = await runtime(this.env);
-            const trace: Record<string, string | number | null> = { topic: job.topic, model: modelId(env) };
+            const trace: AITrace = { topic: job.topic, model: modelId(env) };
             let result = "failed";
             try {
                 result = job.received > Date.now() - 900000 ? await this.process(env, job, trace) : "expired";
@@ -82,7 +83,7 @@ export class GroupAgent extends DurableObject<WorkerEnv> {
             .first();
     }
 
-    private async process(env: Bindings, m: Job, trace: Record<string, string | number | null>) {
+    private async process(env: Bindings, m: Job, trace: AITrace) {
         const access = await resolveScope(env, m.scope);
         if (!access) return "disabled";
         if (!(await this.current(m))) return "superseded";
@@ -93,7 +94,7 @@ export class GroupAgent extends DurableObject<WorkerEnv> {
         if (!mention && !auto && !moderate) return "disabled";
         const config = await scopedSettings(env, access.owner, access.chat);
         if (moderate || auto) {
-            const result = await classify(env, m.body, config, m.scope).catch(() => null);
+            const result = await classify(env, m.body, config, m.scope, trace).catch(() => null);
             if (!result) {
                 console.warn("Message classification failed");
                 if (mention && (await this.current(m))) {

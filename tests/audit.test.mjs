@@ -54,6 +54,31 @@ test("audit filters combine group, member, time, event, message and exclusive cu
     assert.deepEqual(await get(path + "&scope=2:-2"), []);
 });
 
+test("manual classification audits 429 responses across retries without exposing provider errors", async (t) => {
+    const { DB, get, post } = await consoleFixture(t);
+    DB.prepare("INSERT INTO messages(scope,mid,rev,sender,body,sent) VALUES('1:-2',7,2,'99','hello',unixepoch())").run();
+    const m = { scope: "1:-2", mid: 7, rev: 2, enqueue: true };
+    let calls = 0;
+    t.mock.method(globalThis, "fetch", async () => {
+        if (++calls === 2) return Response.json({
+            choices: [{ message: { content: JSON.stringify({ kind: "other", reason: "test", confidence: 1 }) } }],
+        });
+        return new Response("private", { status: 429, headers: { "Retry-After": "60", "X-Error": "private" } });
+    });
+    assert.equal((await post("messages/classify", m)).status, 200);
+    assert.equal((await post("messages/classify", m)).status, 502);
+    const rows = await get("audit?event=rate_limited&group=telegram:-2&mid=7");
+    assert.deepEqual(rows.map(r => [r.detail.result, r.detail.classification429, r.detail.retryAfterSeconds]),
+        [["classification_failed", 2, 60], ["not_flagged", 1, 60]]);
+    assert.ok(!JSON.stringify(rows).includes("private"));
+    assert.deepEqual(await get("audit?event=compaction_failed"), []);
+    DB.prepare("INSERT INTO audit_events(scope,mid,sender,event,occurred,detail) VALUES('1:-2',8,'99','ai',unixepoch(),?)")
+        .bind(JSON.stringify({ rateLimitCount: 1, compaction429: 1, compactionFailure: "overflow" })).run();
+    const failures = await get("audit?event=compaction_failed&sender=99");
+    assert.deepEqual(failures.map(r => r.mid), [8]);
+    assert.deepEqual(await get("audit?event=rate_limited&mid=8"), failures);
+});
+
 test("manual classification rejects stale revisions and queues a flagged message only once", async (t) => {
     const { DB, get, post } = await consoleFixture(t);
     const m = { scope: "1:-2", mid: 7, rev: 2, enqueue: true };
