@@ -18,7 +18,7 @@ Enable **Ad review** for one test group or channel after [configuring the model]
 
 1. In **Review queue**, check the source, sender, original message, confidence and reason. Inspect available context. The score can be wrong. The model cannot delete messages.
 2. Choose **False positive** for a classification mistake or **Ignore** to leave the message in place. An edit can invalidate a pending review. Refresh if someone else has acted.
-3. For removal, inspect the confirmation dialog. **Telegram can preselect bulk removal and a permanent ban when available.** To delete only the flagged message, clear both options before confirming. Discord supports removing the selected message only.
+3. For removal, inspect the confirmation dialog. **Telegram can preselect bulk removal and a permanent ban when available.** To delete only the flagged message, clear both options before confirming. Discord does not participate in content review.
 
 Bulk removal targets messages recorded from that sender in the same group over the last 48 hours, including ordinary conversation. The server rechecks the selection. Refresh after a partial failure or changed selection. Ban requires a verified user ID and permission to restrict members. The bot verifies the ban, requests history revocation and deletes selected IDs explicitly. Older removals cannot be independently confirmed. A permanent ban lasts until an administrator lifts it.
 

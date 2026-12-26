@@ -337,12 +337,11 @@ export function BotEditor({
             await api("bots/" + bot.id, "PUT", { version: bot.version, name: fields.name });
             return "bots/" + bot.id;
           }
-          const result = await api<{ id?: string; state?: string }>(
+          const result = await api<{ id?: string }>(
             "config/" + (discord ? "discord" : "telegram"),
             "PUT",
             { ...fields, id: existing?.id, version: bot?.version, revision },
           );
-          if (result.state === "failed") toast.warning(tr("已保存，请重新检查连接"));
           return discord ? "bots/discord" : "bots/" + result.id + "/status";
         }}
       >
@@ -366,19 +365,12 @@ export function BotEditor({
           placeholder={existing ? tr("已配置，输入新密钥替换") : tr("输入 Token")}
           required={!existing}
         />
-        {discord && (
-          <Field
-            name="publicKey"
-            label={tr("Interactions 公钥")}
-            defaultValue={app?.publicKey}
-            placeholder={tr("使用 Gateway 时留空")}
-          />
-        )}
       </Editor>
       <p className="mt-4 text-sm text-muted-foreground">
         {discord
-          ? tr("仅 HTTP 命令需要公钥。消息审核通过 Gateway 接收。")
+          ? tr("保存后，将以下地址填入 Discord 开发者后台的 Interactions Endpoint URL。")
           : tr("添加或更换 Token 后可在连接状态中初始化 Webhook。")}
+        {discord && <code className="mt-2 block select-all break-all">{location.origin}/webhook/discord</code>}
       </p>
     </>
   );
@@ -410,14 +402,13 @@ export function GroupEditor({ bot, group, ...props }: Props & { bot?: BotProfile
         section="group"
         save={async (values) => {
           const id = bot ? values.id : group?.id || values.server + ":" + values.channel;
-          const flags = [0, 1, 2].map((i) => (values["f" + i] ? "1" : "0")).join("");
-          const result = await api<{ state?: string }>("config/group", "PUT", {
+          const flags = Object.keys(groupFeatures.discord).map((_, i) => (values["f" + i] ? "1" : "0")).join("");
+          await api("config/group", "PUT", {
             bot: owner,
             id,
             revision,
             flags,
           });
-          if (result.state === "failed") toast.warning(tr("已保存，请重新检查连接"));
           setOpen(false);
         }}
       >
@@ -431,6 +422,9 @@ export function GroupEditor({ bot, group, ...props }: Props & { bot?: BotProfile
                 <Field name="channel" label={tr("频道 ID")} inputMode="numeric" required />
               </>
             )}
+            <p className="py-3 text-sm text-muted-foreground">
+              {tr("聊天记录每 15 分钟同步，首次读取最近 100 条。手动管理允许管理员删除消息、踢人或封禁成员。")}
+            </p>
             {Object.values(groupFeatures.discord).map((label, i) => (
               <label className="setting-row" key={i}>
                 {tr(label)}

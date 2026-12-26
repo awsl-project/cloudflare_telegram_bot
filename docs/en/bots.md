@@ -25,16 +25,20 @@ After five minutes, pending checks appear under **Verification → Overdue**. Th
 
 ## Discord
 
-Install the application with the `bot` and `applications.commands` scopes. Allow it to view channels, send messages and read history. Grant **Manage Messages** for approved removals. Enable **Message Content Intent** for history and moderation.
+1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications). Install it in a test server with `bot` and `applications.commands`. Grant View Channel and Send Messages.
+2. Save the token in **My bots → Add Discord bot**. The console retrieves the application ID and verification key. Copy the displayed URL, such as `https://bot.example.org/webhook/discord`, into **Interactions Endpoint URL** in the portal and save. [Allow the path through Access](deploy.md) if applicable.
+3. Enter the server ID and channel ID, then enable **Slash commands**. Check the connection to compare the endpoint and key. Open **Manage Discord commands**, sync the menu and test `/ping` in the channel.
 
-1. Choose **My bots → Add Discord bot**. An existing bot token works. Pick one [interaction delivery method](https://docs.discord.com/developers/interactions/receiving-and-responding).
-2. Add the server ID and channel ID. Enable **Slash commands**, **Chat history** and **Ad review** independently. Commands require their own switch in each channel. DMs are excluded.
-3. Check the connection. Open **Manage Discord commands**, sync the menu and test `/ping` in the enabled channel.
+Each channel starts with only slash commands enabled.
 
-| Mode | Configuration |
+| Feature | Behavior |
 | --- | --- |
-| Gateway | Leave the public key blank. At cutover clear any previous Interactions Endpoint URL in Discord. A Durable Object holds an outbound WebSocket, which can incur runtime charges. |
-| HTTP interactions | Save the application public key and set the Interactions Endpoint URL to `https://bot.example.org/webhook/discord`. HTTP commands work without a Gateway. History and moderation still use the Gateway. |
+| Slash commands | Allows `/ping` and enabled [custom commands](commands.md). DMs, ordinary messages and mentions do not trigger replies. |
+| AI answers /ask | Enable slash commands, configure the [model and knowledge bases](knowledge.md) and sync the menu. Each question uses only the assigned libraries and no chat history. Reserve the name `ask` and enable up to 98 custom commands when using this feature. |
+| Chat history | Notify members, grant **Read Message History** and enable **Message Content Intent**. The 15-minute scheduled task reads the latest 100 messages initially and up to 300 newer messages per run through the [REST API](https://docs.discord.com/developers/resources/message#get-channel-messages). It saves member text, skips bots and webhooks and resumes any backlog next time. Messages deleted before sync are skipped. Edits and external deletions after sync are not tracked. |
+| Manual actions | Admins can delete a message by channel link or ID and kick or ban by member ID. Grant **Manage Messages**, **Kick Members** and **Ban Members** as needed. Member actions affect the entire server and require a bot role above the target. |
+
+Discord has no content review. History sync never triggers models, commands or notifications. Turning it off stops fetching. [Retention settings](moderation.md) still apply.
 
 **Before replacing an existing bot**, inventory its commands and stop its old handler at cutover. Sync replaces the complete server command list for the application on each configured command server. Existing global commands remain. Remove obsolete global entries separately if needed.
 

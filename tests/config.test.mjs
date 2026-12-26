@@ -4,7 +4,7 @@ import { Telegram } from "telegraf";
 import { runnerImport } from "vite";
 import { database } from "./d1.mjs";
 const {
-    module: { runtime },
+    module: { runtime, saveConfig },
 } = await runnerImport("./src/config.ts");
 const {
     module: { admin },
@@ -59,6 +59,15 @@ test("workspace distinguishes first setup, pending migrations and an up-to-date 
     await setup();
     assert.equal((await summary()).ready, true);
     assert.equal(DB.prepare("SELECT body FROM messages").first("body"), "sample");
+});
+
+test("legacy Discord moderation never enables AI or member management", async (t) => {
+    const { first, load } = await workspace(t);
+    const group = first.config.groups.find((g) => g.platform === "discord");
+    group.flags = [true, true, true];
+    assert.equal(await saveConfig(first, first.config), true);
+    const saved = (await load()).config.groups.find((g) => g.platform === "discord");
+    assert.deepEqual(saved.flags, [true, true, false, false]);
 });
 
 test("encrypted migration imports once, fails closed and does not return keys", async (t) => {
@@ -133,8 +142,8 @@ test("Discord channel capabilities, GitHub removal and push settings persist wit
     const save = async (section, data) =>
         put("config/" + section, { revision: (await load()).revision, ...data });
     const group = { bot: "discord", id: "120000000000000001:123000000000000000" };
-    assert.equal((await save("group", { ...group, flags: "101" })).status, 200);
-    assert.deepEqual((await load()).config.groups.find((g) => g.id === group.id).flags, [true, false, true]);
+    assert.equal((await save("group", { ...group, flags: "1010" })).status, 200);
+    assert.deepEqual((await load()).config.groups.find((g) => g.id === group.id).flags, [true, false, true, false]);
     assert.equal((await save("group", { ...group, remove: "yes" })).status, 200);
     assert.equal((await save("github", { clear: "yes" })).status, 200);
     assert.equal((await save("push", { subject: "" })).status, 200);

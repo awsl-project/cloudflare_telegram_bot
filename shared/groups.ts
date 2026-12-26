@@ -10,7 +10,8 @@ export const groupFeatures = {
   discord: {
     DISCORD_CHANNELS: "斜杠命令",
     DISCORD_CONTEXT_CHANNELS: "聊天记录",
-    DISCORD_MODERATION_CHANNELS: "广告审核",
+    DISCORD_ASK_CHANNELS: "AI 问答 /ask",
+    DISCORD_MANAGEMENT_CHANNELS: "手动管理",
   },
 } as const;
 

@@ -21,6 +21,7 @@ const events = {
   review: "消息审核",
   delete: "消息删除",
   ban: "成员封禁",
+  kick: "移出成员",
   retry: "重试处理",
 };
 type Entry = {

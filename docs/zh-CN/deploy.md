@@ -19,7 +19,7 @@ pnpm exec wrangler d1 create cloudflare-bot-console-db
 
 编辑已被 Git 忽略的 `wrangler.toml`。在现有的 `[[d1_databases]]` 段中保留 `binding = "DB"`，将[创建 D1](https://developers.cloudflare.com/d1/get-started/) 返回的 UUID 写入 `database_id`。同一数据库只保留一份绑定。确认 Worker 名称可用，如需自定义域名，启用并修改 `routes`。
 
-保留 `[assets]`、两个 SQLite Durable Object 绑定及迁移标签。`AGENT` 处理 Telegram 话题任务，`DISCORD_GATEWAY` 维护 Discord 长连接。整个应用只用一个每 15 分钟触发的定时器。使用管理密钥登录时，保持两项 Access 变量为注释状态。
+保留 `[assets]`、处理 Telegram 话题任务的 `AGENT` 绑定及其迁移标签。整个应用只用一个每 15 分钟触发的定时器。使用管理密钥登录时，保持两项 Access 变量为注释状态。
 
 ## 2. 部署并设置密钥
 
@@ -56,11 +56,12 @@ CF_ACCESS_AUD = "your-application-audience"
 
 | 路径 | Access 设置 |
 | --- | --- |
-| `/webhook/*` | 允许平台回调，Worker 继续校验 Telegram 密钥头和 Discord 签名 |
+| `/webhook/discord` | 允许 Discord 交互，Worker 验证请求签名 |
+| `/webhook/telegram/*` | 允许 Telegram 回调，Worker 继续校验密钥头 |
 | `/manifest.webmanifest`、`/icon.svg`、`/icon-192.png`、`/icon-512.png`、`/apple-touch-icon.png` | 逐个精确放行，供安装 PWA 使用 |
 | 其他路径，包括 `/`、`/api/*` 和 `/sw.js` | 要求登录 |
 
-用未登录窗口检查。访问控制台应进入 Access 登录，图标可直接加载，GET 请求 `/webhook/discord` 应返回 404。若回调跳转到登录页，先修正路径策略再初始化。
+用未登录窗口检查。访问控制台应进入 Access 登录，图标可直接加载，GET 请求 `/webhook/telegram/check` 应返回 404。若回调跳转到登录页，先修正路径策略再初始化。
 
 Access 模式会验证用户 JWT，并要求 API 请求携带 `x-admin-ui: 1`。网页自动添加这个请求头。管理密钥无法绕过 Access。只配一项会阻止管理访问。两项都移除后恢复密钥登录，签名的 HttpOnly Cookie 有效期为 12 小时。[退出 Access](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/) 可能同时结束其他应用的会话。
 

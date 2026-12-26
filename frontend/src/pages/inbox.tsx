@@ -124,7 +124,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
   }
   const index = selected && rows ? rows.indexOf(selected) : -1;
   const filtered = filter !== tabs[kind][0];
-  const choices = groups.filter((g) => kind !== "verification" || g.platform === "telegram");
+  const choices = groups.filter((g) => kind === "messages" || g.platform === "telegram");
   const chosen = choices.find((g) => groupKey(g) === group);
   const heading = kind === "reviews" && !filtered ? tr("全部待审") : title;
   const current = active ? (detail?.id === active ? detail : undefined) : selected;

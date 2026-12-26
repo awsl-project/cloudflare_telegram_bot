@@ -188,6 +188,10 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
             <a className="mb-4 block text-primary" href="/bots/discord/info">
               {discord.name} {tr("· 基本信息")}
             </a>
+            <p className="mb-4 text-sm text-muted-foreground">
+              Interactions Endpoint URL
+              <code className="mt-1 block select-all break-all">{location.origin}/webhook/discord</code>
+            </p>
             {groups.some(discordCommandsEnabled) && (
               <a className="mb-4 block text-primary" href="/bots/discord/commands">
                 {tr("管理 Discord 命令")}

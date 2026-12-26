@@ -3,7 +3,6 @@ import type { Group } from "../shared/groups";
 export type WorkerEnv = {
     DB: D1Database;
     AGENT: DurableObjectNamespace<import("./agent").GroupAgent>;
-    DISCORD_GATEWAY?: DurableObjectNamespace<import("./discord/gateway").DiscordGateway>;
     ADMIN_SECRET: string;
     ENCRYPTION_KEY: string;
     CF_ACCESS_TEAM_DOMAIN?: string;

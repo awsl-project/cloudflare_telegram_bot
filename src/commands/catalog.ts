@@ -10,6 +10,11 @@ import type { Bindings } from "../type";
 import { profile } from "../profiles";
 import { endpoint, tokens } from "./webhook";
 
+export function askConflict(commands: Command[]) {
+    if (commands.some((c) => c.command === "ask") || commands.filter((c) => c.enabled).length >= maxCommands)
+        return "开启 AI 问答时请保留 ask 命令名，最多启用 98 个自定义命令。";
+}
+
 export function validate(input: unknown): Command[] {
     if (!Array.isArray(input) || input.length > maxCommands) throw new Error("Invalid list");
     const names = new Set(reserved);

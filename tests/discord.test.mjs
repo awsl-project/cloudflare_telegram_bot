@@ -8,7 +8,7 @@ const {
     module: { admin },
 } = await runnerImport("./src/admin/routes.ts");
 const {
-    module: { ingest },
+    module: { syncDiscordMessages },
 } = await runnerImport("./src/discord/messages.ts");
 const {
     module: { interactions },
@@ -19,70 +19,68 @@ const channel = "120000000000000002";
 const pair = guild + ":" + channel;
 const app = "130000000000000003";
 
-test("Discord review, aliases, edits and deletion are isolated by guild and channel", async (t) => {
+test("Discord history is incremental, isolated, masked and never produces reviews", async (t) => {
     const DB = database(t);
-    const env = fixture({
-        DB,
-        ADMIN_SECRET: "test",
-        CONTEXT_CHAT_IDS: "-2",
-        DISCORD_BOT_TOKEN: "test",
-        DISCORD_CONTEXT_CHANNELS: pair,
-        DISCORD_MODERATION_CHANNELS: pair,
-        OPENAI_API_URL: "https://ai.example",
+    const env = fixture({ DB, DISCORD_BOT_TOKEN: "test", DISCORD_CONTEXT_CHANNELS: pair });
+    await admin.request("/setup", { method: "POST" }, env);
+    const message = (id) => ({
+        id: String(140000000000000000n + BigInt(id)), channel_id: channel,
+        author: { id: "150000000000000005", username: "sample" },
+        timestamp: new Date().toISOString(), content: "hello someone@example.org",
     });
-    const request = (path, method = "GET", data) =>
-        admin.request("/" + path, { method, body: JSON.stringify(data) }, env);
-    await request("setup", "POST");
-    const alias = (platform, id, nickname) => request("groups/nickname", "PUT", { platform, id, nickname });
-    assert.equal((await alias("telegram", "-2", "茶话会")).status, 200);
-    assert.equal((await alias("discord", pair, "测试频道")).status, 200);
-    assert.equal((await alias("discord", channel, "错误")).status, 404);
-    const message = {
-        guild_id: guild,
-        channel_id: channel,
-        author: { id: "150000000000000005" },
-        id: "140000000000000004",
-        timestamp: new Date().toISOString(),
-        content: "广告",
-    };
-    const deletions = [];
+    const pages = [
+        [{ ...message(3), webhook_id: app }, { ...message(2), author: { bot: true } }, message(1)],
+        Array.from({ length: 100 }, (_, i) => message(103 - i)),
+        [message(104), message(103)],
+        [],
+    ];
+    const cursors = [];
     t.mock.method(globalThis, "fetch", async (url, init) => {
-        if (url.startsWith("https://ai.example/")) {
-            const content = JSON.stringify({ kind: "ad", confidence: 0.99, reason: "推广", evidence: "广告" });
-            return Response.json({ choices: [{ message: { content } }] });
-        }
-        assert.equal(url, "https://discord.com/api/v10/channels/" + channel + "/messages/" + message.id);
-        if (init.method === "GET") return Response.json(message);
-        deletions.push(init.method);
+        assert.equal(init.headers.Authorization, "Bot test");
+        const endpoint = new URL(url);
+        assert.equal(endpoint.pathname, "/api/v10/channels/" + channel + "/messages");
+        cursors.push(endpoint.searchParams.get("after"));
+        return Response.json(pages.shift());
+    });
+    await syncDiscordMessages(env);
+    await syncDiscordMessages(env);
+    await syncDiscordMessages(env);
+    assert.deepEqual(cursors, [null, message(3).id, message(103).id, message(104).id]);
+    assert.equal(DB.prepare("SELECT count(*) AS n FROM messages").first("n"), 102);
+    const [row] = await (await admin.request("/list/messages", {}, env)).json();
+    assert.equal(row.mid, "d00" + message(104).id);
+    assert.equal(row.body, "hello [email]");
+    assert.equal(row.actor.username, "sample");
+    assert.deepEqual(await (await admin.request("/list/reviews", {}, env)).json(), []);
+    env.config.groups[0].flags[1] = false;
+    await syncDiscordMessages(env);
+    assert.equal(cursors.length, 4);
+});
+
+test("Discord manual actions are restricted to enabled channels and explicit targets", async (t) => {
+    const DB = database(t);
+    const env = fixture({ DB, DISCORD_BOT_TOKEN: "test", DISCORD_APPLICATION_ID: app, DISCORD_CHANNELS: pair });
+    await admin.request("/setup", { method: "POST" }, env);
+    const calls = [];
+    t.mock.method(globalThis, "fetch", async (url, init) => {
+        calls.push([init.method, new URL(url).pathname]);
         return new Response(null, { status: 204 });
     });
-    await ingest(env, "MESSAGE_CREATE", { ...message, guild_id: channel });
-    await ingest(env, "MESSAGE_CREATE", { ...message, author: { ...message.author, bot: true } });
-    assert.deepEqual(await (await request("list/messages")).json(), []);
-    await ingest(env, "MESSAGE_CREATE", message);
-    await ingest(env, "MESSAGE_CREATE", message);
-    const [row] = await (await request("list/reviews?state=pending&q=测试频道")).json();
-    assert.equal(row.nickname, "测试频道");
-    assert.equal(row.mid, "d00" + message.id);
-    assert.deepEqual(await (await request("list/reviews?group=telegram:-2")).json(), []);
-    const detail = await (await request("reviews/" + row.id)).json();
-    assert.equal(detail.removal, undefined);
-    assert.equal(detail.nickname, row.nickname);
-    const remove = (id) => request("reviews/" + id, "POST", { action: "deleted" });
-    message.edited_timestamp = new Date(Date.now() + 1000).toISOString();
-    assert.equal((await remove(row.id)).status, 409);
-    await ingest(env, "MESSAGE_UPDATE", message);
-    assert.equal((await remove(row.id)).status, 409);
-    assert.deepEqual(deletions, []);
-    const next = await (await request("list/reviews?state=pending")).json();
-    assert.equal(next.length, 1);
-    assert.equal((await remove(next[0].id)).status, 200);
-    assert.deepEqual(deletions, ["DELETE"]);
-    assert.equal((await remove(next[0].id)).status, 409);
-    await alias("discord", pair, "");
-    assert.deepEqual(JSON.parse(DB.prepare("SELECT value FROM settings WHERE id=3").first("value")), {
-        "telegram:-2": "茶话会",
-    });
+    const target = "150000000000000005";
+    const act = (action, id = pair, value = target) => admin.request("/discord/manage", {
+        method: "POST", body: JSON.stringify({ id, action, target: value }),
+    }, env);
+    assert.equal((await act("delete")).status, 403);
+    env.config.groups[0].flags[3] = true;
+    assert.equal((await act("ban", pair, app)).status, 400);
+    assert.equal((await act("kick", pair, "bad")).status, 400);
+    assert.equal((await act("delete", guild + ":" + target)).status, 403);
+    for (const action of ["delete", "kick", "ban"]) assert.equal((await act(action)).status, 200);
+    assert.deepEqual(calls, [
+        ["DELETE", `/api/v10/channels/${channel}/messages/${target}`],
+        ["DELETE", `/api/v10/guilds/${guild}/members/${target}`],
+        ["PUT", `/api/v10/guilds/${guild}/bans/${target}`],
+    ]);
 });
 
 test("Discord HTTP interactions require a fresh signature, matching app and enabled channel", async (t) => {
@@ -130,7 +128,7 @@ test("Discord HTTP interactions require a fresh signature, matching app and enab
     });
 });
 
-test("Discord uses the enabled D1 commands and acknowledges before calling a webhook", async (t) => {
+test("Discord syncs enabled D1 commands and edits the deferred response via REST", async (t) => {
     const {
         module: { syncDiscord, respond },
     } = await runnerImport("./src/discord/commands.ts");
@@ -178,11 +176,43 @@ test("Discord uses the enabled D1 commands and acknowledges before calling a web
         channel_id: channel,
         data: { type: 1, name: "weather", options: [{ name: "args", value: "Paris" }] },
     };
-    await respond(env, event, true);
-    assert.equal(calls[1].data.type, 5);
-    assert.equal(calls[2].url, "https://example.com/weather?args=Paris");
-    assert.equal(calls[3].data.content, "weather report");
-    await respond(env, { ...event, channel_id: guild }, true);
-    assert.equal(calls.length, 5);
-    assert.equal(calls[4].data.data.flags, 64);
+    await respond(env, event);
+    assert.equal(calls[1].url, "https://example.com/weather?args=Paris");
+    assert.equal(calls[2].url, `https://discord.com/api/v10/webhooks/${app}/demo/messages/@original`);
+    assert.equal(calls[2].data.content, "weather report");
+});
+
+test("Discord /ask uses the assigned libraries without chat history", async (t) => {
+    const { module: { syncDiscord, respond } } = await runnerImport("./src/discord/commands.ts");
+    const DB = database(t);
+    const env = fixture({ DB, DISCORD_APPLICATION_ID: app, DISCORD_BOT_TOKEN: "test",
+        DISCORD_CHANNELS: pair, DISCORD_ASK_CHANNELS: pair, OPENAI_API_URL: "https://ai.example", OPENAI_API_KEY: "test" });
+    await admin.request("/setup", { method: "POST" }, env);
+    const libraries = [
+        { name: "allowed-docs", repo: "demo/visible", groups: ["discord:" + pair] },
+        { name: "secret-other", repo: "demo/private", groups: ["telegram:-2"] },
+    ];
+    DB.prepare("INSERT OR REPLACE INTO settings(id,value) VALUES(1,?)").bind(JSON.stringify({ libraries })).run();
+    const calls = [];
+    t.mock.method(globalThis, "fetch", async (url, init) => {
+        const req = new Request(url, init);
+        const body = await req.json();
+        calls.push(body);
+        if (req.url.startsWith("https://ai.example/")) {
+            const chunk = { choices: [{ index: 0, delta: { role: "assistant", content: "Hello" }, finish_reason: "stop" }] };
+            return new Response("data: " + JSON.stringify(chunk) + "\n\ndata: [DONE]\n\n", {
+                headers: { "Content-Type": "text/event-stream" },
+            });
+        }
+        return Response.json({});
+    });
+    assert.equal(await syncDiscord(env), true);
+    await respond(env, { type: 2, application_id: app, token: "demo", guild_id: guild, channel_id: channel,
+        data: { type: 1, name: "ask", options: [{ name: "question", value: "Hello?" }] } });
+    assert.equal(calls[0].at(-1).name, "ask");
+    assert.match(JSON.stringify(calls[1]), /allowed-docs/);
+    assert.doesNotMatch(JSON.stringify(calls[1]), /secret-other/);
+    assert.equal(calls[1].tools?.some((tool) => tool.function.name === "search_messages") ?? false, false);
+    assert.equal(calls.at(-1).content, "Hello");
+    assert.equal(DB.prepare("SELECT count(*) AS n FROM messages").first("n"), 0);
 });

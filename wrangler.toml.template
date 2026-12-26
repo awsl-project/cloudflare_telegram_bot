@@ -24,13 +24,5 @@ class_name = "GroupAgent"
 tag = "v1"
 new_sqlite_classes = ["GroupAgent"]
 
-[[durable_objects.bindings]]
-name = "DISCORD_GATEWAY"
-class_name = "DiscordGateway"
-
-[[migrations]]
-tag = "v2"
-new_sqlite_classes = ["DiscordGateway"]
-
 [triggers]
 crons = ["*/15 * * * *"]

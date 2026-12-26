@@ -18,8 +18,8 @@ records.get("/list/:kind", async (c) => {
             ${priority ? "count(*) OVER (PARTITION BY scope,sender) AS repeats," : ""}
             CASE WHEN created>unixepoch()-86400 THEN body END AS body,
             CASE WHEN created>unixepoch()-86400 THEN reason END AS reason,
-            CASE WHEN status='pending' AND created<=unixepoch()-86400 THEN 'expired' ELSE status END AS state FROM reviews
-            ${priority ? "WHERE status='pending' AND created>unixepoch()-86400" : ""}`,
+            CASE WHEN status='pending' AND created<=unixepoch()-86400 THEN 'expired' ELSE status END AS state FROM reviews WHERE scope NOT LIKE 'discord:%'
+            ${priority ? "AND status='pending' AND created>unixepoch()-86400" : ""}`,
         messages: `SELECT m.scope,m.mid,m.title,m.sender,m.body,m.sent,m.rev,m.reply,m.topic, CASE WHEN m.deleted_at IS NOT NULL THEN 'deleted' END AS state,
             substr(parent.body,1,240) AS quote FROM messages m
             LEFT JOIN messages parent ON parent.scope=m.scope AND parent.mid=m.reply AND parent.topic IS m.topic

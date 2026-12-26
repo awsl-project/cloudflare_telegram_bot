@@ -25,16 +25,20 @@ D1 按 Bot、群和成员保存最新验证。退群或人工调整限制会使�
 
 ## Discord
 
-邀请应用时勾选 `bot` 和 `applications.commands`，允许查看频道、发送消息和读取历史。需要执行审核删除时再授予「管理消息」。聊天记录和审核需要开启 **Message Content Intent**。
+1. 在 [Discord 开发者后台](https://discord.com/developers/applications) 创建应用。用 `bot` 和 `applications.commands` 安装到测试服务器，允许查看目标频道和发送消息。
+2. 在「我的 Bot → 添加 Discord Bot」保存 Bot Token。控制台自动读取应用 ID 和验签公钥。将显示的 `https://你的域名/webhook/discord` 填入开发者后台的 **Interactions Endpoint URL** 并保存。使用 Access 时要[放行该路径](deploy.md)。
+3. 添加服务器 ID 和频道 ID，开启「斜杠命令」。点击「检查连接」核对公钥与地址，进入「管理 Discord 命令」同步菜单，在该频道发送 `/ping`，应回复 `pong`。
 
-1. 在「我的 Bot → 添加 Discord Bot」填写 Token。可沿用已有机器人的 Token。选择一种[交互接收方式](https://docs.discord.com/developers/interactions/receiving-and-responding)。
-2. 填写服务器 ID 和频道 ID。按频道分别开启「斜杠命令」「聊天记录」「广告审核」。要用命令就需要单独打开该频道的命令开关。私信不参与处理。
-3. 点击「检查连接」，进入「管理 Discord 命令」同步菜单，然后在已启用的频道测试 `/ping`。
+每个频道可独立选择以下功能。新频道默认只启用斜杠命令。
 
-| 方式 | 配置 |
+| 功能 | 行为 |
 | --- | --- |
-| Gateway | 公钥留空。切换时清空 Discord 中原来的 Interactions Endpoint URL。Durable Object 维持出站 WebSocket，可能产生运行费用。 |
-| HTTP 交互 | 保存应用公钥，将 Interactions Endpoint URL 设为 `https://bot.example.org/webhook/discord`。只接命令无需 Gateway，记录和审核仍需 Gateway。 |
+| 斜杠命令 | 允许 `/ping` 和启用的[自定义命令](commands.md)。私信、普通发言和 @ 提及不会触发回复。 |
+| AI 问答 /ask | 同时开启斜杠命令，配置[模型与知识库](knowledge.md)并同步菜单。只处理本次问题，按频道选择知识库，不读取聊天记录。启用时请保留 `ask` 命令名，最多启用 98 个自定义命令。 |
+| 聊天记录 | 先告知成员，授予 **Read Message History** 并开启 **Message Content Intent**。每 15 分钟通过 [REST API](https://docs.discord.com/developers/resources/message#get-channel-messages) 同步，首次取最近 100 条，之后按消息 ID 每轮最多取 300 条，积压留到下轮。仅保存成员文字，跳过机器人和 Webhook。同步前已删除的消息会略过，已保存的内容不会追踪后续编辑或外部删除。 |
+| 手动管理 | 管理员可输入本频道消息链接或 ID 删除消息，或输入成员 ID 移出、封禁成员。按需授予 **Manage Messages**、**Kick Members**、**Ban Members**。成员操作影响整个服务器，机器人角色需高于目标。 |
+
+Discord 不做内容审核。定时同步不会触发模型、命令或通知。关闭同步后停止拉取，已有记录按[保留策略](moderation.md)清理。
 
 **替换已有应用前**，先确认旧命令清单，切换时停止旧处理程序。同步会覆盖该应用在启用了命令的服务器上的全部服务器级命令，保留全局命令。若有废弃的全局命令，需另外移除。
 

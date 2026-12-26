@@ -19,7 +19,7 @@ pnpm exec wrangler d1 create cloudflare-bot-console-db
 
 Edit the ignored `wrangler.toml`. In the existing `[[d1_databases]]` block, keep `binding = "DB"` and set `database_id` to the UUID from [D1 creation](https://developers.cloudflare.com/d1/get-started/). Keep a single binding for that database. Pick a unique Worker name and optionally enable the custom domain in `routes`.
 
-Keep `[assets]`, both SQLite Durable Object bindings and their migration tags. `AGENT` handles Telegram topic jobs. `DISCORD_GATEWAY` handles persistent Discord connections. One cron runs every 15 minutes. Leave the two Access variables commented out for key-based login.
+Keep `[assets]`, the `AGENT` binding for Telegram topics and its migration tag. One cron runs every 15 minutes. Leave the two Access variables commented out for key-based login.
 
 ## 2. Deploy and set secrets
 
@@ -56,11 +56,12 @@ CF_ACCESS_AUD = "your-application-audience"
 
 | Path | Access policy |
 | --- | --- |
-| `/webhook/*` | Public for callbacks. The Worker still verifies Telegram secrets and Discord signatures |
+| `/webhook/discord` | Public for Discord interactions. The Worker verifies signatures |
+| `/webhook/telegram/*` | Public for Telegram callbacks. The Worker still verifies the secret header |
 | `/manifest.webmanifest`, `/icon.svg`, `/icon-192.png`, `/icon-512.png`, `/apple-touch-icon.png` | Public by exact path for PWA installation |
 | All other paths, including `/`, `/api/*` and `/sw.js` | Require login |
 
-Test in a signed-out browser. The console should prompt for Access, icons should load, and a GET of `/webhook/discord` should return 404. If webhook requests redirect to sign-in, fix path matching before initialization.
+Test in a signed-out browser. The console should prompt for Access, icons should load, and a GET of `/webhook/telegram/check` should return 404. If webhook requests redirect to sign-in, fix path matching before initialization.
 
 Access mode verifies the user JWT and requires `x-admin-ui: 1` on API requests. The UI sends it automatically. The admin key cannot bypass Access. Setting only one variable blocks administration. Removing both restores key login with a 12-hour signed HttpOnly cookie. [Signing out of Access](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/) can end sessions across applications.
 

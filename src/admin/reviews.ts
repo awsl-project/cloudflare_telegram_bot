@@ -1,7 +1,6 @@
 import { ensureMembers } from "../messages/actor";
 import { reviewActors, type StoredActor } from "./actors";
 import { ensureActorColumn } from "../database";
-import { removeDiscord } from "../discord/messages";
 import { nicknameSql } from "../groups";
 import { audit } from "../audit";
 import { Hono } from "hono";
@@ -59,7 +58,7 @@ reviews.get("/reviews/:id", async (c) => {
         FROM reviews WHERE id=?`)
         .bind(c.req.param("id"))
         .first<Review & StoredActor & { state: string }>();
-    if (!r || r.created <= Date.now() / 1000 - 86400) return c.text("Review expired", 410);
+    if (!r || r.scope.startsWith("discord:") || r.created <= Date.now() / 1000 - 86400) return c.text("Review expired", 410);
     const [review] = await reviewActors(c.env, [r]);
     const source = await c.env.DB.prepare("SELECT topic FROM messages WHERE scope=? AND mid=?")
         .bind(r.scope, r.mid)
@@ -70,7 +69,7 @@ reviews.get("/reviews/:id", async (c) => {
         .all<{sender:string;identity:string}>();
     const actors = new Map(results.map(p => [p.sender, JSON.parse(p.identity)]));
     const detail = { ...review, topic: source?.topic, context:context.map(m=>({...m,actor:actors.get(m.sender)})) };
-    if (r.scope.startsWith("discord:") || r.status !== "pending") return c.json(detail);
+    if (r.status !== "pending") return c.json(detail);
     const { ids, version } = await selection(c.env.DB, r);
     const canBan = !!(await target(c.env, r));
     return c.json({ ...detail, removal: { count: ids.length, version, canBan } });
@@ -89,7 +88,7 @@ reviews.post("/reviews/:id", async (c) => {
     const db = c.env.DB;
     const r = await db
         .prepare(
-            `UPDATE reviews SET status=?,modified=unixepoch() WHERE id=? AND status='pending'
+            `UPDATE reviews SET status=?,modified=unixepoch() WHERE id=? AND status='pending' AND scope NOT LIKE 'discord:%'
         AND created>unixepoch()-86400 AND NOT EXISTS (SELECT 1 FROM messages m
             WHERE m.scope=reviews.scope AND m.mid=reviews.mid AND m.rev>reviews.rev) RETURNING *`,
         )
@@ -100,9 +99,7 @@ reviews.post("/reviews/:id", async (c) => {
         await audit(db, r, "review", { action });
         return c.json({ ok: true });
     }
-    const status = r.scope.startsWith("discord:")
-        ? await removeDiscord(c.env, { ...r, mid: String(r.mid) }, version, ban).catch(() => 502 as const)
-        : await remove(c.env, r, version, ban).catch(() => 502 as const);
+    const status = await remove(c.env, r, version, ban).catch(() => 502 as const);
     await audit(db, r, "review", { action, bulk: !!version, ban: !!ban, status });
     if (status !== 200) {
         await db

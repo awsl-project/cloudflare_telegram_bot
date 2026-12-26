@@ -5,12 +5,56 @@ import { refreshDays, enabledFeatures } from "../../../shared/admin";
 import type { BotProfile } from "../../../shared/admin";
 import { ChevronRight, Check, CircleMinus, Pencil, Radio, RefreshCw, UsersRound } from "lucide-react";
 import { toast } from "sonner";
-import { groupFeatures, groupName, type Group } from "../../../shared/groups";
+import { discordId, groupFeatures, groupName, type Group } from "../../../shared/groups";
 import { GroupAvatar } from "@/components/group-avatar";
-import { Empty, useTask } from "@/components/common";
+import { Confirm, Empty, useTask } from "@/components/common";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { api, type Summary } from "@/lib/api";
+
+function DiscordActions({ id }: { id: string }) {
+  const { busy, run } = useTask();
+  const [action, setAction] = useState("delete");
+  const [value, setValue] = useState("");
+  const [guild, channel] = id.split(":");
+  const prefix = `https://discord.com/channels/${guild}/${channel}/`;
+  const target = action === "delete" && value.startsWith(prefix) ? value.slice(prefix.length) : value;
+  const label = action === "delete" ? tr("删除消息") : action === "kick" ? tr("移出成员") : tr("封禁成员");
+  const hint = action === "delete" ? tr("本频道消息链接或消息 ID") : tr("成员 ID");
+  return (
+    <div className="mt-2 grid gap-2 pb-4 sm:grid-cols-[auto_1fr_auto]">
+      <Select
+        aria-label={tr("手动管理")}
+        value={action}
+        onChange={(e) => {
+          setAction(e.target.value);
+          setValue("");
+        }}
+      >
+        <option value="delete">{tr("删除消息")}</option>
+        <option value="kick">{tr("移出成员")}</option>
+        <option value="ban">{tr("封禁成员")}</option>
+      </Select>
+      <Input aria-label={hint} placeholder={hint} value={value} onChange={(e) => setValue(e.target.value.trim())} />
+      <Confirm
+        danger
+        title={label}
+        description={action === "delete"
+          ? tr("确认删除频道 {0} 的消息 {1}？此操作无法撤销。", channel, target)
+          : tr("确认对服务器 {0} 的成员 {1} 执行此操作？影响整个服务器。", guild, target)}
+        action={label}
+        onConfirm={() => run(async () => {
+          await api("discord/manage", "POST", { id, action, target });
+          setValue("");
+          toast.success(tr("操作成功"));
+        })}
+      >
+        <Button variant="outline" disabled={busy || !discordId.test(target)}>{label}</Button>
+      </Confirm>
+    </div>
+  );
+}
 
 function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promise<void>; bot?: BotProfile }) {
   const { id, platform, nickname, flags } = group;
@@ -103,7 +147,7 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
           <ChevronRight size={16} />
         </a>
       ) : (
-        <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 text-sm">
           {features.map((f, i) => (
             <span className="flex items-center gap-2" key={tr(f)}>
               {flags[i] ? (
@@ -192,10 +236,9 @@ export function Groups({
                       toast(
                         (
                           {
-                            connected: tr("已连接 Discord"),
-                            connecting: tr("正在连接，请稍后再查"),
-                            disabled: tr("请检查 Discord 配置"),
-                            webhook: tr("已配置 HTTP 交互模式"),
+                            connected: tr("Discord 回调地址与公钥匹配"),
+                            endpoint: tr("请在 Discord 开发者后台设置此站点的 Interactions Endpoint URL。"),
+                            disabled: tr("请在基本信息中重新保存 Discord Bot，更新公钥。"),
                           } as Record<string, string>
                         )[state],
                       );
@@ -212,6 +255,7 @@ export function Groups({
                 <div key={g.id}>
                   <GroupRow group={g} refresh={refresh} bot={bot} />
                   {!bot && <GroupEditor group={g} summary={summary} refresh={refresh} />}
+                  {platform === "discord" && g.flags[3] && <DiscordActions id={g.id} />}
                 </div>
               ))}
             </div>

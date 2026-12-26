@@ -14,7 +14,7 @@ import { auth } from "./admin/auth";
 import { syncGroupTitles } from "./groups";
 import { settings } from "./settings";
 import { cleanup } from "./database";
-export { DiscordGateway } from "./discord/gateway";
+import { syncDiscordMessages } from "./discord/messages";
 export { GroupAgent } from "./agent";
 
 const app = new Hono<HonoCustomType>();
@@ -45,10 +45,7 @@ export default {
         await cleanup(env, config).catch(() => console.warn("Cleanup failed"));
         await migrateWebhook(env).catch(() => console.warn("Telegram migration failed"));
         await syncGroupTitles(env, false).catch(() => console.warn("Group title sync failed"));
-        if (env.config.discord.token && env.DISCORD_GATEWAY)
-            await env.DISCORD_GATEWAY.getByName("bot")
-                .startGateway()
-                .catch(() => console.warn("Discord connection failed"));
+        await syncDiscordMessages(env).catch(() => console.warn("Discord message sync failed"));
         await syncMembers(env).catch(() => console.warn("Member sync failed"));
         await syncWiki(env, config, false).catch(() => console.warn("Wiki refresh failed"));
     },

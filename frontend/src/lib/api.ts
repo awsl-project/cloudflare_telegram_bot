@@ -65,9 +65,13 @@ export async function api<T = unknown>(
     window.dispatchEvent(new Event("unauthorized"));
     throw new Error(auth ? tr("管理密钥有误，请重试。") : tr("请重新登录"));
   }
-  if (path.startsWith("config/") && [400, 409, 502].includes(r.status))
+  if (
+    (path.startsWith("config/") && [400, 409, 502].includes(r.status)) ||
+    (path === "commands?bot=discord" && r.status === 422)
+  )
     throw new Error(tr((await r.text()).slice(0, 120)));
-  if (path === "discord/connect" && !r.ok) throw new Error(tr("请检查 Discord Gateway 绑定和机器人配置。"));
+  if (path === "discord/connect" && !r.ok) throw new Error(tr("请检查 Discord Bot Token 和应用配置。"));
+  if (path === "discord/manage" && !r.ok) throw new Error(tr("操作失败，请核对目标 ID、频道设置和机器人权限。"));
   if (path === "discord/sync" && !r.ok)
     throw new Error(tr("同步失败，请检查 Discord 应用、机器人权限和频道设置。"));
   if (path === "settings" && r.status === 409)

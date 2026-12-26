@@ -49,16 +49,23 @@ jobs:
           : "${WRANGLER_TOML:?Missing WRANGLER_TOML}"
           rm -f wrangler.toml
           umask 077
-          trap 'rm -f wrangler.toml' EXIT
+          trap 'rm -f wrangler.toml wrangler.json .bindings-before' EXIT
           printf '%s\n' "$WRANGLER_TOML" > wrangler.toml
           unset WRANGLER_TOML
           set -o pipefail
+          if [[ "$GITHUB_REPOSITORY" == "awsl-project/cloudflare-bot-console" ]]; then
+            node .github/production.mjs before
+            rm wrangler.toml
+          fi
           node_modules/.bin/wrangler secret list --format json |
             jq -e 'map(.name) | contains(["ENCRYPTION_KEY","ADMIN_SECRET"])' >/dev/null
-          if grep -q 'cloudflare-bot-console-db' wrangler.toml; then
+          if [[ -f wrangler.json ]] || grep -q 'cloudflare-bot-console-db' wrangler.toml; then
             node_modules/.bin/wrangler d1 time-travel info cloudflare-bot-console-db --json 2>/dev/null |
               jq -e '(.bookmark // .result.bookmark) | type == "string" and length > 0' >/dev/null
             echo "D1 recovery point verified at $(date -u +%FT%TZ)"
           fi
           pnpm run deploy >/dev/null 2>&1
+          if [[ -f wrangler.json ]]; then
+            node .github/production.mjs after
+          fi
           echo "Deployment succeeded"

@@ -181,12 +181,15 @@ export async function runtime(env: WorkerEnv, ctx?: Pick<ExecutionContext, "wait
                 ),
             );
     }
-    const { DB, AGENT, DISCORD_GATEWAY, ADMIN_SECRET, ENCRYPTION_KEY, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD } =
+    for (const group of config.groups) {
+        if (group.platform === "discord" && group.flags.length === 3)
+            group.flags = [group.flags[0], group.flags[1], false, false];
+    }
+    const { DB, AGENT, ADMIN_SECRET, ENCRYPTION_KEY, CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD } =
         env;
     return {
         DB,
         AGENT,
-        DISCORD_GATEWAY,
         ADMIN_SECRET,
         ENCRYPTION_KEY,
         CF_ACCESS_TEAM_DOMAIN,

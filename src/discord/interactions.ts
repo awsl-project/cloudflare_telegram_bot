@@ -25,7 +25,7 @@ interactions.post("/webhook/discord", async (c) => {
         new TextEncoder().encode(stamp + raw),
     );
     if (!valid) return c.text("Unauthorized", 401);
-    const event: Interaction = JSON.parse(raw);
+    const event: Interaction | { type: 1; application_id: string } = JSON.parse(raw);
     if (event.application_id !== c.env.config.discord.id) return c.text("Wrong application", 401);
     if (event.type === 1) return c.json({ type: 1 });
     if (!allowed(c.env, event)) return c.json(denied(event));

@@ -1,3 +1,4 @@
+import { application } from "../discord/rest";
 import { saveConfig } from "../config";
 import { createHash } from "node:crypto";
 import { syncDiscord } from "../discord/commands";
@@ -143,9 +144,12 @@ bots.post("/discord/sync", async (c) => {
 });
 
 bots.post("/discord/connect", async (c) => {
-    if (!c.env.DISCORD_GATEWAY) return c.text("Discord Gateway not bound", 503);
-    const state = await c.env.DISCORD_GATEWAY.getByName("bot").startGateway();
-    return c.json({ state });
+    const { id, token, publicKey } = c.env.config.discord;
+    const app = token && await application(token).catch(() => null);
+    if (!app || app.id !== id || !publicKey || app.verify_key !== publicKey)
+        return c.json({ state: "disabled" });
+    const url = new URL("/webhook/discord", c.req.url).href;
+    return c.json({ state: app.interactions_endpoint_url === url ? "connected" : "endpoint" });
 });
 
 bots.put("/bots/:id", async (c) => {

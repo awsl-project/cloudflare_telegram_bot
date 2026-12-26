@@ -3,9 +3,10 @@ import { Hono } from "hono";
 import { Telegram } from "telegraf";
 import { generateVAPIDKeys } from "web-push";
 import { discordId, groupKey } from "../../shared/groups";
+import { askConflict, catalog } from "../commands/catalog";
 import { endpoint } from "../commands/webhook";
 import { saveConfig } from "../config";
-import { discord } from "../discord/commands";
+import { application } from "../discord/rest";
 import { botId, botToken, profile } from "../profiles";
 import { settings } from "../settings";
 import type { HonoCustomType } from "../type";
@@ -86,15 +87,13 @@ configuration.put("/config/:section", async (c) => {
             version: current?.version,
         };
     } else if (section === "discord") {
-        const { publicKey = "" } = data;
-        if (publicKey && !/^[a-f0-9]{64}$/i.test(publicKey)) return c.text("请检查 Discord 公钥", 400);
         if (!token && !next.discord.token) return c.text("请输入 Discord Bot Token", 400);
         next.discord.token = token || next.discord.token;
-        const res = await discord({ ...env, config: next }, "/users/@me").catch(() => null);
-        const me = res?.ok ? await res.json<{ id: string; username: string; bot: boolean }>() : null;
-        if (!me?.bot || !discordId.test(me.id) || (next.discord.id && next.discord.id !== me.id))
+        const app = await application(next.discord.token).catch(() => null);
+        if (!app || !discordId.test(app.id) || !/^[a-f0-9]{64}$/i.test(app.verify_key) ||
+            (next.discord.id && next.discord.id !== app.id))
             return c.text("Discord 无法验证此 Bot 或应用不匹配", 502);
-        next.discord = { id: me.id, token: next.discord.token, name: name || me.username, publicKey };
+        next.discord = { id: app.id, token: next.discord.token, name: name || app.name, publicKey: app.verify_key };
     } else if (section === "group") {
         const platform = bot === "discord" ? "discord" : "telegram";
         if (
@@ -137,20 +136,19 @@ configuration.put("/config/:section", async (c) => {
             if (group) group.bots!.push(bot);
             else next.groups.push({ platform, id, bots: [bot], flags: [] });
         } else {
-            if (!/^[01]{3}$/.test(data.flags) || !data.flags.includes("1"))
+            if (typeof data.flags !== "string" || !/^[01]{4}$/.test(data.flags) || !data.flags.includes("1"))
                 return c.text("请至少启用一项功能", 400);
             const flags = data.flags.split("").map((f) => f === "1");
+            if (flags[2] && !flags[0]) return c.text("使用 /ask 需要开启斜杠命令", 400);
+            if (flags[2]) {
+                const conflict = askConflict((await catalog(env)).commands);
+                if (conflict) return c.text(conflict, 400);
+            }
             if (group) group.flags = flags;
             else next.groups.push({ platform, id, flags });
         }
     } else return c.notFound();
 
     if (!(await saveConfig(env, next, telegram))) return c.text("配置已更新，请刷新后重试", 409);
-    const reconnect = section === "discord" || (section === "group" && bot === "discord");
-    const state = reconnect
-        ? await env.DISCORD_GATEWAY?.getByName("bot")
-              .startGateway(true)
-              .catch(() => "failed")
-        : undefined;
-    return c.json({ id: telegram?.id, state });
+    return c.json({ id: telegram?.id });
 });

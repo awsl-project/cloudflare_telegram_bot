@@ -13,7 +13,7 @@ export const groups = (env: Bindings): Group[] => env.config.groups;
 export function discordChannels(env: Bindings) {
     return groups(env)
         .filter((g) => g.platform === "discord")
-        .map(({ id, flags: [commands, keep, moderate] }) => ({ id, commands, keep, moderate }));
+        .map(({ id, flags: [commands, keep, ask, manage] }) => ({ id, commands, keep, ask, manage }));
 }
 
 export async function syncGroupTitles(env: Bindings, force = true) {

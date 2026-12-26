@@ -34,7 +34,6 @@ workspace.get("/summary", async (c) => {
             discord:c.env.config.discord.token ? {
                 id:c.env.config.discord.id,
                 name:c.env.config.discord.name,
-                publicKey:c.env.config.discord.publicKey,
             } : undefined,
         },
         pushKey: vapid(c.env)?.publicKey,
@@ -44,8 +43,8 @@ workspace.get("/summary", async (c) => {
     if (!ready) return c.json(config);
     const bots = await Promise.all(getTelegramTokens(c.env).map(t => profile(c.env, botId(t))));
     const [stats, activity, devices, names] = await db.batch<Record<string, unknown>>([
-        db.prepare(`SELECT (SELECT count(*) FROM reviews WHERE status='pending' AND created>unixepoch()-86400) AS pending,
-            (SELECT count(*) FROM reviews WHERE status='deleted' AND modified>unixepoch()-86400) AS removed,
+        db.prepare(`SELECT (SELECT count(*) FROM reviews WHERE scope NOT LIKE 'discord:%' AND status='pending' AND created>unixepoch()-86400) AS pending,
+            (SELECT count(*) FROM reviews WHERE scope NOT LIKE 'discord:%' AND status='deleted' AND modified>unixepoch()-86400) AS removed,
             (SELECT count(*) FROM messages WHERE sent>unixepoch()-86400 AND body IS NOT NULL) AS total,
             (SELECT count(*) FROM verifications WHERE status='pending') AS verifying`),
         db.prepare(`SELECT sent/3600 AS hour,count(*) AS total FROM messages

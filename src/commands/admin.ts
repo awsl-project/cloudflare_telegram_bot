@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { HonoCustomType } from "../type";
 import type { Catalog } from "../../shared/commands";
-import { catalog, replaceCatalog, validate } from "./catalog";
+import { askConflict, catalog, replaceCatalog, validate } from "./catalog";
 import { botToken } from "../profiles";
 import { discordChannels } from "../groups";
 import { syncMenu } from "./telegram";
@@ -26,6 +26,10 @@ commands.put("/", async (c) => {
         return c.text("Invalid command configuration", 400);
     }
     const id = c.req.query("bot")!;
+    if (id === "discord" && discordChannels(c.env).some((g) => g.ask)) {
+        const conflict = askConflict(next.commands);
+        if (conflict) return c.text(conflict, 422);
+    }
     if (!(await replaceCatalog(c.env.DB, input.version, next, id))) return c.text("Command list changed", 409);
     return c.json({ ...next, synced: id !== "discord" && (await syncMenu(c.env, botToken(c.env, id)!, next)) });
 });

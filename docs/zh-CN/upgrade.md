@@ -8,9 +8,17 @@
 2. 按锁文件安装依赖。执行 `pnpm run check`、`pnpm test` 和 `pnpm run build`。通过 Actions 部署时先更新 CI 的 TOML，手动部署使用 `pnpm run deploy`。
 3. 打开控制台，若提示「迁移」，点击后等待完成。「系统设置 → 数据库」显示「已初始化」时无需操作。核对机器人身份、群组归属和历史消息。检查 Telegram 连接，测试 `/ping` 和 `/bots` 等页面直达链接。自行调用接口的客户端请将 `/admin/*` 改为 `/api/*`。旧的 `/#bots` 书签仍能打开。管理密钥登录可能需要重新认证。
 
+## Discord 迁移到 HTTP
+
+旧版已部署过 `v2` 的实例要保留既有迁移历史，移除 `DISCORD_GATEWAY` 绑定，在末尾添加新迁移（例如 `tag = "v3"` 和 `deleted_classes = ["DiscordGateway"]`，放在同一个 `[[migrations]]` 段）。[删除类](https://developers.cloudflare.com/workers/wrangler/configuration/#migrations)会删除该类的对象和状态。升级前核对实际部署记录，勿删除 `GroupAgent`。新部署直接使用模板。使用 Actions 时同步更新生产 TOML。
+
+本仓库的生产工作流会在临时部署配置中将已核实的 `v2` 迁移历史补到 `v3`，保留原始 GitHub Secret。发布前校验 D1 恢复点，发布前后比对 D1 和 `GroupAgent` 的实际绑定。删除迁移不可撤销，不能直接回滚至 `v2`。需要恢复旧业务代码时，基于 `v3` 保留迁移历史和 HTTP 接入，重新构建发布。
+
+重新保存 Discord Bot 基本信息以取得公钥，按[接入步骤](bots.md#discord)设置回调并验证。旧频道保留命令与聊天记录开关，AI 问答和手动管理默认关闭。原审核开关失效。更换域名时同步更新 Discord 回调地址。
+
 ## 首次从环境变量迁移
 
-按顺序补齐缺失的绑定和迁移。模板中 `v1` 创建 `GroupAgent`，`v2` 创建 `DiscordGateway`。只有缺少 `ENCRYPTION_KEY` 时才首次生成并备份。第一次部署时保留原来平台和服务的配置，确认连接的是原有数据库。
+按顺序补齐缺失的绑定和迁移。模板中 `v1` 创建 `GroupAgent`。只有缺少 `ENCRYPTION_KEY` 时才首次生成并备份。第一次部署时保留原来平台和服务的配置，确认连接的是原有数据库。
 
 首次使用时，Worker 将配置导入 `console_config`，使用 AES-256-GCM 加密并回读验证。之后从 D1 读取配置。请在**实际绑定的数据库**中执行下列检查，避免输出密文、Token 或完整配置内容。
 
@@ -36,4 +44,4 @@ SELECT count(*) AS reviews FROM reviews;
 
 ## 更换域名
 
-先在新域名配置 Access 和回调放行路径，再从新域名逐个初始化 Telegram Bot。验证后的域名会写入 D1，用于定时注册。Discord 使用 HTTP 时同步修改 Interactions Endpoint URL。确认新回调正常后再移除旧路径和域名绑定。换域名后，各设备要重新订阅推送。
+先在新域名配置 Access 和回调放行路径，再从新域名逐个初始化 Telegram Bot。验证后的域名会写入 D1，用于定时注册。确认新回调正常后再移除旧路径和域名绑定。换域名后，各设备要重新订阅推送。
