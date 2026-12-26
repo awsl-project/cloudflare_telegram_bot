@@ -48,7 +48,7 @@ export function Commands({ id }: { id: string }) {
             description={
               discord
                 ? tr(
-                    "将覆盖本应用在所有已配置服务器的命令，停用命令的服务器会清空菜单。随后清空该应用的全局命令，影响所有服务器和私信。",
+                    "将替换所有已配置服务器的菜单，停用命令的服务器会清空菜单。旧全局命令将替换为仅限 Bot 私聊的 /ping 和已启用的自定义命令（不含 /ask）。",
                   )
                 : tr(
                     "将用 /start 和已启用命令替换默认菜单，并清理当前 Bot 的私聊、群聊、管理员和已配置群的通用及中英文菜单覆盖。其他语言和成员专属菜单保留。",
@@ -60,7 +60,7 @@ export function Commands({ id }: { id: string }) {
                 const path = discord ? "discord/sync" : "commands/sync";
                 const { synced } = await api<{ synced: boolean }>(path + "?bot=" + id + "&reset=1", "POST");
                 if (!synced) throw new Error(tr("菜单未完全同步，请检查机器人权限并重试。"));
-                toast.success(discord ? tr("已同步 Discord 命令") : tr("Telegram 菜单已同步"));
+                toast.success(discord ? tr("已核对服务器和私聊命令") : tr("Telegram 菜单已同步"));
               }, "sync")
             }
           >
@@ -128,7 +128,7 @@ export function Commands({ id }: { id: string }) {
       </div>
       <p className="footnote">
         {discord
-          ? tr("保存后请手动同步 Discord 菜单。")
+          ? tr("保存后同步一次即可更新所有已配置服务器和 Bot 私聊。/ask 仅限服务器频道。")
           : tr("系统保留 /start 和 /ping。保存后仅同步当前 Bot 的菜单。")}
       </p>
       {index !== null && (

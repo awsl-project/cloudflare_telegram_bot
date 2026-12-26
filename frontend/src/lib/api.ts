@@ -93,7 +93,7 @@ async function request<T>(
   if (endpoint === "discord/connect" && !r.ok) throw new Error(tr("请检查 Discord Bot Token 和应用配置。"));
   if (endpoint === "discord/manage" && !r.ok) throw new Error(tr("操作失败，请核对目标 ID、频道设置和机器人权限。"));
   if (endpoint === "discord/sync" && !r.ok)
-    throw new Error(tr("同步失败，请检查 Discord 应用、机器人权限和频道设置。"));
+    throw new Error(tr("Discord 菜单未能全部更新或核对。请检查应用、服务器权限和频道设置后重试。"));
   if (path === "settings" && r.status === 409)
     throw new Error(tr("同一分支的文档目录不能重叠。可在同一知识库中勾选多个群组或服务器。"));
   if (path === "settings" && r.status === 400)

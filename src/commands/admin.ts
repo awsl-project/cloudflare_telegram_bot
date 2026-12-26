@@ -11,7 +11,7 @@ export const commands = new Hono<HonoCustomType>();
 
 commands.use("*", async (c, next) => {
     const id = c.req.query("bot") ?? "";
-    if (botToken(c.env, id) || (isDiscordBot(id) && discordChannels(c.env, id).length)) return next();
+    if (botToken(c.env, id) || c.env.config.discord.some((app) => app.key === id)) return next();
     return c.text("Unknown bot", 404);
 });
 

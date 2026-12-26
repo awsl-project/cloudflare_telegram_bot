@@ -87,7 +87,7 @@ test("Discord manual actions are restricted to enabled channels and explicit tar
     ]);
 });
 
-test("Discord HTTP interactions require a fresh signature, matching app and enabled channel", async (t) => {
+test("Discord HTTP interactions require a fresh signature, matching app and enabled channel or bot DM", async (t) => {
     const { privateKey, publicKey } = generateKeyPairSync("ed25519");
     const env = fixture({
         DISCORD_PUBLIC_KEY: publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex"),
@@ -140,6 +140,16 @@ test("Discord HTTP interactions require a fresh signature, matching app and enab
         content: "pong",
         allowed_mentions: { parse: [] },
     });
+    const dm = { ...command, guild_id: undefined, channel_id: channel, context: 1 };
+    for (const invalid of [{ context: 2 }, { context: undefined }, { context: 0 }, { guild_id: guild },
+        { data: { type: 1, name: "ask" } }, { data: { type: 2, name: "ping" } }]) {
+        assert.equal((await (await request({ ...dm, ...invalid })).json()).type, 4);
+    }
+    assert.equal((await request(dm, 0, true)).status, 401);
+    assert.equal((await (await request(dm)).json()).type, 5);
+    await Promise.all(work);
+    assert.equal(fetch.mock.callCount(), 2);
+    assert.equal(JSON.parse(fetch.mock.calls[1].arguments[1].body).content, "pong");
 });
 
 test("Discord syncs enabled D1 commands and edits the deferred response via REST", async (t) => {
@@ -194,6 +204,9 @@ test("Discord syncs enabled D1 commands and edits the deferred response via REST
     assert.equal(calls[1].url, "https://example.com/weather?args=Paris");
     assert.equal(calls[2].url, `https://discord.com/api/v10/webhooks/${app}/demo/messages/@original`);
     assert.equal(calls[2].data.content, "weather report");
+    await respond(env, { ...event, guild_id: undefined, context: 1 });
+    assert.equal(calls[3].url, "https://example.com/weather?args=Paris");
+    assert.equal(calls[4].data.content, "weather report");
 });
 
 test("Discord /ask routes by server and channel and only uses assigned libraries", async (t) => {
@@ -311,7 +324,7 @@ test("Discord bots isolate menus, history, sync cursors and management on the sa
     }
 });
 
-test("stale global Discord commands are disabled until a confirmed reset after guild replacement", async (t) => {
+test("confirmed Discord sync verifies guild menus and replaces stale globals with bot DM commands", async (t) => {
     const env = fixture({ DB: database(t), DISCORD_BOT_TOKEN: "fixture", DISCORD_APPLICATION_ID: app,
         DISCORD_CHANNELS: pair, DISCORD_ASK_CHANNELS: pair });
     const disabledGuild = "110000000000000008";
@@ -325,10 +338,17 @@ test("stale global Discord commands are disabled until a confirmed reset after g
     })).run();
     const base = "/api/v10/applications/" + app;
     const writes = [];
+    const registered = new Map();
     let failGuild = false;
+    let stale = false;
     t.mock.method(globalThis, "fetch", async (url, init) => {
         const endpoint = new URL(url);
         assert.equal(endpoint.hostname, "discord.com");
+        if (init.method === "GET") {
+            const rows = registered.get(endpoint.pathname);
+            if (stale && endpoint.pathname === base + "/commands") return Response.json(rows.map(c => ({ ...c, contexts: [0, 1] })));
+            return Response.json(rows);
+        }
         const body = JSON.parse(init.body);
         if (init.method === "PATCH") {
             writes.push(body.content);
@@ -337,6 +357,7 @@ test("stale global Discord commands are disabled until a confirmed reset after g
         assert.equal(init.method, "PUT");
         writes.push([endpoint.pathname, body.map(c => c.name)]);
         if (failGuild) return Response.json({ message: "Forbidden", code: 50013 }, { status: 403 });
+        registered.set(endpoint.pathname, body.map(c => ({ type: 1, ...c })));
         return Response.json([]);
     });
     for (const name of ["mo", "se"]) {
@@ -351,5 +372,15 @@ test("stale global Discord commands are disabled until a confirmed reset after g
     assert.deepEqual(writes.splice(0), [current]);
     failGuild = false;
     assert.equal((await sync()).status, 200);
-    assert.deepEqual(writes, [current, [base + "/guilds/" + disabledGuild + "/commands", []], [base + "/commands", []]]);
+    const global = [base + "/commands", ["ping", "weather"]];
+    assert.deepEqual(writes.splice(0), [current, [base + "/guilds/" + disabledGuild + "/commands", []], global]);
+    assert.deepEqual(registered.get(global[0]).map(c => c.contexts), [[1], [1]]);
+    assert.ok(registered.get(current[0]).every(c => !("contexts" in c)));
+    env.config.groups = [];
+    assert.equal((await admin.request("/commands?bot=" + bot, {}, env)).status, 200);
+    assert.equal((await admin.request("/commands?bot=" + otherKey, {}, env)).status, 404);
+    assert.equal((await sync()).status, 200);
+    assert.deepEqual(writes.splice(0), [global]);
+    stale = true;
+    assert.equal((await sync()).status, 502);
 });

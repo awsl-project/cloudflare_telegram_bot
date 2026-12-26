@@ -269,13 +269,11 @@ const english: Record<string, string> = {
   忽略: "Ignore",
   频道: "Channel",
   频道管理: "Channels",
-  管理频道: "Manage channels",
   还没有配置频道: "No channels configured yet",
   "{0} 个频道": "Channels: {0}",
   "{0} 个服务器 · {1} 个频道": "Servers: {0} · Channels: {1}",
   "{0} 个频道已启用": "Enabled in {0} channels",
   "每个频道独立设置命令、聊天记录、AI 问答和手动管理。": "Configure commands, history, AI answers and manual actions per channel.",
-  "请先添加至少一个频道。": "Add a channel first.",
   复制地址: "Copy URL",
   回调地址已复制: "Endpoint URL copied",
   请手动复制回调地址: "Please copy the endpoint URL manually",
@@ -324,8 +322,8 @@ const english: Record<string, string> = {
   "操作失败，请核对目标 ID、频道设置和机器人权限。": "Check the target ID, channel settings and bot permissions.",
   "保存后，将以下地址填入 Discord 开发者后台的 Interactions Endpoint URL。":
     "After saving, set Interactions Endpoint URL in the Discord Developer Portal to the address below.",
-  "同步失败，请检查 Discord 应用、机器人权限和频道设置。":
-    "Sync failed. Check the application, bot permissions and channel settings.",
+  "Discord 菜单未能全部更新或核对。请检查应用、服务器权限和频道设置后重试。":
+    "Could not update or verify all Discord menus. Check the application, server permissions and channel settings, then retry.",
   "同一分支的文档目录不能重叠。可在同一知识库中勾选多个群组或服务器。":
     "Docs directories on the same branch cannot overlap. You can assign a library to multiple groups and servers.",
   "请检查群组范围、仓库、分支、文档路径、HTTPS 地址和必填文案。":
@@ -381,15 +379,15 @@ const english: Record<string, string> = {
     "Saved, but the Telegram menu failed to sync. Try again.",
   命令管理: "Commands",
   "同步 Discord 斜杠命令？": "Sync Discord commands?",
-  "将覆盖本应用在所有已配置服务器的命令，停用命令的服务器会清空菜单。随后清空该应用的全局命令，影响所有服务器和私信。":
-    "Replace this app’s menus on all configured servers, clearing menus where commands are off. Then clear all global commands for this app, affecting every server and direct messages.",
+  "将替换所有已配置服务器的菜单，停用命令的服务器会清空菜单。旧全局命令将替换为仅限 Bot 私聊的 /ping 和已启用的自定义命令（不含 /ask）。":
+    "Replace menus on all configured servers and clear menus where commands are off. Replace old global commands with /ping and enabled custom commands (except /ask) for DMs with the bot only.",
   "同步 Telegram 菜单？": "Sync the Telegram menu?",
   "将用 /start 和已启用命令替换默认菜单，并清理当前 Bot 的私聊、群聊、管理员和已配置群的通用及中英文菜单覆盖。其他语言和成员专属菜单保留。":
     "Replace the default menu with /start and enabled commands. Clear general, Chinese and English overrides for private chats, groups, admins and configured groups. Other languages and member-specific menus remain.",
   "菜单未完全同步，请检查机器人权限并重试。": "Menu sync incomplete. Check bot permissions and retry.",
   自定义: "Custom",
   确认同步: "Sync now",
-  "已同步 Discord 命令": "Discord commands synced",
+  "已核对服务器和私聊命令": "Server and DM commands verified",
   "同步 Discord": "Sync Discord",
   "未能同步菜单，请检查机器人配置": "Menu sync failed. Check bot settings.",
   "Telegram 菜单已同步": "Telegram menu synced",
@@ -402,7 +400,7 @@ const english: Record<string, string> = {
   图片: "Image",
   原文: "Raw text",
   已停用: "Disabled",
-  "保存后请手动同步 Discord 菜单。": "Sync the Discord menu manually after saving.",
+  "保存后同步一次即可更新所有已配置服务器和 Bot 私聊。/ask 仅限服务器频道。": "After saving, sync once for all configured servers and bot DMs. /ask is only available in server channels.",
   "系统保留 /start 和 /ping。保存后仅同步当前 Bot 的菜单。":
     "/start and /ping are reserved. Saving syncs only this bot’s menu.",
   "已保存，请重新检查连接": "Saved. Check the connection again.",

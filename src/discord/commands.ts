@@ -1,4 +1,10 @@
-import { Routes, type APIApplicationCommandInteraction as Interaction, type RESTPostAPIApplicationCommandsJSONBody } from "discord-api-types/v10";
+import {
+    InteractionContextType,
+    Routes,
+    type APIApplicationCommand,
+    type APIApplicationCommandInteraction as Interaction,
+    type RESTPostAPIApplicationCommandsJSONBody,
+} from "discord-api-types/v10";
 import { discordMessageKey } from "../../shared/groups";
 import { mask, topicKey } from "../messages/store";
 import { discord } from "./rest";
@@ -19,7 +25,7 @@ export async function syncDiscord(env: Bindings, bot: string, reset = false) {
             .filter((c) => reset || c.commands)
             .map((c) => c.id.split(":")[0]),
     );
-    if (!guilds.size) return false;
+    if (!guilds.size && !reset) return false;
     const { commands } = await catalog(env, bot);
     if (channels.some((c) => c.commands && c.ask) && askConflict(commands)) return false;
     const menu: RESTPostAPIApplicationCommandsJSONBody[] = [
@@ -46,6 +52,15 @@ export async function syncDiscord(env: Bindings, bot: string, reset = false) {
             })),
     ];
     const rest = discord(app.token);
+    async function replace(path: `/${string}`, body: RESTPostAPIApplicationCommandsJSONBody[], dm = false) {
+        await rest.put(path, { body });
+        if (!reset) return true;
+        const saved = await rest.get(path) as APIApplicationCommand[];
+        return saved.length === body.length && body.every(({ name }) => saved.some((c) =>
+            c.type === 1 && c.name === name &&
+            (!dm || (c.contexts?.length === 1 && c.contexts[0] === InteractionContextType.BotDM))
+        ));
+    }
     for (const guild of guilds) {
         const enabled = channels.filter((c) => c.commands && c.id.startsWith(guild + ":"));
         const body = enabled.length ? [...menu] : [];
@@ -55,18 +70,20 @@ export async function syncDiscord(env: Bindings, bot: string, reset = false) {
             description_localizations: { "zh-CN": "向此频道的知识库提问" },
             options: [{ type: 3, name: "question", description: "Question", required: true, max_length: 2000 }],
         });
-        await rest.put(Routes.applicationGuildCommands(app.id, guild), { body });
+        if (!await replace(Routes.applicationGuildCommands(app.id, guild), body)) return false;
     }
-    if (reset) await rest.put(Routes.applicationCommands(app.id), { body: [] });
+    if (reset) {
+        const body = menu.filter((c) => c.name !== "ask").map((c) => ({ ...c, contexts: [InteractionContextType.BotDM] }));
+        return replace(Routes.applicationCommands(app.id), body, true);
+    }
     return true;
 }
 
 export function allowed(env: Bindings, event: Interaction, bot: string) {
-    return (
-        event.type === 2 &&
-        event.data?.type === 1 &&
-        discordChannels(env, bot).some((c) => c.commands && c.id === event.guild_id + ":" + event.channel_id)
-    );
+    if (event.type !== 2 || event.data?.type !== 1 || !event.channel_id) return false;
+    if (!event.guild_id) return event.context === InteractionContextType.BotDM && event.data.name !== "ask";
+    if (event.context !== undefined && event.context !== InteractionContextType.Guild) return false;
+    return discordChannels(env, bot).some((c) => c.commands && c.id === event.guild_id + ":" + event.channel_id);
 }
 
 const zh = (event: Interaction) => chinese(event.locale || event.guild_locale);

@@ -291,19 +291,9 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
         {section === "groups" ? (
           <Groups discordBot={id} summary={summary} refresh={refresh} />
         ) : section === "commands" ? (
-          channels.length ? (
-            <Suspense fallback={<Loading />}>
-              <Commands key={version} id={id} />
-            </Suspense>
-          ) : (
-            <>
-              <h1>{tr("命令管理")}</h1>
-              <p className="lead">{tr("请先添加至少一个频道。")}</p>
-              <Button asChild>
-                <a href={"/bots/" + id + "/groups"}>{tr("管理频道")}</a>
-              </Button>
-            </>
-          )
+          <Suspense fallback={<Loading />}>
+            <Commands key={version} id={id} />
+          </Suspense>
         ) : section === "status" ? (
           <DiscordConnection bot={id} />
         ) : section === "prompts" ? (

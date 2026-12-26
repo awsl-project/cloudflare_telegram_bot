@@ -30,13 +30,13 @@ Add each Discord application under **My bots**. All applications share one endpo
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications). Install it in a test server with `bot` and `applications.commands`. Grant View Channel and Send Messages.
 2. Save the token in **My bots → Add Discord bot**. The console retrieves the application ID and verification key. Copy the displayed URL, such as `https://bot.example.org/webhook/discord`, into **Interactions Endpoint URL** in the portal and save. [Allow the path through Access](deploy.md) if applicable.
 3. Under **Channels → Select server**, choose a server and confirm. This enables slash commands and `/ask` in current text and announcement channels where the bot can view and send messages. History sync is enabled where permitted. Notify members first. Select the server again to include new channels, or add individual channels manually.
-4. Check the endpoint and key under **Connection status**. Open **Commands**, sync the menu and test `/ping` in the channel.
+4. Check the endpoint and key under **Connection status**. Open **Commands**, sync the menu and test `/ping` in the channel and in a DM with the bot.
 
 Each channel starts with only slash commands enabled.
 
 | Feature | Behavior |
 | --- | --- |
-| Slash commands | Allows `/ping` and enabled [custom commands](commands.md). DMs, ordinary messages and mentions do not trigger replies. |
+| Slash commands | Allows `/ping` and enabled [custom commands](commands.md). Ordinary messages and mentions do not trigger replies. |
 | AI answers /ask | Enable slash commands, configure the [model and knowledge bases](knowledge.md) and sync the menu. Conversation context is shared within a channel and isolated across servers and channels. With history enabled, answers also use up to 20 recently synced messages. Reserve the name `ask` and enable up to 98 custom commands when using this feature. |
 | Chat history | Notify members, grant **Read Message History** and enable **Message Content Intent**. The 15-minute scheduled task reads the latest 100 messages initially and up to 300 newer messages per run through the [REST API](https://docs.discord.com/developers/resources/message#get-channel-messages). It saves member text, skips bots and webhooks and resumes any backlog next time. Messages deleted before sync are skipped. Edits and external deletions after sync are not tracked. |
 | Manual actions | Admins can delete a message by channel link or ID and kick or ban by member ID. Grant **Manage Messages**, **Kick Members** and **Ban Members** as needed. Member actions affect the entire server and require a bot role above the target. |
@@ -45,6 +45,6 @@ Each channel starts with only slash commands enabled.
 
 Discord has no content review. History sync never triggers models, commands or notifications. Turning it off stops fetching. [Retention settings](moderation.md) still apply.
 
-**Before replacing an existing bot**, inventory its commands and stop its old handler at cutover. Confirming sync in the console replaces this app’s commands on configured servers. Configured servers with no enabled command channels get an empty menu. After all server writes succeed, sync clears the app’s global commands across all servers and direct messages.
+**Before replacing an existing bot**, inventory its commands and stop its old handler at cutover. Confirming sync in the console replaces this app’s commands on configured servers. Configured servers with no enabled command channels get an empty menu. After verifying the server menus, sync replaces the global list with commands restricted to direct messages with the bot. Anyone who can DM the bot can run `/ping` and enabled custom commands except `/ask`. Check the webhooks before syncing. AI answers remain limited to enabled server channels.
 
 [Configure custom commands](commands.md) · [Review messages](moderation.md)

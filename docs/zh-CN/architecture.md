@@ -27,7 +27,7 @@ flowchart TD
 ```
 
 - **Telegram** 按 Bot 区分 [Webhook](../../src/telegram.ts)。Worker 校验回调路径和独立的密钥头，再按群与话题处理消息。命令直接执行，审核、@ 答疑和自动答疑按规则交给会话对象。疑似广告进入审核队列，可通过 Web Push 通知管理员。
-- **Discord** 的所有应用共用 [交互入口](../../src/discord/interactions.ts) `/webhook/discord`。Worker 根据应用 ID 选择公钥验证 Ed25519 签名，检查服务器与频道，确认交互后通过 REST 写回结果。`/ask` 立即进入频道会话。普通发言和 @ 提及不会触发回复或内容审核。
+- **Discord** 的所有应用共用 [交互入口](../../src/discord/interactions.ts) `/webhook/discord`。Worker 根据应用 ID 选择公钥验证 Ed25519 签名，检查服务器与频道或 Bot 私聊范围，确认交互后通过 REST 写回结果。`/ask` 仅在服务器频道进入 AI 会话。Bot 私聊使用单独的全局命令菜单。普通发言和 @ 提及不会触发回复或内容审核。
 - **控制台** 使用 [React 前端](../../frontend/src)和[管理 API](../../src/admin)，通过管理密钥或 Cloudflare Access 登录。[命令](../../src/commands)按 Bot 保存，模型无法调用自定义 Webhook 或执行管理操作。
 
 ## 哪些内容可以共享

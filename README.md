@@ -26,8 +26,8 @@ flowchart LR
 ## Quick start
 
 1. **[Deploy](docs/en/deploy.md)** with Node.js 26 and pnpm. Install dependencies, bind D1 and `AGENT` using the [template](wrangler.toml.template), then run `pnpm run deploy`. Set `ENCRYPTION_KEY` and `ADMIN_SECRET`, sign in and initialize the console.
-2. **[Connect a bot](docs/en/bots.md)** under **My bots**. For Telegram, select **Initialize bot**. For Discord, set the Interactions Endpoint URL, enable slash commands in a test channel and sync the menu. Confirming a Discord sync [clears the app’s global commands](docs/en/commands.md).
-3. **Test** with `/ping` in a Telegram DM or the enabled Discord channel. Expect `pong`. No AI service is needed for this check.
+2. **[Connect a bot](docs/en/bots.md)** under **My bots**. For Telegram, select **Initialize bot**. For Discord, set the Interactions Endpoint URL, enable slash commands in a test channel and sync the menu. One sync [replaces the server and bot DM menus](docs/en/commands.md).
+3. **Test** with `/ping` in a bot DM or the enabled Discord channel. Expect `pong`. No AI service is needed for this check.
 
 For AI answers, configure a model in **Settings** and [assign knowledge bases](docs/en/knowledge.md) to groups or servers. Telegram supports mentions and [message review](docs/en/moderation.md). Discord members can use `/ask` in enabled channels.
 
