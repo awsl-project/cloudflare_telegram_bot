@@ -121,6 +121,7 @@ export function groupTools(
             name: "read_wiki",
             description: "Read a matched guide by exact library and path. Use nextOffset only if more detail is needed.",
             parameters: obj({ library: opt(str()), path: str(), offset: opt(int({ minimum: 0 })) }),
+            prepareArguments: (args) => ({ offset: 0, ...(args as { path: string }) }),
             async execute({ library, path, offset = 0 }) {
                 const { text, url } = await readWiki(env.DB, libraries, path, library);
                 const content = text.slice(offset, offset + 4000);
@@ -157,6 +158,7 @@ export function groupTools(
             executionMode: "sequential",
             description: "Read a known issue number directly. Follow nextPage only if more comments are needed.",
             parameters: obj({ repo: opt(str()), number: int({ minimum: 1 }), page: opt(int({ minimum: 1 })) }),
+            prepareArguments: (args) => ({ page: 1, ...(args as { number: number }) }),
             async execute({ number, page = 1, repo: requested }) {
                 const repo = repository(requested);
                 await publicRepo(env, repo);

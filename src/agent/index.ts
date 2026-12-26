@@ -154,7 +154,7 @@ export class GroupAgent extends DurableObject<WorkerEnv> {
             trace.fallback = "answer_failed";
             reply = chinese(m.locale) ? "AI 暂时不可用，请稍后重试。" : "AI is unavailable. Please try again later.";
         }
-        if (!reply || reply === "[SKIP]") {
+        if (!reply) {
             if (!mention) return "skipped";
             trace.fallback = "clarification";
             reply = chinese(m.locale) ? "请补充一下问题细节。" : "Could you clarify your question?";

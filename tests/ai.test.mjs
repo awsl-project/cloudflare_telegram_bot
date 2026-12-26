@@ -30,17 +30,27 @@ const streams = {
     ],
 };
 
-test("Pi reserves the last round for an answer when the model keeps requesting tools", async (t) => {
+test("Pi deduplicates lookups by target and reserves the last round for an answer", async (t) => {
     const DB = database(t);
     await setup(DB);
     const env = fixture({ DB, OPENAI_API_URL: "https://example.org", OPENAI_API_KEY: "fixture" });
     let calls = 0;
     t.mock.method(globalThis, "fetch", async (url, init) => {
-        const { tool_choice } = await new Request(url, init).json();
-        calls++;
-        const tool = { index: 0, id: "call_" + calls, type: "function", function: { name: "search_messages", arguments: "{}" } };
+        const { tool_choice, messages } = await new Request(url, init).json();
+        const results = messages.filter(m => m.role === "tool");
+        if (results.length) {
+            assert.equal(results.filter(r => r.content === "[]").length, 2);
+            assert.equal(results.filter(r => r.content.includes("Already requested")).length, results.length - 2);
+        }
+        const targets = ++calls === 1
+            ? [{ query: "post" }, { query: "posts" }, { query: "post", sender: "other" }]
+            : [{ query: "post" }];
+        const tool_calls = targets.map((args, index) => ({
+            index, id: "call_" + calls + "_" + index, type: "function",
+            function: { name: "search_messages", arguments: JSON.stringify(args) },
+        }));
         const chunk = tool_choice === "none" ? streams.chat[0] : {
-            choices: [{ index: 0, delta: { role: "assistant", tool_calls: [tool] }, finish_reason: "tool_calls" }],
+            choices: [{ index: 0, delta: { role: "assistant", tool_calls }, finish_reason: "tool_calls" }],
         };
         return new Response("data: " + JSON.stringify(chunk) + "\n\ndata: [DONE]\n\n", {
             headers: { "Content-Type": "text/event-stream" },
@@ -50,7 +60,34 @@ test("Pi reserves the last round for an answer when the model keeps requesting t
     const trace = {};
     assert.equal(await answer(env, m, defaults, true, true, undefined, trace), text);
     assert.equal(calls, 6);
-    assert.equal(trace.toolCalls, 5);
+    assert.equal(trace.toolCalls, 7);
+});
+
+test("automatic silence terminates without publishing accompanying text or legacy markers", async (t) => {
+    const DB = database(t);
+    await setup(DB);
+    const env = fixture({ DB, OPENAI_API_URL: "https://example.org", OPENAI_API_KEY: "fixture" });
+    let calls = 0;
+    t.mock.method(globalThis, "fetch", async (url, init) => {
+        const { tools } = await new Request(url, init).json();
+        const silent = tools.find(tool => tool.function.name === "stay_silent");
+        calls++;
+        assert.equal(!!silent, calls === 1);
+        const delta = calls === 1
+            ? { role: "assistant", content: "internal", tool_calls: [
+                { index: 0, id: "silent", type: "function", function: { name: silent.function.name, arguments: "{}" } },
+            ] }
+            : { role: "assistant", content: "decision [SKIP] reason" };
+        const chunk = { choices: [{ index: 0, delta, finish_reason: silent ? "tool_calls" : "stop" }] };
+        return new Response("data: " + JSON.stringify(chunk) + "\n\ndata: [DONE]\n\n", {
+            headers: { "Content-Type": "text/event-stream" },
+        });
+    });
+    const m = { scope: "1:-2", sender: "3", mid: 2, body: "hello?", reply: null, topic: null, sent: 5 };
+    assert.equal(await answer(env, m, defaults, false, false), "");
+    assert.equal(calls, 1);
+    assert.equal(await answer(env, m, defaults, true, true), "");
+    assert.equal(calls, 2);
 });
 
 for (const protocol of Object.keys(streams)) {

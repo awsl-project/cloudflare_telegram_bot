@@ -10,11 +10,14 @@ import {
     MemoryStorage,
     createRegistry,
     defineExtension,
+    defineTool,
+    ToolTask,
     GenerationTask,
     Harness,
     hook,
     LiveDoc,
 } from "@earendil-works/pi-durable";
+import { obj } from "@earendil-works/pi-schema";
 import { openDurableObjectSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/cloudflare";
 import type { Bindings } from "../type";
 import { ensureMembers } from "../messages/actor";
@@ -22,10 +25,19 @@ import { groupTools, trackHistory } from "./tools";
 
 const maxTurns = 6;
 
+const silence = defineTool({
+    name: "stay_silent",
+    description: "End this turn without posting a reply. Call alone, without text.",
+    parameters: obj({}),
+    async execute() {
+        return { control: { terminate: true } };
+    },
+});
+
 function instructions(config: Settings, libraries: Library[], keep: boolean, mention: boolean) {
     const projects = libraries.map(({ name, repo, wiki }) => ({ library: name, repo, wiki: !!wiki }));
     return `You are the group support assistant. ${config.instructions}
-Reply in the user's language. ${mention ? "You were mentioned directly. Always answer. Ask one focused question if blocked." : "Reply automatically only if useful. If uncertain, ambiguous, unrelated or already answered, output only [SKIP]. Never discuss this decision."}
+Reply in the user's language. ${mention ? "You were mentioned directly. Always answer. Ask one focused question if blocked." : `Reply only if useful. If uncertain, ambiguous, unrelated or already answered, call ${silence.name} alone. Never describe this decision.`}
 Only this topic is in scope. Answer question.sender. Attribute replyTo only to its author. A bare mention with a quote asks about that quote. If question.reply is set but replyTo is missing, never guess its contents. Use display names, which can repeat. sameSpeaker compares each author to the asker in that input only. If authorship is unclear, ask rather than guessing. Never merge adjacent discussions or assume the previous speaker is asking.
 ${keep ? "Recent messages are incremental. Use get_reply_chain only if the direct quote is insufficient. Missing history is not proof something never happened." : "History is disabled. Ask for missing context when needed."}
 Use the project named or linked now, then the one clear from the quote or follow-up. Never substitute another project.
@@ -93,9 +105,11 @@ export async function answer(
     const models = piModels(env.config.ai);
     const registry = createRegistry();
     const usage = { modelCalls: 0, toolCalls: 0, totalTokens: 0 };
+    const seen = new Set<string>();
+    const tools = groupTools(env, message, keep, config, storage);
     registry.install(defineExtension({
         name: "group",
-        tools: groupTools(env, message, keep, config, storage),
+        tools: mention ? tools : [...tools, silence],
         hooks: [hook(GenerationTask, {
             async beforeProviderRequest({ payload }, api, context) {
                 const live = await api.snapshot(LiveDoc, api.conversationId, context);
@@ -106,6 +120,18 @@ export async function answer(
                 usage.modelCalls++;
                 usage.totalTokens += response.usage.totalTokens;
                 usage.toolCalls += response.content.filter((part) => part.type === "toolCall").length;
+            },
+        }), hook(ToolTask, {
+            beforeTool(call) {
+                const { query, ...target } = call.arguments;
+                const source = JSON.stringify([call.name, Object.entries(target).sort(([a], [b]) => a.localeCompare(b))]);
+                const key = JSON.stringify([source, query]);
+                const batch = JSON.stringify([usage.modelCalls, source]);
+                if (seen.has(key) || seen.has(batch))
+                    return { block: "Already requested. Use the existing result instead of repeating the lookup." };
+                seen.add(key);
+                seen.add(batch);
+                return undefined;
             },
         })],
     }));
@@ -144,12 +170,13 @@ export async function answer(
         const answer = await root.commit((tx) => tx.entry(AssistantEntry, result.answer), ctx);
         const msg = answer?.model?.[0];
         if (msg?.role !== "assistant") throw new Error("Unexpected message");
+        if (mid > last) await storage?.put(cursor, mid);
+        if (msg.content.some((part) => part.type === "toolCall")) return "";
         const text = msg.content
             .filter((b) => b.type === "text")
             .map((b) => b.text)
             .join("\n");
-        if (mid > last) await storage?.put(cursor, mid);
-        return mask(text).trim().slice(0, 4000);
+        return text.includes("[SKIP]") ? "" : mask(text).trim().slice(0, 4000);
     } finally {
         Object.assign(trace, usage);
         await harness.close(ctx);
