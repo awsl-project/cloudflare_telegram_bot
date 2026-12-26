@@ -28,6 +28,16 @@ In the Telegram bot’s **Default rules** or a group’s **Features**, enable me
 
 Customize `instructions` for responses and `classification` for deciding what counts as a question. Moderation and automatic replies share one classification when both apply. Suspected ads take priority. Model requests grow with message volume. See [data use and retention](moderation.md).
 
+## Quotes and sources
+
+With history enabled, the assistant receives a direct quote separately from the question, even when the original falls outside the latest 20 messages. The model receives platform display names and a flag indicating whether the authors match. The platform IDs used for that comparison stay internal. The lookup excludes deleted or pruned messages and messages from other topics.
+
+When upgrading from a shared session, mentions and automatic replies each start a fresh session. Previous session summaries do not carry over. Retained group messages remain searchable in D1.
+
+The assistant prioritizes the project named or linked in the question, then considers the quote and follow-up context. When the target is unclear, mentions prompt a clarification and automatic replies can be skipped. Wiki search can target a single library and returns an empty list for no matches. Known issue numbers can be read directly. The prompt asks the assistant to stop when evidence is sufficient, results repeat or a service rate-limits requests, and to distinguish missing results, partial coverage and failed lookups.
+
+In AI audit event details, `modelCalls`, `toolCalls` and `totalTokens` count model responses, requested tool calls and provider-reported tokens for the Pi reply, excluding classification. Each reply has a six-round limit. The final round disables tool calls so the model can answer from existing evidence. An unanswered run can include `piFailure`.
+
 ## Give a group access
 
 1. Under **Knowledge bases**, add a public GitHub repository and select **Global** or specific groups. Use a unique name. Enter the branch, documents folder and public documentation base URL. Leave the public URL blank to search issues only.

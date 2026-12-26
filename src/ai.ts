@@ -44,8 +44,9 @@ export function piModels(ai: AI) {
     return models;
 }
 
-export function providerRequest(ai: AI, payload: unknown) {
-    return { payload: { ...(payload as object), ...parameters(ai) } };
+export function providerRequest(ai: AI, payload: unknown, final = false) {
+    const choice = final ? { tool_choice: ai.protocol === "messages" ? { type: "none" } : "none" } : {};
+    return { payload: { ...(payload as object), ...parameters(ai), ...choice } };
 }
 
 const schema = {

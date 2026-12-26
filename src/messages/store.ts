@@ -39,14 +39,26 @@ export async function record(db: D1Database, m: Incoming<number | string>, keep:
 
 export const topicKey = (scope: string, topic: number | null) => scope + ":topic:" + (topic ?? 0);
 
-export async function history(db: D1Database, scope: string, topic: number | null, before: number | string, limit: number) {
+type HistoryRow = Pick<Incoming, "mid" | "sender" | "body" | "reply" | "sent"> & { name: string | null };
+
+export async function history(
+    db: D1Database,
+    scope: string,
+    topic: number | null,
+    before: number | string,
+    limit: number,
+    reply?: number | null,
+) {
     await ensureMembers(db);
+    const query = `SELECT mid,sender,body,reply,sent,${displayNameSql} AS name FROM messages
+        WHERE scope=? AND topic IS ? AND body IS NOT NULL AND deleted_at IS NULL`;
     const rows = await db
-        .prepare(
-            `SELECT mid,sender,body,reply,sent,${displayNameSql} AS name FROM messages WHERE scope=? AND topic IS ? AND mid<?
-        AND body IS NOT NULL AND deleted_at IS NULL ORDER BY mid DESC LIMIT ?`,
-        )
+        .prepare(query + " AND mid<? ORDER BY mid DESC LIMIT ?")
         .bind(scope, topic, before, limit)
-        .all<Incoming & { name: string | null }>();
-    return rows.results.reverse().map((row) => ({ ...row, body: row.body.slice(0, 800) }));
+        .all<HistoryRow>();
+    if (reply && typeof before === "number" && reply < before && !rows.results.some((row) => row.mid === reply)) {
+        const quoted = await db.prepare(query + " AND mid=?").bind(scope, topic, reply).first<HistoryRow>();
+        if (quoted) rows.results.push(quoted);
+    }
+    return rows.results.reverse().map((row) => row.mid === reply ? row : { ...row, body: row.body.slice(0, 800) });
 }

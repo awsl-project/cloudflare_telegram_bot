@@ -140,12 +140,13 @@ export async function searchWiki(db: D1Database, libraries: Library[], query: st
     if (!terms.length) return [];
     const rows = await db
         .prepare(
-            `SELECT source,path,body FROM wiki_docs WHERE source IN (SELECT value FROM json_each(?)) ORDER BY
+            `SELECT source,path,body,
         (SELECT sum(4*(instr(lower(wiki_docs.path),value)>0)+2*(instr(lower(substr(body,1,160)),value)>0)+
-        (instr(lower(body),value)>0)) FROM json_each(?)) DESC,
+        (instr(lower(body),value)>0)) FROM json_each(?)) AS score
+        FROM wiki_docs WHERE source IN (SELECT value FROM json_each(?)) AND score>0 ORDER BY score DESC,
         (substr(body,1,500) GLOB '*[一-鿿]*') = ? DESC, path LIMIT 5`,
         )
-        .bind(JSON.stringify([...sources.keys()]), JSON.stringify(terms), Number(/[一-鿿]/u.test(question)))
+        .bind(JSON.stringify(terms), JSON.stringify([...sources.keys()]), Number(/[一-鿿]/u.test(question)))
         .all<Page>();
     return rows.results.map(({ source, path, body }) => {
         const lib = sources.get(source)!;
@@ -153,9 +154,10 @@ export async function searchWiki(db: D1Database, libraries: Library[], query: st
         return {
             path,
             library: lib.name,
+            repo: lib.repo,
             url: lib.wiki + encoded(path),
-            title: body.match(/^#\s+(.+)/m)?.[1] ?? path,
-            excerpt: (matches.join("\n") || body).slice(0, 1000),
+            title: body.match(/^#\s+(.+)/m)?.[1].slice(0, 160) ?? path,
+            excerpt: (matches.join("\n") || body).slice(0, 500),
         };
     });
 }

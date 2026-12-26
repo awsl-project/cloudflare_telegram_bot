@@ -147,7 +147,7 @@ export class GroupAgent extends DurableObject<WorkerEnv> {
         const api = new Telegram(token);
         let reply: string;
         try {
-            reply = await answer(env, m, config, mention, keep, persist ? store : undefined);
+            reply = await answer(env, m, config, mention, keep, persist ? store : undefined, trace);
         } catch {
             console.warn("Pi session failed");
             if (!mention) return "answer_failed";
@@ -168,7 +168,7 @@ export class GroupAgent extends DurableObject<WorkerEnv> {
         });
         trace.replyMid = message.message_id;
         trace.stage = "record";
-        await store.put({ cursor: m.mid, lastReply: Date.now() });
+        await store.put("lastReply", Date.now());
         if (keep)
             await record(
                 env.DB,

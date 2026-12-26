@@ -83,6 +83,10 @@ test("mentions, memory, history tools and cleanup isolate topics and distinguish
         (await history(env.DB, "1:-2", null, 14, 20)).map((x) => x.mid),
         [11],
     );
+    const withQuote = async (reply) => (await history(env.DB, "1:-2", 3, 15, 1, reply)).map((x) => x.mid);
+    assert.deepEqual(await withQuote(12), [12, 14]);
+    assert.deepEqual(await withQuote(13), [14]);
+    assert.deepEqual(await withQuote(14), [14]);
     for (const tool of groupTools(env, jobs[3].m, true, defaults)) {
         const result = await tool.execute({ mid: 14 });
         for (const item of JSON.parse(result.output[0].text)) {
@@ -169,7 +173,8 @@ test("settings merge old values and Wiki sync follows added, edited and removed 
     entries = ["one", "three"];
     rev++;
     await syncWiki(env, config);
-    const pages = await searchWiki(env.DB, config.libraries, "three");
+    assert.deepEqual(await searchWiki(env.DB, config.libraries, "missing"), []);
+    const pages = await searchWiki(env.DB, config.libraries, "three page");
     assert.deepEqual(
         pages.map((p) => p.path),
         ["three", "one"],
@@ -258,6 +263,9 @@ test("one group can combine global and shared libraries without accessing other 
         const run = tools(scope);
         const hits = await run("search_wiki", { query: "start" });
         assert.deepEqual(hits.map(p => p.title).sort(), ["global", "shared"]);
+        const scoped = await run("search_wiki", { library: "Shared", query: "start" });
+        assert.deepEqual(scoped.map(p => p.repo), ["org/shared"]);
+        await assert.rejects(run("search_wiki", { library: "Other", query: "start" }), /library/);
         assert.equal((await run("read_wiki", { path: "start", library: "Shared" })).content, "# shared");
         await assert.rejects(run("read_wiki", { path: "start", library: "Other" }), /library/);
         await assert.rejects(run("read_issue", { repo: "org/other", number: 1 }), /repository/);
