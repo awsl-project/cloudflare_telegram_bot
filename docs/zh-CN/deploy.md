@@ -19,7 +19,7 @@ pnpm exec wrangler d1 create cloudflare-bot-console-db
 
 编辑已被 Git 忽略的 `wrangler.toml`。在现有的 `[[d1_databases]]` 段中保留 `binding = "DB"`，将[创建 D1](https://developers.cloudflare.com/d1/get-started/) 返回的 UUID 写入 `database_id`。同一数据库只保留一份绑定。确认 Worker 名称可用，如需自定义域名，启用并修改 `routes`。
 
-保留 `[assets]`、处理 Telegram 话题任务的 `AGENT` 绑定及其迁移标签。整个应用只用一个每 15 分钟触发的定时器。使用管理密钥登录时，保持两项 Access 变量为注释状态。
+保留 `[assets]`、处理 Telegram 话题和 Discord 频道会话的 [`AGENT` 绑定](architecture.md)及其迁移标签。整个应用只用一个每 15 分钟触发的定时器。使用管理密钥登录时，保持两项 Access 变量为注释状态。
 
 ## 2. 部署并设置密钥
 

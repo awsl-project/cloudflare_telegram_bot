@@ -1,62 +1,36 @@
 <div align="center">
-  <img src="frontend/public/icon-192.png" width="76" alt="">
+  <img src="frontend/public/icon-192.png" width="64" alt="">
   <h1>Cloudflare Bot Console</h1>
   <p><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
-  <p>Manage Telegram bots and a Discord application from one console on Cloudflare Workers.</p>
-  <p><a href="docs/en/deploy.md">Deploy</a> · <a href="docs/en/bots.md">Connect a bot</a> · <a href="docs/en/upgrade.md">Upgrade</a> · <a href="https://github.com/awsl-project/cloudflare-bot-console/releases/latest">Latest release</a></p>
+  <p>Run multiple Telegram and Discord bots on one Cloudflare Worker. Share knowledge bases across communities while keeping conversations separate.</p>
+  <p><a href="docs/en/deploy.md">Deploy</a> · <a href="docs/en/bots.md">Connect a bot</a> · <a href="docs/en/architecture.md">Architecture</a> · <a href="docs/en/upgrade.md">Upgrade</a></p>
 </div>
 
-![Overview showing 24 hours of message activity and the latest Telegram reviews](docs/images/overview-en.png)
+```mermaid
+flowchart LR
+    KB("Knowledge bases<br/>GitHub docs and issues") --- W("Bot Console<br/>One Worker")
+    W --- T("Telegram bots") & D("Discord bots")
+    T --- G1("Support group") & G2("Developer group")
+    D --- S1("Community server") & S2("Test server")
+    classDef default fill:#f6f8fa,color:#24292f,stroke:#c9d1d9
+    classDef core fill:#0969da,color:#fff,stroke:#0969da
+    classDef source fill:#e5f6ed,color:#11623b,stroke:#6fc39a
+    classDef telegram fill:#e4f4ff,color:#055a91,stroke:#63b3ed
+    classDef discord fill:#eeedff,color:#4036aa,stroke:#9993fd
+    class T telegram
+    class D discord
+    class W core
+    class KB source
+```
 
-## What you can manage
+## Quick start
 
-| Task | Telegram | Discord |
-| --- | --- | --- |
-| Run commands | `/start`, `/ping` and custom webhooks, even with group features off | `/ping` and custom slash commands in enabled channels |
-| Set rules | Defaults per bot, overrides per group | Switches per server and channel |
-| Review suspected spam | Ignore, mark a false positive, delete or ban after confirmation | No content review. Admins can delete messages, kick or ban members manually |
-| Answer questions | Mentions and automatic replies using group history, GitHub docs and issues | `/ask` shares conversation history and knowledge bases within each channel |
-| Welcome and verify members | Welcome messages and supergroup verification | — |
+1. **[Deploy](docs/en/deploy.md)** with Node.js 26 and pnpm. Install dependencies, bind D1 and `AGENT` using the [template](wrangler.toml.template), then run `pnpm run deploy`. Set `ENCRYPTION_KEY` and `ADMIN_SECRET`, sign in and initialize the console.
+2. **[Connect a bot](docs/en/bots.md)** under **My bots**. For Telegram, select **Initialize bot**. For Discord, set the Interactions Endpoint URL, enable slash commands in a test channel and sync the menu. Confirming a Discord sync [clears the app’s global commands](docs/en/commands.md).
+3. **Test** with `/ping` in a Telegram DM or the enabled Discord channel. Expect `pong`. No AI service is needed for this check.
 
-Use the console in English or Simplified Chinese. Install it on your phone for review notifications. The screenshots use fictional accounts and messages.
+For AI answers, configure a model in **Settings** and [assign knowledge bases](docs/en/knowledge.md) to groups or servers. Telegram supports mentions and [message review](docs/en/moderation.md). Discord members can use `/ask` in enabled channels.
 
-| Telegram bot | Group overrides |
-| :---: | :---: |
-| ![Telegram bot settings](docs/images/bot-en.png) | ![Rules inherited from a bot or overridden in one group](docs/images/rules-en.png) |
+![Console overview showing message activity and recent reviews with demo data](docs/images/overview-en.png)
 
-## First connection
-
-1. **[Deploy the Worker](docs/en/deploy.md)** with Node.js 26, pnpm, D1 and the `AGENT` binding in [the template](wrangler.toml.template). Set `ENCRYPTION_KEY` and `ADMIN_SECRET` as Worker secrets. Cloudflare Access is optional.
-2. **Open My bots** and add a token. For Telegram, choose **Connection → Initialize bot**. For Discord, set the Interactions Endpoint URL, add a channel, enable slash commands and sync its server menu. [Platform setup](docs/en/bots.md)
-3. **Send `/ping`** and look for `pong`. Add an AI service only when you want model-based reviews or answers. Enable history separately and tell members what you collect.
-
-> Already running an earlier version? [Read the upgrade guide](docs/en/upgrade.md) before changing bindings or keys. An existing encrypted database needs its original encryption key.
-
-## Guides
-
-| I want to… | Start here |
-| --- | --- |
-| Set up a domain, Access, PWA icons or CI | [Deployment](docs/en/deploy.md) |
-| Configure permissions, verification or Discord Webhook | [Telegram and Discord](docs/en/bots.md) |
-| Connect a command to an HTTPS endpoint | [Webhook commands and JSON examples](docs/en/commands.md) |
-| Give two groups different reference material | [AI replies and knowledge bases](docs/en/knowledge.md) |
-| Review a message, receive alerts or set retention | [Moderation and privacy](docs/en/moderation.md) |
-| Migrate settings, change domains or troubleshoot a cutover | [Upgrades](docs/en/upgrade.md) |
-| Run locally, call the API or inspect audit events | [Development and operations](docs/en/development.md) |
-
-<details>
-<summary>See the review queue, command editor and knowledge base settings</summary>
-
-### Review a flagged message
-
-![Expanded review with the sender, source and moderation actions in dark mode](docs/images/review-en.png)
-
-### Edit a webhook command
-
-![Command editor with a GET endpoint and a JSON response path](docs/images/commands-en.png)
-
-### Limit a knowledge base to selected groups
-
-![Deployment guide available to two selected groups](docs/images/libraries-en.png)
-
-</details>
+[Custom commands](docs/en/commands.md) · [Development and operations](docs/en/development.md) · [Latest release](https://github.com/awsl-project/cloudflare-bot-console/releases/latest)

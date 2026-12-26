@@ -13,31 +13,13 @@ pnpm run dev
 
 Open `http://localhost:8787`. For frontend hot reload, run `pnpm run dev:ui` in another terminal. Vite proxies `/api` to the local Worker. Before publishing, run `pnpm run check`, `pnpm test` and `pnpm run build`. The build emits `dist/` and runs a Wrangler dry run. [Deployment instructions](deploy.md)
 
-## Request flow
+## Code map
 
-```mermaid
-flowchart LR
-    TG[Telegram] -->|Webhook| W[Worker]
-    DC[Discord] -->|HTTP Interactions| W
-    W -->|REST| DC
-    W --> C[Commands]
-    C --> H[HTTPS]
-    W --> G[GroupAgent]
-    G --> M[AI]
-    G --> K[GitHub]
-    G --> D[(D1)]
-    W --> D
-    UI[Console] -->|/api| W
-    W --> P[Web Push]
-    Cron --> W
-```
+See [Architecture](architecture.md) for request flow, conversation boundaries, library access and scheduled work.
 
 - [frontend/src](../../frontend/src) contains the React and TypeScript console, Tailwind styles, shadcn/ui components and push service worker. [Static rewrites](../../frontend/public/_redirects) allow direct visits to paths such as `/bots`.
 - [shared](../../shared) defines types, limits and feature order. [Commands](../../src/commands) keep their own D1 catalogs separate from AI tools.
 - [Telegram](../../src/telegram.ts) checks a stable token-derived path and a separate secret header. The path is the first 32 hex characters of HMAC-SHA256 using the token and `webhook-path`. The header uses the full digest with `telegram-webhook`. Token rotation triggers registration on the next scheduled check if a host is saved. Keep callback URLs and headers out of logs.
-- [Discord](../../src/discord) verifies Ed25519 signatures, application and channel before deferring commands and posting results through `@discordjs/rest`. Scheduled history sync stores per-channel cursors in settings row 9. The authenticated `POST /api/discord/manage?bot=<key>` endpoint accepts `id` (server ID:channel ID), `action` (`delete`, `kick` or `ban`) and `target` (message or member ID as a string) only for channels with manual actions enabled.
-- [GroupAgent](../../src/agent) queues Telegram jobs by bot, chat and topic. Its seven read-only tools cover history, message context, reply chains, document search and reading, issue search and reading. Document search returns up to five results.
-- [Database setup and cleanup](../../src/database.ts), [moderation](../../src/moderation) and the [admin API](../../src/admin) share D1. The [scheduled handler](../../src/index.ts) handles cleanup, Telegram webhook maintenance, Discord history sync, group titles and documentation refresh.
 
 ## API quick reference
 
@@ -50,6 +32,8 @@ Every path below starts at `/api`. Send JSON for writes. In admin-key mode use t
 | `PUT /api/bots/<id>` | Update one profile using its current version. Send rules, library IDs or a name in separate requests |
 | `POST /api/init?bot=<id>` | Register one Telegram bot against the current hostname |
 | `GET /api/status?bot=<id>&verification=1` | Read webhook state, menu and verification permission counts |
+| `PUT /api/discord/prompt?bot=<key>` | Send `guild`, `instructions` and the current `version`. Empty instructions restore a neutral identity. Stale writes return 409 |
+| `POST /api/discord/manage?bot=<key>` | Requires manual actions in that channel. Send `id` (server ID:channel ID), `action` (`delete`, `kick` or `ban`) and `target` (message or member ID as a string) |
 | `POST /api/groups/sync`, `POST /api/wiki/sync` | Refresh titles or cached documentation immediately |
 | `GET /api/list/messages?author=bot` | Inspect stored bot replies. Quoted text is available while retained |
 | `GET /api/list/reviews?state=pending`, `GET /api/list/verification` | List reviews or join checks. Use `q`, `bot`, `group` and `offset` for filtering and paging |

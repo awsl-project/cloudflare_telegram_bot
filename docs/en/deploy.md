@@ -19,7 +19,7 @@ pnpm exec wrangler d1 create cloudflare-bot-console-db
 
 Edit the ignored `wrangler.toml`. In the existing `[[d1_databases]]` block, keep `binding = "DB"` and set `database_id` to the UUID from [D1 creation](https://developers.cloudflare.com/d1/get-started/). Keep a single binding for that database. Pick a unique Worker name and optionally enable the custom domain in `routes`.
 
-Keep `[assets]`, the `AGENT` binding for Telegram topics and its migration tag. One cron runs every 15 minutes. Leave the two Access variables commented out for key-based login.
+Keep `[assets]`, the [`AGENT` binding](architecture.md) for Telegram topics and Discord channel sessions and its migration tag. One cron runs every 15 minutes. Leave the two Access variables commented out for key-based login.
 
 ## 2. Deploy and set secrets
 
