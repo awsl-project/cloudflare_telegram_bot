@@ -126,6 +126,7 @@ test("classification rejects invented evidence and sends only the target message
 
 test("settings merge old values and Wiki sync follows added, edited and removed documents", async (t) => {
     const env = { DB: database(t) };
+    await setup(env.DB);
     const config = updateSettings(defaults, {
         libraries: [{ name: "Project", groups: "all", repo: "org/project", branch: "main", docs: "docs", wiki: "https://docs.example.org" }],
         days: 0,
@@ -252,4 +253,37 @@ test("one group can combine global and shared libraries without accessing other 
     await assert.rejects(only("read_wiki", { path: "start", library: "Shared" }), /library/);
     await syncWiki(env, migrated);
     assert.equal(env.DB.prepare("SELECT count(*) n FROM wiki_docs").first("n"), 1);
+});
+
+test("scheduled refresh respects successful manual updates, new sources and unfinished batches", async t => {
+    const env = { DB: database(t) };
+    await setup(env.DB);
+    let time = 1_800_000_000_000;
+    t.mock.method(Date, "now", () => time);
+    const lib = { name: "Docs", groups: "all", repo: "org/demo", branch: "main", docs: "", wiki: "https://docs.example.org/" };
+    const config = updateSettings(defaults, { libraries: [lib] });
+    let checks = 0;
+    t.mock.method(globalThis, "fetch", async url => {
+        if (!url.startsWith("https://api.github.com/")) return new Response("# Title");
+        checks++;
+        return Response.json({ sha: "head", tree: Array.from({ length: 17 }, (_, i) => ({
+            type: "blob", path: i + ".md", sha: String(i), size: 7,
+        })) });
+    });
+    assert.equal((await syncWiki(env, config, false)).remaining, 1);
+    assert.equal((await syncWiki(env, config, false)).remaining, 0);
+    assert.equal(checks, 2);
+    time += 86400000;
+    await syncWiki(env, config, false);
+    assert.equal(checks, 2);
+    await syncWiki(env, config);
+    assert.equal(checks, 3);
+    time += 2 * 86400000;
+    await syncWiki(env, config, false);
+    assert.equal(checks, 3);
+    time += 86400000;
+    await syncWiki(env, config, false);
+    assert.equal(checks, 4);
+    await syncWiki(env, { ...config, libraries: [lib, { ...lib, name: "Another", repo: "org/new" }] }, false);
+    assert.equal(checks, 5);
 });

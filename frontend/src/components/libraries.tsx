@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { BookOpen, Check, ChevronDown, Globe2, Plus, RefreshCw, UsersRound } from "lucide-react";
 import { toast } from "sonner";
-import { libraryLimits, type Library } from "../../../shared/admin";
+import { refreshDays, libraryLimits, type Library } from "../../../shared/admin";
 import { groupKey, groupName, type Group } from "../../../shared/groups";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -210,7 +210,7 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
         })}
       </div>
       <p className="mt-3 text-sm leading-6 text-muted-foreground">
-        各群可以同时使用全局库和分配给它的知识库。保存后每 15 分钟同步一次 Markdown 文档。
+        各群可以同时使用全局库和分配给它的知识库。每 {refreshDays} 天自动更新，保存后也可以手动同步文档。
       </p>
     </section>
   );

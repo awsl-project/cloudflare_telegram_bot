@@ -40,7 +40,9 @@ test("pending review identities, Telegram titles and custom nicknames stay scope
         assert.equal(method, "getChatMember");
         return { user: { id: 1234567890, first_name: "新名字" } };
     });
-    await syncGroupTitles(env);
+    assert.equal((await syncGroupTitles(env, false)).updated, 1);
+    assert.equal((await syncGroupTitles(env, false)).updated, 0);
+    assert.equal((await request("groups/sync", "POST")).updated, 1);
     const [anon, user] = await request("list/reviews?state=pending");
     assert.equal(user.nickname, "自定义");
     assert.deepEqual(user.actor, { id: "1234567890", name: "小明 张" });

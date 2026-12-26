@@ -1,6 +1,6 @@
 import { groupKey } from "../../shared/groups";
 import { syncWiki } from "../agent/wiki";
-import { groups } from "../groups";
+import { groups, syncGroupTitles } from "../groups";
 import type { Settings } from "../../shared/admin";
 import { Hono } from "hono";
 import type { HonoCustomType } from "../type";
@@ -50,6 +50,8 @@ workspace.get("/summary", async (c) => {
         settings: await settings(db),
     });
 });
+
+workspace.post("/groups/sync", async (c) => c.json(await syncGroupTitles(c.env)));
 
 workspace.put("/groups/nickname", async (c) => {
     const data = await c.req.json<{ platform: string; id: string; nickname: string }>().catch(() => null);

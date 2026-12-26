@@ -1,3 +1,4 @@
+import type { Settings } from "../shared/admin";
 import { auditSchema } from "./audit";
 import type { Bindings } from "./type";
 import { topicKey } from "./messages/store";
@@ -52,12 +53,10 @@ export async function setup(db: D1Database) {
     }
 }
 
-export async function cleanup(env: Bindings) {
+export async function cleanup(env: Bindings, config?: Settings) {
     const db = env.DB;
-    if (!(await db.prepare("SELECT 1 FROM sqlite_master WHERE name='settings'").first())) return;
     await ensureActorColumn(db);
-    const config = await settings(db);
-    const { days, count } = config;
+    const { days, count } = config ?? await settings(db);
     const tasks = [
         db.prepare(
             "UPDATE reviews SET status='expired' WHERE status='pending' AND created<=unixepoch()-86400",
@@ -100,5 +99,4 @@ export async function cleanup(env: Bindings) {
         );
     }
     await db.batch(tasks);
-    return config;
 }

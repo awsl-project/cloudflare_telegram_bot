@@ -1,3 +1,4 @@
+import { syncTimes } from "./sync";
 import { Telegram } from "telegraf";
 import { discordId, groupKey, groupFeatures, type Group, type Platform } from "../shared/groups";
 import type { Bindings } from "./type";
@@ -36,17 +37,13 @@ export function discordChannels(env: Bindings) {
     }));
 }
 
-export async function syncGroupTitles(env: Bindings) {
+export async function syncGroupTitles(env: Bindings, force = true) {
     const clients = getTelegramTokens(env).map((token) => new Telegram(token));
-    if (!clients.length) return;
-    const saved = await env.DB.prepare("SELECT value FROM settings WHERE id=4").first<string>("value");
-    const titles: Record<string, string> = JSON.parse(saved || "{}");
-    const refresh = new Date().getUTCHours() === 0 && new Date().getUTCMinutes() < 15;
-    const missing = configured(env, "telegram").filter((g) => refresh || !titles[groupKey(g)]);
-    if (!missing.length) return;
+    const clock = await syncTimes(env.DB, "groups");
+    const due = configured(env, "telegram").filter((g) => force || clock.due(groupKey(g)));
     const updates: Record<string, string> = {};
     await Promise.all(
-        missing.slice(0, 20).map(async (group) => {
+        due.map(async (group) => {
             for (const api of clients) {
                 const chat = await api.getChat(group.id).catch(() => null);
                 if (!chat || String(chat.id) !== group.id || !("title" in chat) || !chat.title.trim()) continue;
@@ -55,11 +52,14 @@ export async function syncGroupTitles(env: Bindings) {
             }
         }),
     );
-    if (!Object.keys(updates).length) return;
-    await env.DB.prepare(
-        `INSERT INTO settings(id,value) VALUES(4,?)
-        ON CONFLICT(id) DO UPDATE SET value=json_patch(settings.value,excluded.value)`,
-    )
-        .bind(JSON.stringify(updates))
-        .run();
+    const keys = Object.keys(updates);
+    if (keys.length)
+        await env.DB.batch([
+            env.DB.prepare(
+                `INSERT INTO settings(id,value) VALUES(4,?)
+            ON CONFLICT(id) DO UPDATE SET value=json_patch(settings.value,excluded.value)`,
+            ).bind(JSON.stringify(updates)),
+            clock.save(Object.fromEntries(keys.map((key) => [key, Date.now()]))),
+        ]);
+    return { updated: keys.length, failed: due.length - keys.length };
 }

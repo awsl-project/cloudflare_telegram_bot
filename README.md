@@ -105,6 +105,11 @@ Create a [self-hosted Access application](https://developers.cloudflare.com/clou
 for the entire console hostname. Allow only administrator emails. Under **Destinations → Manage public paths**,
 make `/telegram/webhook/*` public so Telegram can reach the Worker. The Worker still verifies Telegram's webhook secret.
 
+For PWA installation behind Access, make these exact static paths public on
+each console domain: `/manifest.webmanifest`, `/icon.svg`, `/icon-192.png`,
+`/icon-512.png` and `/apple-touch-icon.png`. Keep the app, service worker and
+admin endpoints protected.
+
 When changing domains, protect both hosts with the same Access application and
 make the Telegram path public on both. Add the new custom domain to the Worker
 and set `TELEGRAM_WEBHOOK_HOST` to its hostname. The next scheduled run
@@ -224,7 +229,11 @@ Changes apply to all bots. Credentials remain in Worker secrets.
   Changing the effective library list separates the AI session from old tool
   results. It does not retract replies already posted to the group.
 - **同步文档** or `POST /admin/wiki/sync` updates the D1 cache from the recursive
-  Git tree. Each 15-minute cron run also checks for changes. Each pass divides a budget of 16
+  Git tree. One cron trigger runs every 15 minutes for maintenance. It checks
+  the last successful update in D1 for each document source and Telegram group.
+  Each is refreshed every three days. New or incomplete sources are due on the
+  next tick. Manual **同步文档** and **更新群名** bypass that interval and reset
+  the clock after success. Each pass divides a budget of 16
   downloads between sources with at least one per source. Markdown files must be
   at most 512,000 bytes each. Check `failed` for unavailable sources. Repeat until
   `remaining` is zero for an immediate initial import.

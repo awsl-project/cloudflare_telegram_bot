@@ -1,3 +1,4 @@
+import { syncTimes } from "../sync";
 import type { Library, Settings } from "../../shared/admin";
 import type { Bindings } from "../type";
 
@@ -33,28 +34,36 @@ export function librariesFor(config: Settings, scope: string) {
     return config.libraries.filter((lib) => lib.groups === "all" || lib.groups.includes(key));
 }
 
-export async function syncWiki(env: Bindings, config: Settings) {
+export async function syncWiki(env: Bindings, config: Settings, force = true) {
     const db = env.DB;
+    const stats = { total: 0, remaining: 0, failed: 0 };
+    const clock = await syncTimes(db, "wiki");
+    const sources = new Map(config.libraries.filter((lib) => lib.wiki).map((lib) => [source(lib), lib]));
+    const pending = [...sources.keys()].filter((key) => force || clock.due(key));
+    const removed = Object.keys(clock.times).filter((key) => !sources.has(key));
+    if (!pending.length && !removed.length) return stats;
     await db
         .prepare(
             `CREATE TABLE IF NOT EXISTS wiki_docs (
         source TEXT, path TEXT, sha TEXT, body TEXT, PRIMARY KEY(source,path))`,
         )
         .run();
-    const sources = new Map(config.libraries.filter((lib) => lib.wiki).map((lib) => [source(lib), lib]));
-    await db
-        .prepare("DELETE FROM wiki_docs WHERE source NOT IN (SELECT value FROM json_each(?))")
-        .bind(JSON.stringify([...sources.keys()]))
-        .run();
-    const stats = { total: 0, remaining: 0, failed: 0 };
-    if (!sources.size) return stats;
-    const budget = Math.max(1, Math.floor(16 / sources.size));
-    for (const lib of sources.values()) {
-        const result = await syncSource(env, lib, budget).catch(() => null);
+    if (removed.length) {
+        await db.batch([
+            db
+                .prepare("DELETE FROM wiki_docs WHERE source IN (SELECT value FROM json_each(?))")
+                .bind(JSON.stringify(removed)),
+            clock.save(Object.fromEntries(removed.map((key) => [key, null]))),
+        ]);
+    }
+    const budget = Math.max(1, Math.floor(16 / pending.length));
+    for (const key of pending) {
+        const result = await syncSource(env, sources.get(key)!, budget).catch(() => null);
         if (!result) {
             stats.failed++;
             continue;
         }
+        await clock.save({ [key]: result.remaining ? 0 : Date.now() }).run();
         stats.total += result.total;
         stats.remaining += result.remaining;
     }

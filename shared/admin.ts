@@ -1,6 +1,7 @@
 import type { Group } from "./groups";
 export type { Group } from "./groups";
 
+export const refreshDays = 3;
 export const settingLimits = {
   days: 3650,
   count: 1000000,

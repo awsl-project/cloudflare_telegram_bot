@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, CircleMinus, Pencil, Radio, UsersRound } from "lucide-react";
+import { refreshDays } from "../../../shared/admin";
+import { Check, CircleMinus, Pencil, Radio, RefreshCw, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 import { groupFeatures, groupName, type Group } from "../../../shared/groups";
 import { GroupAvatar } from "@/components/group-avatar";
@@ -106,7 +107,9 @@ export function Groups({ summary: s, refresh }: { summary: Summary; refresh: () 
       <h1 className="flex justify-between">
         群组管理 <span className="font-semibold">{s.groups.length}</span>
       </h1>
-      <p className="lead">点按群名设置后台昵称，群内名称保持不变。功能由各渠道的白名单控制。</p>
+      <p className="lead">
+        每 {refreshDays} 天更新一次 Telegram 群名。自定义昵称只在后台显示，更新群名时会保留。
+      </p>
       {!s.groups.length && <Empty icon={UsersRound} text="还没有配置群组" />}
       {(["telegram", "discord"] as const).map((platform) => {
         const groups = s.groups.filter((g) => g.platform === platform);
@@ -115,6 +118,27 @@ export function Groups({ summary: s, refresh }: { summary: Summary; refresh: () 
           <section key={platform} className="mb-6">
             <div className="mb-2 flex items-center justify-between">
               <h2>{platform === "discord" ? "Discord" : "Telegram"}</h2>
+              {platform === "telegram" && (
+                <Button
+                  variant="ghost"
+                  className="text-primary"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      const { updated, failed } = await api<{ updated: number; failed: number }>(
+                        "groups/sync",
+                        "POST",
+                      );
+                      await refresh();
+                      if (failed) toast.warning(`已更新 ${updated} 个群名，${failed} 个未能获取`);
+                      else toast.success(`已更新 ${updated} 个群名`);
+                    })
+                  }
+                >
+                  <RefreshCw className={busy ? "animate-spin" : ""} />
+                  更新群名
+                </Button>
+              )}
               {platform === "discord" && (
                 <Button
                   variant="ghost"

@@ -63,6 +63,8 @@ jobs:
             [.result.bindings[] | select(.name == "OPENAI_MODEL")][0] |
             {modelSource: (if . == null or .text == "" then "default" else "binding" end)}'
           sql="SELECT (SELECT count(*) FROM json_each((SELECT value FROM settings WHERE id=4))) AS titles,
+            EXISTS(SELECT 1 FROM settings s,json_each(s.value) j WHERE s.id=7 AND j.value>0) AS titleClock,
+            EXISTS(SELECT 1 FROM settings s,json_each(s.value) j WHERE s.id=6 AND j.value>0) AS wikiClock,
             (SELECT count(*) FROM pragma_table_info('reviews') WHERE name='actor') AS migrated,
             EXISTS(SELECT 1 FROM audit_events WHERE scope NOT LIKE 'discord:%' AND event IN ('message','membership','verification')
               AND recorded>(SELECT json_extract(value,'$.verified')/1000 FROM settings WHERE id=5)) AS received,
@@ -72,4 +74,4 @@ jobs:
               WHERE scope NOT LIKE 'discord:%') WHERE 'telegram:'||chat NOT IN
               (SELECT j.key FROM settings s,json_each(s.value) j WHERE s.id IN (3,4))) AS unnamed"
           node_modules/.bin/wrangler d1 execute cloudflare-telegram-bot-db --remote --command "$sql" --json 2>/dev/null |
-          jq -ec '.[0].results[0] | select([.titles,.migrated,.unnamed,.verified,.pending,.received] | all(type=="number")) | {titles,migrated,unnamed,verified,pending,received}'
+          jq -ec '.[0].results[0] | select([.titles,.migrated,.unnamed,.verified,.pending,.received,.titleClock,.wikiClock] | all(type=="number")) | {titles,migrated,unnamed,verified,pending,received,titleClock,wikiClock}'

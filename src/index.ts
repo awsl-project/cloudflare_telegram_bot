@@ -10,6 +10,7 @@ import { migrateWebhook } from "./admin/bots";
 import { admin } from "./admin/routes";
 import { auth } from "./admin/auth";
 import { syncGroupTitles } from "./groups";
+import { settings } from "./settings";
 import { cleanup } from "./database";
 export { DiscordGateway } from "./discord/gateway";
 export { GroupAgent } from "./agent";
@@ -34,11 +35,13 @@ app.post("/telegram/webhook/:token_index", async (c) => {
 export default {
     fetch: app.fetch,
     async scheduled(_event: ScheduledController, env: HonoCustomType["Bindings"]) {
-        const config = await cleanup(env);
-        if (config) await migrateWebhook(env).catch(() => console.warn("Telegram migration failed"));
-        if (config) await syncGroupTitles(env).catch(() => console.warn("Group title sync failed"));
-        if (config && env.DISCORD_BOT_TOKEN && env.DISCORD_GATEWAY)
+        if (!(await env.DB.prepare("SELECT 1 FROM sqlite_master WHERE name='settings'").first())) return;
+        const config = await settings(env.DB);
+        await cleanup(env, config).catch(() => console.warn("Cleanup failed"));
+        await migrateWebhook(env).catch(() => console.warn("Telegram migration failed"));
+        await syncGroupTitles(env, false).catch(() => console.warn("Group title sync failed"));
+        if (env.DISCORD_BOT_TOKEN && env.DISCORD_GATEWAY)
             await env.DISCORD_GATEWAY.getByName("bot").startGateway().catch(() => console.warn("Discord connection failed"));
-        if (config) await syncWiki(env, config).catch(() => console.warn("Wiki refresh failed"));
+        await syncWiki(env, config, false).catch(() => console.warn("Wiki refresh failed"));
     },
 };
