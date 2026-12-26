@@ -23,6 +23,7 @@ workspace.get("/summary", async (c) => {
         model: modelId(c.env),
         pushKey: vapid(c.env)?.publicKey,
         bot: c.env.BOT_NAME,
+        accessEmail: c.get("accessEmail"),
     };
     if (!ready) return c.json(config);
     const [stats, activity, devices] = await db.batch([

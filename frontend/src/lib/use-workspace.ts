@@ -5,6 +5,7 @@ import { api, type Summary } from "./api";
 export function useWorkspace() {
   const [summary, setSummary] = useState<Summary | null>();
   const [error, setError] = useState("");
+  const [accessError, setAccessError] = useState("");
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState(0);
@@ -18,6 +19,7 @@ export function useWorkspace() {
       const s = await api<Summary>("summary");
       if (n !== seq.current) return;
       setSummary(s);
+      setAccessError("");
       setError("");
       if (reload) setVersion((v) => v + 1);
     } catch (e) {
@@ -36,11 +38,12 @@ export function useWorkspace() {
     void refresh(true);
   });
   useEffect(() => {
-    const signout = () => {
+    const signout = (event: Event) => {
       seq.current++;
       setLoading(false);
       setSummary(null);
       setOpen(false);
+      setAccessError(event instanceof CustomEvent ? event.detail : "");
       setError("");
     };
     const navigate = () => {
@@ -85,5 +88,5 @@ export function useWorkspace() {
       setLoading(false);
     }
   }
-  return { summary, loading, error, route, version, refresh, setup, open, setOpen };
+  return { summary, loading, error, accessError, route, version, refresh, setup, open, setOpen };
 }

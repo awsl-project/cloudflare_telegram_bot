@@ -41,6 +41,25 @@ and removes the old `/chatgpt` command from Telegram's menu. Run it manually
 after upgrading. CI never registers webhooks. Enable new group features only
 after the database is ready.
 
+## Optional Cloudflare Access
+
+Create a [self-hosted Access application](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)
+for the entire console hostname. Allow only administrator emails. Under **Destinations → Manage public paths**,
+make `/telegram/webhook/*` public so Telegram can reach the Worker. The Worker still verifies Telegram's webhook secret.
+
+Set both variables in `[vars]` and sync `WRANGLER_TOML` if deploying via GitHub Actions.
+
+```toml
+CF_ACCESS_TEAM_DOMAIN = "https://your-team.cloudflareaccess.com"
+CF_ACCESS_AUD = "your-application-aud-tag"
+```
+
+Access mode requires a verified user JWT from that application and `x-admin-ui: 1` on every
+`/admin/*` request. The console sends this header automatically. Every allowed user has full admin rights.
+Signing out ends the [Access session across applications](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/).
+Keep `ADMIN_SECRET` for sender aliases. Access mode ignores `x-admin-auth` and existing console cookies.
+An incomplete configuration blocks admin access. Omit both variables to use the original login.
+
 ## Webhook commands
 
 Open **命令管理** to add, edit, disable or remove slash commands. The list is

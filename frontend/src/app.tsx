@@ -50,7 +50,7 @@ export function App() {
   const [dark, setDark] = useState(() =>
     localStorage.theme ? localStorage.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches,
   );
-  const { summary, loading, error, route, version, refresh, setup, open, setOpen } = useWorkspace();
+  const { summary, loading, error, accessError, route, version, refresh, setup, open, setOpen } = useWorkspace();
   const [collapsed, setCollapsed] = useState(false);
   const [key, id] = route.slice(1).split("/");
   const page: Page = Object.hasOwn(pages, key) ? (key as Page) : "overview";
@@ -72,6 +72,16 @@ export function App() {
     />
   );
   if (summary === undefined) return <Loading />;
+  if (accessError)
+    return (
+      <main className="grid min-h-dvh place-items-center p-6">
+        <div className="max-w-sm space-y-5">
+          <Brand />
+          <p role="alert" className="text-sm">{accessError}</p>
+          <Button onClick={() => location.reload()}>重新加载</Button>
+        </div>
+      </main>
+    );
   if (!summary) return <Login error={error} theme={toggle} onLogin={() => refresh()} />;
   const sidebar = (
     <div className="flex h-full min-h-0 flex-col bg-sidebar px-4">
@@ -111,13 +121,14 @@ export function App() {
           <Bot size={19} />
         </div>
         <div className="min-w-0 flex-1">
-          <b className="text-sm">管理员</b>
+          <b className="block truncate text-sm" title={summary.accessEmail}>{summary.accessEmail || "管理员"}</b>
           <p className="truncate text-xs text-muted-foreground">{summary.bot}</p>
         </div>
         <IconButton
           label="退出登录"
           icon={LogOut}
           onClick={async () => {
+            if (summary.accessEmail) return location.replace("/cdn-cgi/access/logout");
             try {
               await api("logout", "POST");
               location.replace("/");

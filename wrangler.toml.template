@@ -7,6 +7,8 @@ compatibility_flags = [ "nodejs_compat", "enable_weak_ref" ]
 
 [vars]
 BOT_NAME = "@xxxx_bot"
+# CF_ACCESS_TEAM_DOMAIN = "https://your-team.cloudflareaccess.com"
+# CF_ACCESS_AUD = "your-application-aud-tag"
 OPENAI_API_URL = "https://one.awsl.icu"
 # OPENAI_MODEL = "gpt-4o-mini"
 # VAPID_SUBJECT = "mailto:admin@example.com"

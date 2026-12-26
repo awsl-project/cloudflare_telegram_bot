@@ -16,10 +16,13 @@ export type Bindings = {
     TELEGRAM_BOT_TOKENS: string;
     OPENAI_API_KEY: string;
     ADMIN_SECRET: string;
+    CF_ACCESS_TEAM_DOMAIN?: string;
+    CF_ACCESS_AUD?: string;
     GREET_CHAT_IDS: string | undefined;
     VERIFY_CHAT_IDS?: string;
 };
 
 type HonoCustomType = {
     Bindings: Bindings;
+    Variables: { accessEmail?: string };
 };
