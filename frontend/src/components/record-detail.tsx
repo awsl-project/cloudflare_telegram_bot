@@ -93,7 +93,7 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
             ? tr("已完成验证，可以发言。")
             : item.state === "pending"
               ? tr("等待新成员本人点击群内的验证按钮。")
-              : states[item.state]}
+              : states()[item.state]}
         </p>
       )}
       {item.risk && item.state === "pending" && (

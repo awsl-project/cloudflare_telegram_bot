@@ -7,7 +7,7 @@ export default defineConfig({
   root: import.meta.dirname,
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": resolve(import.meta.dirname, "src") } },
-  server: { headers: { "Service-Worker-Allowed": "/" }, proxy: { "/admin": "http://127.0.0.1:8787" } },
+  server: { headers: { "Service-Worker-Allowed": "/" }, proxy: { "/api": "http://127.0.0.1:8787" } },
   build: {
     outDir: "../dist",
     emptyOutDir: true,

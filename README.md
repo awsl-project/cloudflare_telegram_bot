@@ -67,7 +67,7 @@ set the Discord Interactions Endpoint URL to `https://your-host/webhook/discord`
 HTTP-only commands need no Gateway. History and moderation always need one.
 Check the connection and sync Discord commands manually. Sync replaces the
 entire guild command list on configured servers. Global commands stay unchanged.
-Private messages and channels outside the allowlist are excluded.
+Discord commands require a channel with slash commands enabled. Private messages are excluded.
 Admins can ignore a review, mark a false positive or delete one Discord message.
 
 ## Optional Cloudflare Access
@@ -102,7 +102,7 @@ CF_ACCESS_AUD = "your-application-aud-tag"
 ```
 
 Access mode requires a verified user JWT from that application and `x-admin-ui: 1` on every
-`/admin/*` request. The console sends this header automatically. Every allowed user has full admin rights.
+`/api/*` request. The console sends this header automatically. Every allowed user has full admin rights.
 Signing out ends the [Access session across applications](https://developers.cloudflare.com/cloudflare-one/access-controls/access-settings/session-management/).
 Keep `ADMIN_SECRET` for sender aliases. Access mode ignores `x-admin-auth` and existing console cookies.
 An incomplete configuration blocks admin access. Omit both variables to use the original login.
@@ -121,11 +121,11 @@ synchronizes the menu directly without reinitializing the webhook.
 
 New installations start with an empty command list. Existing D1 commands persist across deploys.
 
-Use the same admin authentication as the console. `GET /admin/commands?bot=<bot_id>` returns
+Use the same admin authentication as the console. `GET /api/commands?bot=<bot_id>` returns
 a version and a list. Edit the list and send the **entire** object back with
-`PUT /admin/commands?bot=<bot_id>`. A stale version returns 409. Saving also updates the
+`PUT /api/commands?bot=<bot_id>`. A stale version returns 409. Saving also updates the
 Telegram menu. If the result has `synced: false`, the configuration was saved.
-Retry with `POST /admin/commands/sync?bot=<bot_id>` or **同步菜单**.
+Retry with `POST /api/commands/sync?bot=<bot_id>` or **同步菜单**.
 
 A single entry in the `commands` array can look like this.
 
@@ -167,7 +167,7 @@ group. Use an OpenAI-compatible model supporting JSON output, streaming and tool
 
 ### Runtime settings
 
-Use **系统设置** or authenticated `GET /admin/settings` and `POST /admin/settings`.
+Use **系统设置** or authenticated `GET /api/settings` and `POST /api/settings`.
 POST accepts a partial JSON object. Omitted fields keep their existing values.
 Console settings cover retention, the shared library list and notification text.
 Credentials are encrypted in D1.
@@ -186,16 +186,17 @@ to Discord. Reordering tokens and rotating a token for the same ID preserve
 the profile. A new ID added after migration starts with its group functions
 disabled, an empty command catalog and no library grants.
 
-Each bot starts with its migrated allowlist. New bots start with no groups. Configure
-individual features in **默认规则** and **群组**. A group only overrides fields
-you change. Restore inheritance by clearing its overrides. An unlisted chat
-cannot activate group features. The list represents allowed chats, not proof
-of Telegram membership. Use `GET /admin/summary` for profiles and
-`PUT /admin/bots/<bot_id>` with the current `version` and either `rules` or
+New Telegram bots start with no configured groups. Configure individual features
+in **默认规则** and **群组**. A group only overrides fields you change.
+Clear overrides to restore inheritance. The active count includes groups with
+at least one effective feature enabled. Telegram handles `/start`, `/ping` and
+enabled custom commands even in unlisted groups and groups with all features off.
+Use `GET /api/summary` for profiles and
+`PUT /api/bots/<bot_id>` with the current `version` and either `rules` or
 `libraries` (library IDs). Omitting `group` patches bot defaults. Including
 a group ID replaces the complete override set for that group. An empty
 group rules object restores inheritance. Stale profiles return 409.
-Use `POST /admin/init?bot=<bot_id>` to initialize a single bot.
+Use `POST /api/init?bot=<bot_id>` to initialize a single bot.
 
 - **知识库** manages a list of `libraries`. Each has a unique `name`, a public
   GitHub `repo` (owner/repository), `branch`, `docs` directory, public HTTPS
@@ -207,7 +208,7 @@ Use `POST /admin/init?bot=<bot_id>` to initialize a single bot.
   On one branch, use separate directories to keep document sets distinct.
   Changing the effective library list separates the AI session from old tool
   results. It does not retract replies already posted to the group.
-- **同步文档** or `POST /admin/wiki/sync` updates the D1 cache from the recursive
+- **同步文档** or `POST /api/wiki/sync` updates the D1 cache from the recursive
   Git tree. One cron trigger runs every 15 minutes for maintenance. It checks
   the last successful update in D1 for each document source and Telegram group.
   Each is refreshed every three days. New or incomplete sources are due on the
@@ -238,8 +239,8 @@ pending reviews. Concurrent decisions claim the same review only once.
 Classification can miss ads or flag legitimate messages. If the model fails,
 automatic replies and new review alerts can be skipped.
 
-To rerun classification, send an authenticated `POST /admin/messages/classify`
-with the JSON fields `scope` and `mid` from `GET /admin/list/messages`. The bot
+To rerun classification, send an authenticated `POST /api/messages/classify`
+with the JSON fields `scope` and `mid` from `GET /api/list/messages`. The bot
 and group must still have moderation enabled. This uses the retained member
 message alone with the current model. It returns
 `kind`, `confidence` and `reason` without creating a review, sending a push
@@ -273,7 +274,7 @@ nicknames take precedence. Clearing a nickname restores the Telegram title.
 Changing a nickname has no effect on Telegram itself.
 
 The review list shows the model’s classification confidence. For pending
-reviews that lack a score, authenticated `POST /admin/reviews/:id/score`
+reviews that lack a score, authenticated `POST /api/reviews/:id/score`
 records the new classification and confidence as a separate reassessment.
 Scores alone never authorize removal or bans.
 
@@ -282,7 +283,7 @@ limits. The bot excludes them from subsequent D1 context and tool lookups.
 
 ### Group permissions
 
-Authenticated `GET /admin/diagnostics?scope=<bot_id>:<chat_id>` checks a
+Authenticated `GET /api/diagnostics?scope=<bot_id>:<chat_id>` checks a
 configured verification group's default text permission, slow mode and
 member count. Each page checks up to 16 accounts from that group's D1
 verification records against Telegram. Pass `next` as `after` until it is
@@ -300,7 +301,7 @@ are shown by alias only. This endpoint does not retrieve historical events.
 
 ### Moderation audit
 
-After database setup, authenticated `GET /admin/audit` returns the latest 100
+After database setup, authenticated `GET /api/audit` returns the latest 100
 events. Filter by `scope` (bot ID and chat ID joined by a colon), `sender`
 (group alias), `mid` or `event`. Pass the last ID as `before` for the next page.
 Use the same scope and alias to follow a member across messages and topics.
@@ -360,14 +361,13 @@ inbox. Expired subscriptions (404 or 410) are removed automatically.
 
 Run `pnpm run dev` to serve the built console with the local Worker on port
 8787. For live frontend updates, start `pnpm run dev:ui` in another terminal.
-Vite proxies `/admin` to the local Worker. Set a separate local `ENCRYPTION_KEY` and `ADMIN_SECRET`
+Vite proxies `/api` to the local Worker. Set a separate local `ENCRYPTION_KEY` and `ADMIN_SECRET`
 in `.dev.vars`. Use test bots in the console because actions can contact Telegram.
 
 The React and TypeScript entry point is `frontend/src/main.tsx`. The pages in
 `frontend/src/pages` use Tailwind CSS and shadcn/ui components in
 `frontend/src/components/ui`. Vite bundles the app and emits the push service
-worker at `/sw.js`. The console uses hash links so notification links survive
-login and page reloads.
+worker at `/sw.js`. The console uses browser history and direct paths such as `/bots`. Static asset rewrites serve the console for deep links. Authenticated APIs use `/api/*` and signed webhooks stay under `/webhook/*`.
 
 Open **群聊记录 → 机器人回复** to see stored bot replies. The quoted text
 comes from the same bot and group and is available while the original
@@ -426,7 +426,7 @@ flowchart LR
 Enable welcome messages and verification in each bot’s default rules or group
 overrides. Verification takes priority over ordinary greetings in supergroups.
 
-Authenticated `GET /admin/status?bot=<bot_id>&verification=1` checks bot permissions and
+Authenticated `GET /api/status?bot=<bot_id>&verification=1` checks bot permissions and
 returns counts and deletion rights for public verification groups without revealing chat IDs.
 
 Give the bot permission to restrict members as a supergroup administrator.

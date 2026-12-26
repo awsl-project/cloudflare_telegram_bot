@@ -40,8 +40,8 @@ test("diagnostics compare Telegram permissions with scoped verification records 
             throw new TelegramError({ error_code: 400, description: "private 12345011" });
         return { user: { id: args.user_id }, ...(states[args.user_id - 12345002] ?? states[0]) };
     });
-    const app = new Hono().use("/admin/*", auth).route("/admin", admin);
-    const request = (query, secret = "test") => app.request("/admin/diagnostics?scope=" + query,
+    const app = new Hono().use("/api/*", auth).route("/api", admin);
+    const request = (query, secret = "test") => app.request("/api/diagnostics?scope=" + query,
         { headers: { "x-admin-auth": secret } }, env);
     assert.equal((await request("1:-5", "wrong")).status, 401);
     assert.equal((await request("1:-6")).status, 403);
@@ -73,9 +73,9 @@ test("administrator diagnostics include bots, separate ban rights and preserve a
     const env = fixture({ DB: database(t), ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", VERIFY_CHAT_IDS: "-5" });
     await setup(env.DB);
     const { module: { sender } } = await runnerImport("./src/messages/store.ts");
-    const app = new Hono().use("/admin/*", auth).route("/admin", admin);
+    const app = new Hono().use("/api/*", auth).route("/api", admin);
     const request = (scope, key = "test") => app.request(
-        "/admin/diagnostics?view=administrators&scope=" + scope, { headers: { "x-admin-auth": key } }, env,
+        "/api/diagnostics?view=administrators&scope=" + scope, { headers: { "x-admin-auth": key } }, env,
     );
     const calls = [];
     let unavailable = false;

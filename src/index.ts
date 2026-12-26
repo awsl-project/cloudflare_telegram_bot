@@ -17,14 +17,14 @@ export { GroupAgent } from "./agent";
 
 const app = new Hono<HonoCustomType>();
 
-app.use("/admin/*", auth);
+app.use("/api/*", auth);
 const configure = async (c: import("hono").Context<HonoCustomType>, next: import("hono").Next) => {
     c.env = await runtime(c.env, c.executionCtx);
     return next();
 };
-app.use("/admin/*", configure);
+app.use("/api/*", configure);
 app.use("/webhook/*", configure);
-app.route("/admin", admin);
+app.route("/api", admin);
 app.route("/", interactions);
 app.route("/", telegramWebhooks);
 app.onError((_, c) => c.text("Request failed", 500));

@@ -26,37 +26,6 @@ import { Confirm, useTask } from "@/components/common";
 
 type Props = { tools: HTMLDivElement | null; summary: Summary; refresh: () => Promise<void> };
 type Prefs = Summary["settings"];
-const fields = [
-  ["days", tr("保留天数"), tr("聊天记录和话题记忆共用保留期，0 表示不限。"), settingLimits.days, tr("天")],
-  [
-    "count",
-    tr("每群消息上限"),
-    tr("超限时从最早的消息开始清理，0 表示不限。"),
-    settingLimits.count,
-    tr("条"),
-  ],
-  [
-    "cooldown",
-    tr("自动答疑间隔"),
-    tr("按话题单独计时，直接 @ 机器人可跳过。"),
-    settingLimits.cooldown,
-    tr("秒"),
-  ],
-  [
-    "replyThreshold",
-    tr("自动答疑阈值"),
-    tr("未被 @ 时，问题置信度达到此值才会回答。"),
-    settingLimits.replyThreshold,
-    "%",
-  ],
-  [
-    "adThreshold",
-    tr("广告审核阈值"),
-    tr("广告或诈骗达到此值进入待审，删除和封禁仍需确认。"),
-    settingLimits.adThreshold,
-    "%",
-  ],
-] as const;
 export function Connection({ bot, refresh }: { bot: BotProfile; refresh: Props["refresh"] }) {
   const { busy, run } = useTask();
   const [status, setStatus] = useState<BotStatus>();
@@ -76,7 +45,7 @@ export function Connection({ bot, refresh }: { bot: BotProfile; refresh: Props["
             </p>
             <p>{tr("注册 Webhook 后，按当前启用的命令同步菜单，并解除已停用群组的验证禁言。")}</p>
           </div>
-          <div className="flex flex-wrap gap-2 max-sm:[&_button]:px-2.5">
+          <div className="flex items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&_button]:px-1">
             <Button disabled={busy} variant="outline" onClick={() => run(check)}>
               <RefreshCw />
               {tr("查询状态")}
@@ -140,7 +109,7 @@ export function Connection({ bot, refresh }: { bot: BotProfile; refresh: Props["
   );
 }
 
-const sections = [tr("功能"), tr("AI 与审核"), tr("欢迎验证")];
+const sections = ["功能", "AI 与审核", "欢迎验证"];
 export function Settings({
   tools,
   summary: s,
@@ -154,6 +123,37 @@ export function Settings({
   group?: string;
 }) {
   const { busy, run } = useTask();
+  const fields = [
+    ["days", tr("保留天数"), tr("聊天记录和话题记忆共用保留期，0 表示不限。"), settingLimits.days, tr("天")],
+    [
+      "count",
+      tr("每群消息上限"),
+      tr("超限时从最早的消息开始清理，0 表示不限。"),
+      settingLimits.count,
+      tr("条"),
+    ],
+    [
+      "cooldown",
+      tr("自动答疑间隔"),
+      tr("按话题单独计时，直接 @ 机器人可跳过。"),
+      settingLimits.cooldown,
+      tr("秒"),
+    ],
+    [
+      "replyThreshold",
+      tr("自动答疑阈值"),
+      tr("未被 @ 时，问题置信度达到此值才会回答。"),
+      settingLimits.replyThreshold,
+      "%",
+    ],
+    [
+      "adThreshold",
+      tr("广告审核阈值"),
+      tr("广告或诈骗达到此值进入待审，删除和封禁仍需确认。"),
+      settingLimits.adThreshold,
+      "%",
+    ],
+  ] as const;
   const [confirm, setConfirm] = useState<Partial<Prefs>>();
   const [draft, setDraft] = useState<Partial<Prefs>>({});
   const [changes, edit] = useState<Overrides>();
@@ -285,7 +285,7 @@ export function Settings({
           <p className="lead">
             {group
               ? tr("未单独设置的选项跟随 Bot。修改只对本群生效。")
-              : tr("应用于当前 Bot 的所有白名单群组，单独设置过的选项除外。")}
+              : tr("已添加的群聊默认使用这些设置，群内可单独调整。")}
           </p>
           {group && (Object.keys(patch).length > 0 || Object.keys(base).length > 0) && (
             <Button
@@ -301,7 +301,7 @@ export function Settings({
             <Tabs.List aria-label={tr("规则分类")} className="segments mb-5 sm:w-[22rem]">
               {sections.map((label) => (
                 <Tabs.Trigger key={label} value={label}>
-                  {label}
+                  {tr(label)}
                 </Tabs.Trigger>
               ))}
             </Tabs.List>
@@ -347,7 +347,7 @@ export function Settings({
                   <div>
                     <h3>{tr("审核与答疑模型")}</h3>
                     <p>
-                      <a href="#settings/ai" className="text-primary">
+                      <a href="/settings/ai" className="text-primary">
                         {tr("在系统设置中修改")}
                       </a>{" "}
                     </p>
@@ -423,11 +423,11 @@ export function Settings({
           <>
             {dirty && (
               <Button type="button" variant="ghost" disabled={busy} onClick={reset}>
-                {tr("撤销更改")}
+                {tr("撤销")}
               </Button>
             )}
             <Button disabled={busy || !dirty} onClick={submit}>
-              {tr("保存设置")}
+              {tr("保存")}
             </Button>
           </>,
           tools,

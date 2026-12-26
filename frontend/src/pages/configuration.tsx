@@ -1,3 +1,4 @@
+import { navigate } from "@/lib/navigation";
 import { tr } from "@/lib/i18n";
 import { useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Cpu, Bell, GitBranch, Plus } from "lucide-react";
@@ -45,8 +46,8 @@ function Editor({
         const form = e.currentTarget;
         const values = Object.fromEntries(Array.from(new FormData(form), ([k, v]) => [k, String(v).trim()]));
         void run(async () => {
-          let hash;
-          if (save) hash = await save(values);
+          let destination;
+          if (save) destination = await save(values);
           else {
             const result = await api<{ state?: string }>("config/" + section, "PUT", {
               ...values,
@@ -57,7 +58,7 @@ function Editor({
           form.reset();
           await refresh();
           toast.success(tr("设置已保存"));
-          if (hash) location.hash = hash;
+          if (destination) navigate("/" + destination);
         });
       }}
     >
@@ -69,11 +70,12 @@ function Editor({
   );
 }
 
-const services = [
-  ["ai", tr("AI 服务"), Cpu, "bg-indigo-500"],
-  ["github", tr("GitHub 凭据"), GitBranch, "bg-zinc-600"],
-  ["push", tr("推送服务"), Bell, "bg-red-500"],
-] as const;
+const services = () =>
+  [
+    ["ai", tr("AI 服务"), Cpu, "bg-indigo-500"],
+    ["github", tr("GitHub 凭据"), GitBranch, "bg-zinc-600"],
+    ["push", tr("推送服务"), Bell, "bg-red-500"],
+  ] as const;
 
 export function ServiceLinks({ summary: s }: Pick<Props, "summary">) {
   const status = {
@@ -83,8 +85,8 @@ export function ServiceLinks({ summary: s }: Pick<Props, "summary">) {
   };
   return (
     <div className="setting-group">
-      {services.map(([id, label, Icon, color]) => (
-        <a className="bot-row" href={"#settings/" + id} key={id}>
+      {services().map(([id, label, Icon, color]) => (
+        <a className="bot-row" href={"/settings/" + id} key={id}>
           <span className={"app-icon size-[30px] rounded-lg " + color}>
             <Icon />
           </span>
@@ -102,10 +104,10 @@ export function ServiceLinks({ summary: s }: Pick<Props, "summary">) {
 export function Service({ section, ...props }: Props & { section: string }) {
   const { model, services: s } = props.summary;
   const { busy, run } = useTask();
-  const entry = services.find(([id]) => id === section);
+  const entry = services().find(([id]) => id === section);
   return (
     <div className="wrap manage">
-      <a className="mb-3 inline-flex min-h-11 items-center text-primary" href="#settings">
+      <a className="mb-3 inline-flex min-h-11 items-center text-primary" href="/settings">
         <ChevronLeft size={19} />
         {tr("系统设置")}
       </a>
@@ -345,7 +347,7 @@ export function RemoveGroup({ bot, group, ...props }: Props & { bot: BotProfile;
             remove: "yes",
           });
           await props.refresh();
-          location.hash = "bots/" + bot.id + "/groups";
+          navigate("/bots/" + bot.id + "/groups");
         })
       }
     >

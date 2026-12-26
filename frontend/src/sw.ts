@@ -17,16 +17,16 @@ worker.addEventListener("push", (e) => {
 worker.addEventListener("notificationclick", (e) => {
     e.notification.close();
     const target = new URL(
-        e.notification.data ? "/#reviews/" + e.notification.data : "/#devices",
+        e.notification.data ? "/reviews/" + e.notification.data : "/devices",
         worker.location.origin,
     );
     e.waitUntil(
         (async () => {
             const windows = await worker.clients.matchAll({ type: "window", includeUncontrolled: true });
-            const win = windows.find((w) => new URL(w.url).pathname === "/");
+            const win = windows.find((w) => new URL(w.url).origin === target.origin);
             if (win) {
                 await win.focus();
-                win.postMessage({ hash: target.hash });
+                win.postMessage({ path: target.pathname });
                 return;
             }
             await worker.clients.openWindow(target.href);

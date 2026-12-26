@@ -13,7 +13,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { BotProfile, Summary } from "../../../shared/admin";
+import { enabledFeatures, type BotProfile, type Summary } from "../../../shared/admin";
 import { discordCommandsEnabled, groupName, groupKey } from "../../../shared/groups";
 import { api } from "@/lib/api";
 import { Empty, useTask } from "@/components/common";
@@ -76,7 +76,7 @@ function Grants({ bot, summary, refresh }: Pick<Props, "summary" | "refresh"> & 
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <Button variant="ghost" asChild>
-          <a href="#libraries">{tr("管理共享知识库")}</a>
+          <a href="/libraries">{tr("管理共享知识库")}</a>
         </Button>
         <Button
           disabled={busy || !changes}
@@ -104,7 +104,7 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
   const discord = summary.services.discord;
   const owner = bots.find((b) => b.id === id);
   const group = groups.find((g) => g.bots?.includes(id || "") && g.id === chat);
-  const back = chat ? "#bots/" + id + "/groups" : section ? "#bots/" + id : "#bots";
+  const back = chat ? "/bots/" + id + "/groups" : section ? "/bots/" + id : "/bots";
   if (!id)
     return (
       <div className="wrap manage">
@@ -112,7 +112,7 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
         <p className="lead">{tr("选择机器人，管理群组、命令和默认规则。")}</p>
         <div className="setting-group">
           {bots.map((bot) => (
-            <a key={bot.id} className="bot-row" href={"#bots/" + bot.id}>
+            <a key={bot.id} className="bot-row" href={"/bots/" + bot.id}>
               <GroupAvatar group={bot.id} size={44} />
               <span className="min-w-0 flex-1">
                 <b className="block truncate">{bot.name}</b>
@@ -124,7 +124,7 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
             </a>
           ))}
           {discord && (
-            <a className="bot-row" href="#bots/discord">
+            <a className="bot-row" href="/bots/discord">
               <UsersRound />
               <span className="min-w-0 flex-1">
                 <b className="block truncate">{discord.name}</b>
@@ -136,13 +136,13 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
           {!bots.length && !discord && <Empty text={tr("暂无已配置的 Bot")} />}
         </div>
         <div className="setting-group mt-5">
-          <a className="bot-row text-primary" href="#bots/new">
+          <a className="bot-row text-primary" href="/bots/new">
             <Plus size={18} />
             {tr("添加 Telegram Bot")}
             <ChevronRight />
           </a>
           {!discord && (
-            <a className="bot-row text-primary" href="#bots/new-discord">
+            <a className="bot-row text-primary" href="/bots/new-discord">
               <Plus size={18} />
               {tr("添加 Discord Bot")}
               <ChevronRight />
@@ -185,11 +185,11 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
           </Suspense>
         ) : (
           <>
-            <a className="mb-4 block text-primary" href="#bots/discord/info">
+            <a className="mb-4 block text-primary" href="/bots/discord/info">
               {discord.name} {tr("· 基本信息")}
             </a>
             {groups.some(discordCommandsEnabled) && (
-              <a className="mb-4 block text-primary" href="#bots/discord/commands">
+              <a className="mb-4 block text-primary" href="/bots/discord/commands">
                 {tr("管理 Discord 命令")}
               </a>
             )}
@@ -215,7 +215,7 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
           tr("群组"),
           UsersRound,
           "bg-blue-500",
-          groups.filter((g) => g.bots?.includes(id)).length + tr(" 个白名单群组"),
+          tr("已启用 {0} 个群", groups.filter((g) => enabledFeatures(owner, g).length).length),
         ],
         ["commands", tr("命令"), SquareTerminal, "bg-purple-500", ""],
       ],
@@ -275,7 +275,7 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
               <h2 className="mt-7 mb-2 px-3 text-sm text-muted-foreground">{title}</h2>
               <div className="setting-group">
                 {rows.map(([path, label, Icon, color, note]) => (
-                  <a key={path} className="bot-row" href={"#bots/" + id + "/" + path}>
+                  <a key={path} className="bot-row" href={"/bots/" + id + "/" + path}>
                     <span className={"app-icon size-[30px] rounded-lg " + color}>
                       <Icon />
                     </span>

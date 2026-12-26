@@ -40,11 +40,11 @@ export const auth = createMiddleware<HonoCustomType>(async (c, next) => {
     const header = c.req.header("x-admin-auth")?.trim();
     const valid = header && timingSafeEqual(digest(secret), digest(header));
     const cookie = "bot_session";
-    const path = "/admin";
+    const path = "/api";
     const expires = Number(await getSignedCookie(c, secret, cookie));
     if (!valid && !(expires > Date.now() && c.req.header("x-admin-ui") === "1"))
         return c.text("Unauthorized", 401);
-    if (c.req.method === "POST" && c.req.path === "/admin/login") {
+    if (c.req.method === "POST" && c.req.path === "/api/login") {
         if (!valid) return c.text("Unauthorized", 401);
         await setSignedCookie(c, cookie, String(Date.now() + 12 * 3600000), secret, {
             path,
@@ -55,7 +55,7 @@ export const auth = createMiddleware<HonoCustomType>(async (c, next) => {
         });
         return c.json({ ok: true });
     }
-    if (c.req.method === "POST" && c.req.path === "/admin/logout") {
+    if (c.req.method === "POST" && c.req.path === "/api/logout") {
         deleteCookie(c, cookie, { path });
         return c.json({ ok: true });
     }

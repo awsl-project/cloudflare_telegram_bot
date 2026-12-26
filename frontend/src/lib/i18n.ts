@@ -1,8 +1,24 @@
-export const preference = localStorage.getItem("language") || "auto";
-export const locale = (preference === "auto" ? navigator.language : preference).startsWith("zh")
-  ? "zh-CN"
-  : "en";
+import { useSyncExternalStore } from "react";
+
+export let preference = localStorage.getItem("language") || "auto";
+const resolve = () =>
+  (preference === "auto" ? navigator.language : preference).startsWith("zh") ? "zh-CN" : "en";
+export let locale = resolve();
 document.documentElement.lang = locale;
+
+export function setLanguage(value: string) {
+  preference = value;
+  localStorage.setItem("language", value);
+  locale = resolve();
+  document.documentElement.lang = locale;
+  window.dispatchEvent(new Event("consolelanguage"));
+}
+
+function subscribe(listener: () => void) {
+  window.addEventListener("consolelanguage", listener);
+  return () => window.removeEventListener("consolelanguage", listener);
+}
+export const useLanguage = () => useSyncExternalStore(subscribe, () => preference);
 
 const english: Record<string, string> = {
   工作概览: "Overview",
@@ -162,8 +178,8 @@ const english: Record<string, string> = {
   "管理密钥有误，请重试。": "Incorrect admin key. Try again.",
   请重新登录: "Sign in again",
   "请检查 Discord Gateway 绑定和机器人配置。": "Check the Discord Gateway binding and bot configuration.",
-  "同步失败，请检查 Discord 应用、机器人权限和频道白名单。":
-    "Sync failed. Check the application, bot permissions and allowed channels.",
+  "同步失败，请检查 Discord 应用、机器人权限和频道设置。":
+    "Sync failed. Check the application, bot permissions and channel settings.",
   "同一分支的文档目录不能重叠。共享同一知识库时，请在指定群组里多选。":
     "Docs directories on the same branch cannot overlap. Assign multiple groups to a shared library instead.",
   "请检查群组范围、仓库、分支、文档路径、HTTPS 地址和必填文案。":
@@ -205,7 +221,8 @@ const english: Record<string, string> = {
   管理: "Manage",
   基本信息: "Bot details",
   "名称与 Token": "Name and token",
-  " 个白名单群组": " groups",
+  "已启用 {0} 个群": "Active groups · {0}",
+  未启用群功能: "No group features enabled",
   命令: "Commands",
   默认配置: "Defaults",
   默认规则: "Default rules",
@@ -327,8 +344,9 @@ const english: Record<string, string> = {
   服务器: "Server",
   有单独设置: "Custom rules",
   "跟随 Bot": "Bot defaults",
-  "这里列出白名单中的群组。群名每": "Allowed groups. Names refresh every ",
-  "天更新一次。": " days. ",
+  "只统计已开启群功能的群聊。命令不受这些开关影响。":
+    "Only groups with a feature enabled count as active. Commands work in every group.",
+  "群名每 {0} 天更新一次。": "Group names refresh every {0} days.",
   "群昵称在控制台内共享。": "Nicknames are shared across the console.",
   还没有配置群组: "No groups yet",
   "已更新 {0} 个群名，{1} 个未能获取": "Names updated: {0}. Unavailable: {1}.",
@@ -427,8 +445,8 @@ const english: Record<string, string> = {
   "请为「{0}」选择至少一个群组": "Select at least one group for “{0}”",
   "未单独设置的选项跟随 Bot。修改只对本群生效。":
     "Unset options inherit bot defaults. Changes apply only to this group.",
-  "应用于当前 Bot 的所有白名单群组，单独设置过的选项除外。":
-    "Applies to all groups allowed for this bot unless overridden.",
+  "已添加的群聊默认使用这些设置，群内可单独调整。":
+    "Added groups use these defaults unless you override them.",
   "恢复全部跟随 Bot": "Reset to bot defaults",
   "保存后跟随 Bot": "Save to apply defaults",
   规则分类: "Rule categories",
@@ -461,8 +479,7 @@ const english: Record<string, string> = {
   审核推送: "Review alerts",
   待审通知标题: "Notification title",
   通知正文: "Notification body",
-  撤销更改: "Undo changes",
-  保存设置: "Save settings",
+  撤销: "Undo",
   "缩短保留范围？": "Shorten retention?",
   "下次自动清理会永久删除超出新范围的聊天记录。":
     "The next cleanup will permanently delete records outside the new limits.",

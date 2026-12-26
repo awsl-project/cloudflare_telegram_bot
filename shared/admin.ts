@@ -130,3 +130,11 @@ export function effectiveRules(bot: BotProfile, group?: string): Rules {
   const changes = (group && bot.groups[group]) || {};
   return { ...bot.rules, ...changes, switches: { ...bot.rules.switches, ...changes.switches } };
 }
+
+export function enabledFeatures(bot: BotProfile, group: Group) {
+  if (!group.bots?.includes(bot.id)) return [];
+  const switches = effectiveRules(bot, group.id).switches;
+  return (Object.keys(features) as (keyof typeof features)[])
+    .filter((key) => switches[key])
+    .map((key) => features[key]);
+}

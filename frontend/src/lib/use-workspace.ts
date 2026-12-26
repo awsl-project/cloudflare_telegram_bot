@@ -1,3 +1,4 @@
+import { navigate, followLink } from "./navigation";
 import { tr } from "@/lib/i18n";
 import { useEffect, useEffectEvent, useState, useRef } from "react";
 import { toast } from "sonner";
@@ -10,7 +11,7 @@ export function useWorkspace() {
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const [version, setVersion] = useState(0);
-  const [route, setRoute] = useState(location.hash);
+  const [route, setRoute] = useState(location.pathname);
   const [page] = route.slice(1).split("/");
   const seq = useRef(0);
   async function refresh(reload = false) {
@@ -47,16 +48,18 @@ export function useWorkspace() {
       setAccessError(event instanceof CustomEvent ? event.detail : "");
       setError("");
     };
-    const navigate = () => {
-      setRoute(location.hash);
+    const onRoute = () => {
+      setRoute(location.pathname.replace(/\/+$/, "") || "/");
       setOpen(false);
     };
     const message = (e: MessageEvent) => {
-      if (!/^#(devices|reviews\/[a-f0-9-]{36})$/.test(e.data?.hash)) return;
-      if (location.hash === e.data.hash) reload();
-      else location.hash = e.data.hash;
+      if (!/^\/(devices|reviews\/[a-f0-9-]{36})$/.test(e.data?.path)) return;
+      if (location.pathname === e.data.path) reload();
+      else navigate(e.data.path);
     };
-    window.addEventListener("hashchange", navigate);
+    window.addEventListener("popstate", onRoute);
+    window.addEventListener("navigate", onRoute);
+    document.addEventListener("click", followLink);
     window.addEventListener("unauthorized", signout);
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker
@@ -70,7 +73,9 @@ export function useWorkspace() {
     sessionStorage.removeItem("admin_secret");
     void refresh();
     return () => {
-      window.removeEventListener("hashchange", navigate);
+      window.removeEventListener("popstate", onRoute);
+      window.removeEventListener("navigate", onRoute);
+      document.removeEventListener("click", followLink);
       window.removeEventListener("unauthorized", signout);
       navigator.serviceWorker?.removeEventListener("message", message);
     };
@@ -82,7 +87,7 @@ export function useWorkspace() {
     setLoading(true);
     try {
       await api("setup", "POST");
-      location.hash = "bots";
+      navigate("/bots");
       await refresh();
     } catch (e) {
       toast.error((e as Error).message);

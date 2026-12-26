@@ -59,7 +59,7 @@ export function Login({
             />
             <Button
               type="button"
-              className="absolute top-1 right-1 size-10 text-muted-foreground"
+              className="absolute top-1/2 right-1 size-10 -translate-y-1/2 text-muted-foreground"
               variant="ghost"
               size="icon"
               aria-label={show ? tr("隐藏密钥") : tr("显示密钥")}

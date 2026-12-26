@@ -15,7 +15,7 @@ export function score(item: Item) {
   const label = item.rescored_kind ? tr("补评") + labels[item.rescored_kind] : tr("置信度");
   return label + " " + Math.round(item.confidence * 100) + "%";
 }
-export const states: Record<string, string> = {
+export const states = (): Record<string, string> => ({
   pending: tr("待处理"),
   ignored: tr("已忽略"),
   deleted: tr("已删除"),
@@ -30,7 +30,7 @@ export const states: Record<string, string> = {
   verifying: tr("验证中"),
   retry: tr("待重试"),
   retry_muted: tr("等待恢复"),
-};
+});
 export async function api<T = unknown>(
   path: string,
   method = "GET",
@@ -39,7 +39,7 @@ export async function api<T = unknown>(
 ): Promise<T> {
   const headers: Record<string, string> = { "x-admin-ui": "1", "Content-Type": "application/json" };
   if (auth) headers["x-admin-auth"] = auth;
-  const r = await fetch("/admin/" + path, {
+  const r = await fetch("/api/" + path, {
     method,
     headers,
     body: JSON.stringify(body),
@@ -62,7 +62,7 @@ export async function api<T = unknown>(
     throw new Error(tr((await r.text()).slice(0, 120)));
   if (path === "discord/connect" && !r.ok) throw new Error(tr("请检查 Discord Gateway 绑定和机器人配置。"));
   if (path === "discord/sync" && !r.ok)
-    throw new Error(tr("同步失败，请检查 Discord 应用、机器人权限和频道白名单。"));
+    throw new Error(tr("同步失败，请检查 Discord 应用、机器人权限和频道设置。"));
   if (path === "settings" && r.status === 409)
     throw new Error(tr("同一分支的文档目录不能重叠。共享同一知识库时，请在指定群组里多选。"));
   if (path === "settings" && r.status === 400)

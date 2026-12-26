@@ -102,7 +102,7 @@ export function Status({ value }: { value?: string }) {
         value === "verified" && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
       )}
     >
-      {states[value] || value}
+      {states()[value] || value}
     </Badge>
   );
 }
@@ -122,11 +122,11 @@ export function Loading() {
   );
 }
 
-export function Brand() {
+export function Brand({ className }: { className?: string }) {
   return (
-    <div className="flex items-center gap-2.5 text-[17px] font-semibold tracking-tight">
-      <img src="/icon.svg" alt="" className="size-9" />
-      Bot Console
-    </div>
+    <span className={cn("inline-flex items-center gap-2.5 text-[17px] font-semibold tracking-tight", className)}>
+      <img src="/icon.svg" alt="" className="size-9 shrink-0" />
+      <span>Bot Console</span>
+    </span>
   );
 }

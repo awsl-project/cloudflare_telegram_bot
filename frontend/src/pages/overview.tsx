@@ -1,3 +1,4 @@
+import { enabledFeatures } from "../../../shared/admin";
 import { tr, locale } from "@/lib/i18n";
 import { ReviewIdentity } from "@/components/review-identity";
 import { messageSource } from "../../../shared/groups";
@@ -125,6 +126,9 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
       active = false;
     };
   }, [version]);
+  const enabled = s.groups.filter((g) =>
+    g.platform === "discord" ? g.flags.some(Boolean) : s.bots.some((bot) => enabledFeatures(bot, g).length),
+  ).length;
   const metrics = [
     [tr("群聊消息"), s.stats.total, MessagesSquare, "text-emerald-500", "messages", tr("近 24 小时")],
     [tr("待审核"), s.stats.pending, Inbox, "text-primary", "reviews", tr("当前")],
@@ -140,15 +144,15 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
         </span>
       </div>
       <a
-        href="#bots"
+        href="/bots"
         className="mt-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"
       >
-        {s.bots.length + Number(!!s.services.discord)} {tr("个 Bot ·")} {s.groups.length} {tr("个群组")}{" "}
+        {s.bots.length + Number(!!s.services.discord)} {tr("个 Bot ·")} {tr("已启用 {0} 个群", enabled)}{" "}
         <ArrowUpRight size={14} />
       </a>
       <section className="metrics">
         {metrics.map(([label, v, Icon, color, route, period]) => (
-          <a key={label} href={"#" + route} className="group">
+          <a key={label} href={"/" + route} className="group">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Icon className={color} size={17} />
               {label}
@@ -168,7 +172,7 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
         <div className="mb-2 flex items-center justify-between">
           <h2>{tr("最近待审")}</h2>
           <Button asChild variant="ghost" size="sm" className="text-primary">
-            <a href="#reviews">
+            <a href="/reviews">
               {tr("查看全部")} <ArrowRight />
             </a>
           </Button>
@@ -183,7 +187,7 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
           rows.map((r) => (
             <a
               className="flex items-center group gap-3 border-b py-4 last:border-b-0"
-              href={"#reviews/" + r.id}
+              href={"/reviews/" + r.id}
               key={r.id}
             >
               <GroupAvatar group={messageSource(r).group} />

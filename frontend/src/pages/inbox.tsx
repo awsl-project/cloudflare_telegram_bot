@@ -1,3 +1,4 @@
+import { navigate } from "@/lib/navigation";
 import { tr, locale } from "@/lib/i18n";
 import { ReviewIdentity } from "@/components/review-identity";
 import { groupName, groupKey, messageSource } from "../../../shared/groups";
@@ -29,10 +30,6 @@ const tabs = {
   verification: ["all", "pending", "verified", "cancelled"],
   messages: ["all", "human", "bot"],
 };
-const labels = { ...states, all: tr("全部"), human: tr("群成员"), bot: tr("机器人回复") } as Record<
-  string,
-  string
->;
 function day(sent: number) {
   const date = new Date(sent * 1000);
   const today = new Date();
@@ -54,6 +51,10 @@ type Props = {
   refresh: () => void;
 };
 export function Inbox({ groups, bots, tools, kind, title, version, id, initial, refresh }: Props) {
+  const labels = { ...states(), all: tr("全部"), human: tr("群成员"), bot: tr("机器人回复") } as Record<
+    string,
+    string
+  >;
   const [filter, setFilter] = useState(initial || tabs[kind][0]);
   const [bot, setBot] = useState("");
   const [group, setGroup] = useState("");
@@ -83,7 +84,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
     return (
       <div className="wrap">
         <Button asChild variant="ghost" className="mb-4 text-primary">
-          <a href="#reviews">
+          <a href="/reviews">
             <ArrowLeft />
             {tr("返回消息审核")}
           </a>
@@ -108,7 +109,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
             <Detail
               item={detail}
               onChange={() => {
-                location.hash = "reviews";
+                navigate("/reviews");
                 refresh();
               }}
             />
@@ -137,26 +138,28 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
       {tools &&
         createPortal(
           <>
-            <div className="stepper">
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={tr("上一条")}
-                disabled={index < 1}
-                onClick={() => setSelected(rows?.[index - 1])}
-              >
-                <ChevronUp />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                aria-label={tr("下一条")}
-                disabled={!rows || index + 1 >= rows.length}
-                onClick={() => setSelected(rows?.[index + 1])}
-              >
-                <ChevronDown />
-              </Button>
-            </div>
+            {kind !== "verification" && rows && rows.length > 1 && (
+              <div className="stepper">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={tr("上一条")}
+                  disabled={index < 1}
+                  onClick={() => setSelected(rows?.[index - 1])}
+                >
+                  <ChevronUp />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label={tr("下一条")}
+                  disabled={index + 1 >= rows.length}
+                  onClick={() => setSelected(rows?.[index + 1])}
+                >
+                  <ChevronDown />
+                </Button>
+              </div>
+            )}
             <Popover.Root>
               <Popover.Trigger asChild>
                 <Button
@@ -236,7 +239,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                   <Menu.RadioGroup
                     value={filter}
                     onValueChange={(value) => {
-                      if (initial) history.replaceState(null, "", "#reviews");
+                      if (initial) history.replaceState(null, "", "/reviews");
                       setFilter(value);
                     }}
                   >
@@ -307,7 +310,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
               variant="outline"
               size="sm"
               onClick={() => {
-                if (initial) history.replaceState(null, "", "#reviews");
+                if (initial) history.replaceState(null, "", "/reviews");
                 setFilter(tabs[kind][0]);
               }}
             >

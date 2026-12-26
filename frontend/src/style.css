@@ -113,7 +113,7 @@
     padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
   }
   .nav-link {
-    @apply flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition-colors hover:bg-foreground/5;
+    @apply flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] text-foreground transition-[background-color] hover:bg-foreground/5;
   }
   .app-icon {
     @apply grid size-6 shrink-0 place-items-center rounded-[7px] text-white;
@@ -153,9 +153,6 @@
     box-shadow:
       var(--raised),
       inset 0 1px 1px #fff3;
-  }
-  .toolbar:has(.stepper) > span {
-    @apply max-[359px]:invisible;
   }
   .toolbar button[data-variant="ghost"]:not(:disabled) {
     @apply text-primary;
@@ -285,7 +282,7 @@
     @apply mt-4 flex flex-wrap justify-end gap-1 border-t pt-3;
   }
   .record-actions button {
-    @apply gap-1.5 px-3 text-sm;
+    @apply gap-1.5 px-3 text-sm max-[380px]:[&_svg]:hidden;
   }
   .control,
   .editor {
@@ -385,12 +382,6 @@
   }
   .record-actions button {
     padding-inline: 9px;
-  }
-  [data-slot="button"]:not([data-size="icon-sm"]) {
-    min-height: 44px;
-  }
-  [data-size="icon"] {
-    min-width: 44px;
   }
   .action-menu [role="menuitemradio"],
   .control,

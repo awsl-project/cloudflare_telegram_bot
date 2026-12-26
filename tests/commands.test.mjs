@@ -18,6 +18,7 @@ const {
 
 test("initialization, editing and slash commands share the enabled D1 menu", async (t) => {
     const env = fixture({ ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test,2:test", DB: database(t) });
+    env.config.groups.push({ platform: "telegram", id: "-22", flags: Array(6).fill(false), bots: ["1"] });
     const calls = [];
     const urls = new Map();
     t.mock.method(Telegram.prototype, "callApi", async function (method, args) {
@@ -27,10 +28,10 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
         if (method === "getMyCommands") return [{command: "start"}];
         return true;
     });
-    const app = new Hono().use("/admin/*", auth).route("/admin", admin);
+    const app = new Hono().use("/api/*", auth).route("/api", admin);
     const request = (path, method = "GET", data) =>
         app.request(
-            "/admin/" + path,
+            "/api/" + path,
             {
                 method,
                 headers: { "x-admin-auth": "test", "Content-Type": "application/json" },
@@ -42,7 +43,7 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
         calls
             .filter((c) => c.method === "setMyCommands")
             .map((c) => c.args.commands.map((row) => row.command));
-    assert.equal((await app.request("/admin/commands", {}, env)).status, 401);
+    assert.equal((await app.request("/api/commands", {}, env)).status, 401);
     assert.equal((await request("setup", "POST")).status, 200);
     const original = await (await request("commands?bot=1")).json();
     assert.deepEqual(original.commands, []);
@@ -82,11 +83,11 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
 
     const bot = newTelegramBot(env, "1:test");
     bot.botInfo = { id: 1, username: "demo_bot", is_bot: true, first_name: "Demo" };
-    const send = (text,language_code) =>
+    const send = (text, language_code, chat = { id: 3, type: "private" }) =>
         bot.handleUpdate({
             update_id: 1,
             message: {
-                chat: { id: 3, type: "private" },
+                chat,
                 from: { id: 3, is_bot: false, first_name: "Test",language_code },
                 text,
                 message_id: 1,
@@ -106,12 +107,22 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
     await send("/news@demo_bot");
     assert.equal(hook.mock.callCount(), 1);
     assert.equal(calls.at(-1).args.text, "ok");
+    for (const id of [-22, -33]) {
+        const group = { id, type: "supergroup", title: "Demo" };
+        await send("/ping", "en", group);
+        assert.equal(calls.at(-1).args.text, "pong");
+        await send("/start", "en", group);
+        assert.match(calls.at(-1).args.text, /\/news: News/);
+        await send("/news@demo_bot", "en", group);
+        assert.equal(calls.at(-1).args.text, "ok");
+    }
+    assert.equal(hook.mock.callCount(), 3);
     assert.equal((await request("commands?bot=1", "PUT", { version: saved.version, commands: [] })).status, 200);
     calls.length = 0;
     assert.equal((await request("init?bot=1", "POST")).status, 200);
     assert.deepEqual(menus(), [["start"]]);
     await send("/news");
-    assert.equal(hook.mock.callCount(), 1);
+    assert.equal(hook.mock.callCount(), 3);
 });
 
 test("Webhook templates escape member input and preserve disabled argument forwarding", async (t) => {

@@ -1,7 +1,7 @@
 import { tr } from "@/lib/i18n";
 import { GroupEditor } from "./configuration";
 import { useState } from "react";
-import { refreshDays } from "../../../shared/admin";
+import { refreshDays, enabledFeatures } from "../../../shared/admin";
 import type { BotProfile } from "../../../shared/admin";
 import { ChevronRight, Check, CircleMinus, Pencil, Radio, RefreshCw, UsersRound } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
   const discord = platform === "discord";
   const features = Object.values(groupFeatures[platform]);
   const name = groupName(group, tr);
+  const enabled = bot ? enabledFeatures(bot, group) : [];
   return (
     <div
       className={
@@ -95,7 +96,7 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
       </div>
       {bot ? (
         <a
-          href={"#bots/" + bot.id + "/groups/" + id}
+          href={"/bots/" + bot.id + "/groups/" + id}
           className="flex min-h-11 items-center justify-between gap-2 text-sm text-muted-foreground hover:text-primary lg:justify-end"
         >
           <span>{bot.groups[id] ? tr("有单独设置") : tr("跟随 Bot")}</span>
@@ -115,6 +116,11 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
           ))}
         </div>
       )}
+      {bot && (
+        <p className="col-span-full text-[13px] leading-5 text-muted-foreground">
+          {enabled.length ? enabled.map((label) => tr(label)).join(" · ") : tr("未启用群功能")}
+        </p>
+      )}
     </div>
   );
 }
@@ -128,27 +134,27 @@ export function Groups({
   refresh: () => Promise<void>;
   bot?: BotProfile;
 }) {
-  const s = {
-    groups: summary.groups.filter((g) => (bot ? g.bots?.includes(bot.id) : g.platform === "discord")),
-  };
+  const assigned = summary.groups.filter((g) => (bot ? g.bots?.includes(bot.id) : g.platform === "discord"));
+  const enabled = bot ? assigned.filter((g) => enabledFeatures(bot, g).length).length : assigned.length;
   const { busy, run } = useTask();
   return (
     <div>
-      <h1 className="flex justify-between">
-        {tr("群组管理")} <span className="page-count">{s.groups.length}</span>
+      <h1 className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        {tr("群组管理")} <span className="page-count">{bot ? tr("已启用 {0} 个群", enabled) : enabled}</span>
       </h1>
       <p className="lead">
         {bot && (
           <>
-            {tr("这里列出白名单中的群组。群名每")} {refreshDays} {tr("天更新一次。")}
+            {tr("只统计已开启群功能的群聊。命令不受这些开关影响。")}{" "}
+            {tr("群名每 {0} 天更新一次。", refreshDays)}{" "}
           </>
         )}
         {tr("群昵称在控制台内共享。")}
       </p>
       <GroupEditor summary={summary} refresh={refresh} bot={bot} />
-      {!s.groups.length && <Empty icon={UsersRound} text={tr("还没有配置群组")} />}
+      {!assigned.length && <Empty icon={UsersRound} text={tr("还没有配置群组")} />}
       {(["telegram", "discord"] as const).map((platform) => {
-        const groups = s.groups.filter((g) => g.platform === platform);
+        const groups = assigned.filter((g) => g.platform === platform);
         if (!groups.length) return null;
         return (
           <section key={platform} className="mb-6">

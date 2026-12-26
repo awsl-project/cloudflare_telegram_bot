@@ -64,7 +64,12 @@ function SheetContent({
       >
         {children}
         {showCloseButton && (
-          <SheetPrimitive.Close className="absolute top-[max(.75rem,env(safe-area-inset-top))] right-3 grid size-9 place-items-center rounded-full bg-foreground/7 text-muted-foreground ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-secondary">
+          <SheetPrimitive.Close
+            className={cn(
+              "absolute right-3 grid size-9 place-items-center rounded-full bg-foreground/7 text-muted-foreground ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-secondary",
+              side === "left" ? "top-[calc(env(safe-area-inset-top)+18px)]" : "top-[calc(env(safe-area-inset-top)+12px)]",
+            )}
+          >
             <XIcon className="size-4" />
             <span className="sr-only">{tr("关闭")}</span>
           </SheetPrimitive.Close>

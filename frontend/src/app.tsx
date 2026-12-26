@@ -1,4 +1,5 @@
-import { tr } from "@/lib/i18n";
+import { Language } from "@/components/language";
+import { tr, useLanguage } from "@/lib/i18n";
 import { Service } from "@/pages/configuration";
 import { GroupAvatar } from "@/components/group-avatar";
 import { toast } from "sonner";
@@ -19,6 +20,7 @@ import {
   Inbox as InboxIcon,
   Sun,
   UserRoundCheck,
+  UserRound,
   PanelLeft,
 } from "lucide-react";
 import { useWorkspace } from "@/lib/use-workspace";
@@ -34,19 +36,20 @@ import { Inbox } from "@/pages/inbox";
 import { Devices } from "@/pages/devices";
 import { Settings } from "@/pages/settings";
 
-const pages = {
-  overview: [tr("工作概览"), LayoutDashboard, "bg-cyan-500"],
-  reviews: [tr("消息审核"), InboxIcon, "bg-blue-500"],
-  messages: [tr("群聊记录"), MessagesSquare, "bg-green-500"],
-  verification: [tr("入群验证"), UserRoundCheck, "bg-orange-500"],
-  bots: [tr("我的 Bot"), Bot, "bg-indigo-500"],
-  libraries: [tr("共享知识库"), BookOpen, "bg-orange-500"],
-  devices: [tr("推送通知"), Bell, "bg-red-500"],
-  settings: [tr("系统设置"), SettingsIcon, "bg-zinc-500"],
-} as const;
-type Page = keyof typeof pages;
-
 export function App() {
+  const language = useLanguage();
+  const pages = {
+    overview: [tr("工作概览"), LayoutDashboard, "bg-cyan-500"],
+    reviews: [tr("消息审核"), InboxIcon, "bg-blue-500"],
+    messages: [tr("群聊记录"), MessagesSquare, "bg-green-500"],
+    verification: [tr("入群验证"), UserRoundCheck, "bg-orange-500"],
+    bots: [tr("我的 Bot"), Bot, "bg-indigo-500"],
+    libraries: [tr("共享知识库"), BookOpen, "bg-orange-500"],
+    devices: [tr("推送通知"), Bell, "bg-red-500"],
+    settings: [tr("系统设置"), SettingsIcon, "bg-zinc-500"],
+  } as const;
+  type Page = keyof typeof pages;
+
   const [dark, setDark] = useState(() =>
     localStorage.theme ? localStorage.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches,
   );
@@ -63,7 +66,7 @@ export function App() {
   useEffect(() => {
     document.title = (summary ? pages[page][0] : tr("群组管理")) + " · Bot Console";
     document.querySelector("main")?.scrollTo(0, 0);
-  }, [route, summary?.ready]);
+  }, [route, summary?.ready, language]);
   function changeTheme() {
     localStorage.theme = dark ? "light" : "dark";
     setDark(!dark);
@@ -87,8 +90,8 @@ export function App() {
   if (!summary) return <Login error={error} theme={toggle} onLogin={() => refresh()} />;
   const sidebar = (
     <div className="flex h-full min-h-0 flex-col sidebar">
-      <a href="#overview" onClick={() => setOpen(false)} className="flex h-[72px] shrink-0 items-center px-2">
-        <Brand />
+      <a href="/overview" onClick={() => setOpen(false)} className="flex h-[72px] w-fit shrink-0 items-center px-2">
+        <Brand className="max-lg:gap-2 max-lg:[&>img]:size-8" />
       </a>
       <nav className="flex-1 overflow-y-auto pb-6">
         {(Object.keys(pages) as Page[]).map((k) => {
@@ -106,7 +109,7 @@ export function App() {
                 </div>
               )}
               <a
-                href={"#" + k}
+                href={"/" + k}
                 className={cn("nav-link", page === k && !(k === "bots" && id) && "selected")}
                 aria-current={page === k && !(k === "bots" && id) ? "page" : undefined}
                 onClick={() => setOpen(false)}
@@ -127,7 +130,7 @@ export function App() {
                 ].map((bot) => (
                   <a
                     key={bot.id}
-                    href={"#bots/" + bot.id}
+                    href={"/bots/" + bot.id}
                     className={cn("nav-link my-1 h-14", page === "bots" && id === bot.id && "selected")}
                     aria-current={page === "bots" && id === bot.id ? "page" : undefined}
                     onClick={() => setOpen(false)}
@@ -149,30 +152,41 @@ export function App() {
           );
         })}
       </nav>
-      <div className="flex items-center py-4 pl-2">
-        <div className="min-w-0 flex-1">
-          <b className="block truncate text-[13px]" title={summary.accessEmail}>
-            {summary.accessEmail || tr("管理员")}
-          </b>
-          <p className="truncate text-xs text-muted-foreground">
-            {summary.accessEmail ? "Cloudflare Access" : tr("管理密钥")}
-          </p>
+      <footer className="shrink-0 border-t px-1 pt-4 pb-3">
+        <div className="flex items-center gap-2.5 px-1">
+          <span
+            aria-hidden="true"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-b from-slate-400 to-slate-500 text-base font-semibold text-white"
+          >
+            {summary.accessEmail?.[0]?.toUpperCase() || <UserRound size={19} />}
+          </span>
+          <div className="min-w-0 flex-1">
+            <b className="block truncate text-[13px]" title={summary.accessEmail}>
+              {summary.accessEmail || tr("管理员")}
+            </b>
+            <p className="truncate text-xs text-muted-foreground">
+              {summary.accessEmail ? "Cloudflare Access" : tr("管理密钥")}
+            </p>
+          </div>
         </div>
-        {toggle}
-        <IconButton
-          label={tr("退出登录")}
-          icon={LogOut}
-          onClick={async () => {
-            if (summary.accessEmail) return location.replace("/cdn-cgi/access/logout");
-            try {
-              await api("logout", "POST");
-              location.replace("/");
-            } catch (e) {
-              toast.error((e as Error).message);
-            }
-          }}
-        />
-      </div>
+        <div className="mt-2 flex items-center gap-1">
+          <Language compact />
+          {toggle}
+          <IconButton
+            label={tr("退出登录")}
+            icon={LogOut}
+            onClick={async () => {
+              if (summary.accessEmail) return location.replace("/cdn-cgi/access/logout");
+              try {
+                await api("logout", "POST");
+                location.replace("/");
+              } catch (e) {
+                toast.error((e as Error).message);
+              }
+            }}
+          />
+        </div>
+      </footer>
     </div>
   );
   const primary = [
@@ -189,13 +203,18 @@ export function App() {
           <div className="hidden lg:block">
             <IconButton icon={PanelLeft} label={tr("切换侧栏")} onClick={() => setCollapsed(!collapsed)} />
           </div>
-          <span className="mr-auto min-w-0 truncate text-sm font-semibold">
-            {["reviews", "messages", "verification"].includes(page) ? (
-              pages[page][0]
-            ) : (
-              <span className={cn(!collapsed && "lg:hidden")}>Bot Console</span>
+          <div className="@container flex min-w-0 flex-1 items-center">
+            <a
+              href="/overview"
+              aria-label="Bot Console"
+              className={cn("inline-flex min-h-11 min-w-11 items-center", !collapsed && "lg:hidden")}
+            >
+              <Brand className="gap-2 [&>img]:size-7 @max-[140px]:[&>span]:hidden" />
+            </a>
+            {!collapsed && ["reviews", "messages", "verification"].includes(page) && (
+              <span className="hidden truncate text-sm font-semibold lg:block">{pages[page][0]}</span>
             )}
-          </span>
+          </div>
           <div ref={setTools} className="flex items-center gap-1 empty:hidden sm:gap-2" />
           <IconButton label={tr("刷新")} icon={RefreshCw} busy={loading} onClick={() => refresh(true)} />
         </header>
@@ -204,7 +223,7 @@ export function App() {
             {primary.map(([k, label]) => {
               const Icon = pages[k][1];
               return (
-                <a key={k} href={"#" + k} aria-current={page === k ? "page" : undefined}>
+                <a key={k} href={"/" + k} aria-current={page === k ? "page" : undefined}>
                   <Icon />
                   {label}
                 </a>
