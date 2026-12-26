@@ -193,6 +193,8 @@ test("callback paths stay with the bot when reordered and require the matching i
     assert.equal(await post(path(tokens[0]), secret(tokens[1])), 401);
     assert.equal(await post(path(tokens[0]), derive(tokens[0], "webhook-path")), 401);
     assert.equal(await post(path("1:old"), secret(tokens[0])), 404);
+    assert.equal(await post("/webhook/telegram/0", secret(tokens[0])), 404);
+    assert.equal(await post("/telegram/webhook/0", secret(tokens[0])), 404);
     for (const token of tokens) assert.equal(await post(path(token), secret(token)), 200);
     assert.deepEqual(delivered, tokens);
 });

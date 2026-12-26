@@ -1,13 +1,29 @@
+import { useEffect, useState } from "react";
 import { BellRing, MonitorSmartphone, Send } from "lucide-react";
 import { toast } from "sonner";
 import { api, date, type Summary } from "@/lib/api";
-import { supported, subscribe, unsubscribe } from "@/lib/push";
+import { currentDevice, supported, subscribe, unsubscribe } from "@/lib/push";
 import { Button } from "@/components/ui/button";
 import { Confirm, Empty, useTask } from "@/components/common";
 
 type Props = { summary: Summary; refresh: () => Promise<void> };
 export function Devices({ summary: s, refresh }: Props) {
   const { run, busy } = useTask();
+  const [device, setDevice] = useState<string | null>();
+  useEffect(() => {
+    let active = true;
+    async function check() {
+      const id = await currentDevice().catch(() => null);
+      if (active) setDevice(id);
+    }
+    void check();
+    window.addEventListener("focus", check);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", check);
+    };
+  }, [s.devices]);
+  const enabled = s.devices.some((d) => d.id === device);
   const hint = !s.pushKey
     ? "请先配置 VAPID_KEYS 和 VAPID_SUBJECT。"
     : !supported
@@ -25,20 +41,37 @@ export function Devices({ summary: s, refresh }: Props) {
             <BellRing className="text-rose-500" size={18} />
             本机通知
           </h2>
-          <p>{hint || "iPhone 请先将此页面添加到主屏幕，再从主屏幕打开。"}</p>
+          <p>
+            {enabled
+              ? "本机已订阅待审核消息提醒。"
+              : hint ||
+                (device
+                  ? "浏览器已授权，请重新订阅以恢复提醒。"
+                  : "iPhone 请先将此页面添加到主屏幕，再从主屏幕打开。")}
+          </p>
         </div>
-        <Button
-          disabled={!!hint || busy}
-          onClick={() =>
-            run(async () => {
-              await subscribe(s.pushKey!);
-              await refresh();
-              toast.success("已开启通知，可发送测试");
-            })
-          }
-        >
-          开启通知
-        </Button>
+        {device === undefined ? (
+          <span className="text-sm text-muted-foreground" role="status">
+            检查中…
+          </span>
+        ) : enabled ? (
+          <span className="text-sm font-medium text-green-600 dark:text-green-400" role="status">
+            已开启
+          </span>
+        ) : (
+          <Button
+            disabled={!!hint || busy}
+            onClick={() =>
+              run(async () => {
+                await subscribe(s.pushKey!);
+                await refresh();
+                toast.success("已开启通知，可发送测试");
+              })
+            }
+          >
+            {device ? "重新订阅" : "开启通知"}
+          </Button>
+        )}
       </section>
       <h2 className="mt-9 mb-3">
         已订阅设备 <span className="ml-1 text-muted-foreground">{s.devices.length}</span>
@@ -49,7 +82,10 @@ export function Devices({ summary: s, refresh }: Props) {
             <div className="flex items-center gap-4">
               <MonitorSmartphone className="shrink-0 text-primary" />
               <div>
-                <h3 className="break-all">{d.device}</h3>
+                <h3 className="break-all">
+                  {d.device}
+                  {device === d.id && <span className="ml-2 text-xs text-primary">本机</span>}
+                </h3>
                 <p>{date(d.created)} 订阅</p>
               </div>
             </div>

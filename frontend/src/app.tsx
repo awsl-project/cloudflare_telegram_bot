@@ -1,11 +1,10 @@
 import { discordCommandsEnabled } from "../../shared/groups";
-import { DropdownMenu as Menu } from "radix-ui";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Bell,
-  Ellipsis,
+  Menu,
   SquareTerminal,
   Database,
   LayoutDashboard,
@@ -120,16 +119,16 @@ export function App() {
           );
         })}
       </nav>
-      <div className="flex items-center gap-2.5 px-1 py-4">
-        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-linear-to-b from-slate-300 to-slate-500 text-base font-medium text-white">
-          {(summary.accessEmail || "管理员")[0].toUpperCase()}
-        </span>
+      <div className="flex items-center py-4 pl-2">
         <div className="min-w-0 flex-1">
-          <b className="block truncate text-sm" title={summary.accessEmail}>
+          <b className="block truncate text-[13px]" title={summary.accessEmail}>
             {summary.accessEmail || "管理员"}
           </b>
-          <p className="truncate text-xs text-muted-foreground">{summary.bot || "Bot Console"}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {summary.accessEmail ? "Cloudflare Access" : "管理密钥"}
+          </p>
         </div>
+        {toggle}
         <IconButton
           label="退出登录"
           icon={LogOut}
@@ -164,33 +163,7 @@ export function App() {
             {["reviews", "messages", "verification"].includes(page) ? pages[page][0] : "Bot Console"}
           </span>
           <div ref={setTools} className="flex items-center gap-2 empty:hidden sm:gap-3" />
-          <Menu.Root>
-            <Menu.Trigger asChild>
-              <Button aria-label="更多操作" variant="ghost" size="icon">
-                <Ellipsis />
-              </Button>
-            </Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Content align="end" sideOffset={8} className="action-menu">
-                <Menu.Item onSelect={() => refresh(true)} disabled={loading}>
-                  <RefreshCw />
-                  刷新
-                </Menu.Item>
-                <Menu.Item onSelect={changeTheme}>
-                  <ThemeIcon />
-                  {themeLabel}
-                </Menu.Item>
-                <Menu.Item
-                  onSelect={() => {
-                    location.hash = "devices";
-                  }}
-                >
-                  <Bell />
-                  推送通知
-                </Menu.Item>
-              </Menu.Content>
-            </Menu.Portal>
-          </Menu.Root>
+          <IconButton label="刷新" icon={RefreshCw} busy={loading} onClick={() => refresh(true)} />
         </header>
         <Sheet open={open} onOpenChange={setOpen}>
           <nav aria-label="主导航" className="tab-bar lg:hidden">
@@ -204,11 +177,23 @@ export function App() {
               );
             })}
             <SheetTrigger aria-label="打开菜单" data-selected={!primary.some(([k]) => k === page)}>
-              <Ellipsis />
+              <Menu />
               更多
             </SheetTrigger>
           </nav>
-          <SheetContent side="left" className="w-[278px]" aria-describedby={undefined}>
+          <SheetContent
+            side="left"
+            className="w-[278px]"
+            aria-describedby={undefined}
+            onOpenAutoFocus={(event) => {
+              const active = (event.currentTarget as HTMLElement).querySelector<HTMLElement>(
+                'nav [aria-current="page"]',
+              );
+              if (!active) return;
+              event.preventDefault();
+              active.focus();
+            }}
+          >
             <SheetTitle className="sr-only">后台导航</SheetTitle>
             {sidebar}
           </SheetContent>

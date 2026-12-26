@@ -25,7 +25,6 @@ export function useRecords(url: string, version: number, id?: string) {
         if (n !== seq.current) return;
         setRows(data.slice(0, 50));
         setMore(data.length > 50);
-        setSelected(data[0]);
       })
       .catch((e) => {
         if (n === seq.current) setError(e.message);

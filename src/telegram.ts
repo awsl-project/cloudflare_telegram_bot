@@ -22,12 +22,9 @@ export function newTelegramBot(env: Bindings, token: string) {
 
 export const telegramWebhooks = new Hono<HonoCustomType>();
 
-telegramWebhooks.on("POST", [telegramPrefix + ":key", "/telegram/webhook/:key"], async (c) => {
-    const key = c.req.param("key") ?? "";
-    const tokens = getTelegramTokens(c.env);
-    const token = /^\d{1,8}$/.test(key)
-        ? tokens[Number(key)]
-        : /^[a-f0-9]{32}$/.test(key) && tokens.find((t) => webhookPath(t) === c.req.path);
+telegramWebhooks.post(`${telegramPrefix}:key`, async (c) => {
+    if (!/^[a-f0-9]{32}$/.test(c.req.param("key"))) return c.notFound();
+    const token = getTelegramTokens(c.env).find((t) => webhookPath(t) === c.req.path);
     if (!token) return c.notFound();
     const secret = c.req.header("X-Telegram-Bot-Api-Secret-Token") ?? "";
     if (!/^[a-f0-9]{64}$/.test(secret) || !timingSafeEqual(Buffer.from(secret), Buffer.from(webhookSecret(token))))

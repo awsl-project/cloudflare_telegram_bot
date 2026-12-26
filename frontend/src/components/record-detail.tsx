@@ -68,7 +68,7 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
         </details>
       )}
       {!!item.context?.length && (
-        <details open>
+        <details>
           <summary className="cursor-pointer">消息上下文</summary>
           {item.context.map((m) => (
             <div key={m.mid} className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
