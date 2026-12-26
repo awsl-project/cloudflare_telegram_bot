@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Telegram } from "telegraf";
+import { Telegram, TelegramError } from "telegraf";
 import { runnerImport } from "vite";
 import { database, fixture } from "./d1.mjs";
 
@@ -160,4 +160,29 @@ test("legacy membership links resolve to known platform IDs only within the same
     assert.equal(events[0].operator.name, "Operator");
     assert.equal(events[0].sender, "123");
     assert.doesNotMatch(JSON.stringify(events), /U-|actorAlias/);
+});
+
+test("missing names are checked once against the matching private profile and same-group review", async (t) => {
+    const { module: { syncMembers } } = await runnerImport("./src/admin/actors.ts");
+    const DB = database(t);
+    const env = fixture({ DB, TELEGRAM_BOT_TOKENS: "1:test", VERIFY_CHAT_IDS: "-2" });
+    await setup(DB);
+    for (const id of ["123", "124", "125"]) {
+        DB.prepare("INSERT INTO member_profiles VALUES('1:-2',?,?,unixepoch())").bind(id, JSON.stringify({ id })).run();
+    }
+    DB.prepare("INSERT INTO reviews(id,scope,user_id,actor,created) VALUES('r','1:-2',124,?,unixepoch())")
+        .bind(JSON.stringify({ id: "124", name: "Sam" })).run();
+    const calls = t.mock.method(Telegram.prototype, "callApi", async (method, args) => {
+        if (method === "getChatMember") return { status: "left", user: { id: args.user_id, first_name: "" } };
+        assert.equal(method, "getChat");
+        if (args.chat_id === 125) throw new TelegramError({ error_code: 400, description: "Bad Request: chat not found" });
+        return { type: "private", id: 123, first_name: "Alex" };
+    });
+    await syncMembers(env);
+    await syncMembers(env);
+    assert.equal(calls.mock.callCount(), 6);
+    const read = id => JSON.parse(DB.prepare("SELECT identity FROM member_profiles WHERE id=?").bind(id).first("identity"));
+    assert.equal(read("123").name, "Alex");
+    assert.equal(read("124").name, "Sam");
+    assert.deepEqual(read("125"), { id: "125", lookup: "empty_left:chat_not_found" });
 });

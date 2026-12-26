@@ -46,7 +46,33 @@ export async function reviewActors<T extends Row>(env: Bindings, rows: T[]) {
     );
 }
 
-export async function syncMembers(env: Bindings, limit = 16) {
+function lookupError(error: unknown) {
+    if (!(error instanceof TelegramError)) throw error;
+    if (error.code === 403) return "forbidden";
+    if (error.code !== 400) throw error;
+    if (/user not found|user_id_invalid|participant_id_invalid/i.test(error.description)) return "user_not_found";
+    if (/chat not found/i.test(error.description)) return "chat_not_found";
+    if (/user is deactivated/i.test(error.description)) return "deactivated";
+    return "bad_request";
+}
+
+async function resolveMember(api: Telegram, chat: string, id: string, saved: Actor, review: string | null) {
+    const member = await api.getChatMember(Number(chat), Number(id)).catch(lookupError);
+    const user = typeof member !== "string" && String(member.user.id) === id ? member.user : null;
+    const actor = user ? telegramActor(user) : saved;
+    if (actor.name) return actor;
+    const reason = typeof member === "string" ? member : user ? "empty_" + member.status : "mismatch";
+    const info = await api.getChat(Number(id)).catch(lookupError);
+    const profile = typeof info !== "string" && info.type === "private" && String(info.id) === id
+        ? telegramActor(info) : null;
+    if (profile?.name) return { ...profile, lookup: reason + ":profile" };
+    const previous: Actor | null = review && JSON.parse(review);
+    if (previous?.id === id && previous.name) return { ...previous, lookup: reason + ":review" };
+    const result = typeof info === "string" ? info : profile ? "empty" : "mismatch";
+    return { id, username: actor.username || profile?.username || saved.username, lookup: reason + ":" + result };
+}
+
+export async function syncMembers(env: Bindings, limit = 20) {
     const db = env.DB;
     await ensureMembers(db);
     const { results } = await db
@@ -104,30 +130,30 @@ export async function syncMembers(env: Bindings, limit = 16) {
     }
     const { results: missing } = await db
         .prepare(
-            `SELECT scope,id FROM member_profiles
-        WHERE updated=0 ORDER BY scope,id LIMIT ?`,
+            `SELECT scope,id,identity, (SELECT actor FROM reviews r WHERE r.scope=p.scope
+                AND r.user_id=cast(p.id AS INTEGER) AND r.created>unixepoch()-86400
+                AND json_extract(actor,'$.name') IS NOT NULL ORDER BY r.created DESC LIMIT 1) AS review
+            FROM member_profiles p WHERE scope NOT LIKE 'discord:%' AND cast(id AS INTEGER)>0
+                AND json_extract(identity,'$.name') IS NULL AND json_extract(identity,'$.lookup') IS NULL
+            ORDER BY updated,scope,id LIMIT ?`,
         )
         .bind(limit)
-        .all<{ scope: string; id: string }>();
+        .all<{ scope: string; id: string; identity: string; review: string | null }>();
     for (let i = 0; i < missing.length; i += 4) {
         const writes = await Promise.all(
-            missing.slice(i, i + 4).map(async ({ scope, id }) => {
+            missing.slice(i, i + 4).map(async ({ scope, id, identity, review }) => {
                 const [bot, chat] = scope.split(":");
                 const token = botToken(env, bot);
                 const enabled = env.config.groups.some((g) => g.id === chat && g.bots?.includes(bot));
-                const member =
-                    token && enabled
-                        ? await new Telegram(token).getChatMember(Number(chat), Number(id)).catch((error) => {
-                              if (error instanceof TelegramError && error.code === 400) return null;
-                              throw error;
-                          })
-                        : null;
-                const actor = member && String(member.user.id) === id ? telegramActor(member.user) : { id };
+                const saved = JSON.parse(identity) as Actor;
+                const actor = token && enabled
+                    ? await resolveMember(new Telegram(token), chat, id, saved, review)
+                    : { ...saved, lookup: "disabled" };
                 return db
                     .prepare(
-                        "UPDATE member_profiles SET identity=?,updated=unixepoch() WHERE scope=? AND id=? AND updated=0",
+                        "UPDATE member_profiles SET identity=?,updated=unixepoch() WHERE scope=? AND id=? AND identity=?",
                     )
-                    .bind(JSON.stringify(actor), scope, id);
+                    .bind(JSON.stringify(actor), scope, id, identity);
             }),
         );
         await db.batch(writes);

@@ -107,3 +107,14 @@ jobs:
             FROM member_profiles WHERE scope NOT LIKE 'discord:%'"
           node_modules/.bin/wrangler d1 execute cloudflare-bot-console-db --remote --command "$sql" --json 2>/dev/null |
           jq -ec '.[0].results[0] | {profiles,named,awaitingLookup} | select(all(type=="number"))'
+          sql="SELECT coalesce(json_extract(p.identity,'$.lookup'),'unchecked') AS outcome,
+              count(*) AS total, count(json_extract(p.identity,'$.name')) AS named,
+              count(json_extract(p.identity,'$.username')) AS usernames,
+              count(v.user_id) AS verifications
+            FROM member_profiles p LEFT JOIN verifications v
+              ON p.scope=v.bot_id||':'||v.chat_id AND p.id=cast(v.user_id AS TEXT)
+            WHERE p.scope NOT LIKE 'discord:%' AND (json_extract(p.identity,'$.name') IS NULL
+              OR json_extract(p.identity,'$.lookup') IS NOT NULL)
+            GROUP BY outcome"
+          node_modules/.bin/wrangler d1 execute cloudflare-bot-console-db --remote --command "$sql" --json 2>/dev/null |
+          jq -ec '.[0].results | {lookups:map({outcome,total,named,usernames,verifications})}'
