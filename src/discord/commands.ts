@@ -10,15 +10,17 @@ import { discordChannels } from "../groups";
 
 export type { Interaction };
 
-export async function syncDiscord(env: Bindings) {
-    const channels = discordChannels(env);
+export async function syncDiscord(env: Bindings, bot: string) {
+    const app = env.config.discord.find((app) => app.key === bot);
+    if (!app?.id) return false;
+    const channels = discordChannels(env, bot);
     const guilds = new Set(
         channels
             .filter((c) => c.commands)
             .map((c) => c.id.split(":")[0]),
     );
-    if (!env.config.discord.id || !guilds.size) return false;
-    const { commands } = await catalog(env);
+    if (!guilds.size) return false;
+    const { commands } = await catalog(env, bot);
     if (channels.some((c) => c.commands && c.ask) && askConflict(commands)) return false;
     const menu = [
         {
@@ -43,7 +45,7 @@ export async function syncDiscord(env: Bindings) {
                     : [],
             })),
     ];
-    const rest = discord(env.config.discord.token);
+    const rest = discord(app.token);
     for (const guild of guilds) {
         const ask = channels.some((c) => c.commands && c.ask && c.id.startsWith(guild + ":"));
         const body = ask ? [...menu, {
@@ -52,18 +54,16 @@ export async function syncDiscord(env: Bindings) {
             description_localizations: { "zh-CN": "向此频道的知识库提问" },
             options: [{ type: 3, name: "question", description: "Question", required: true, max_length: 2000 }],
         }] : menu;
-        await rest.put(Routes.applicationGuildCommands(env.config.discord.id, guild), { body });
+        await rest.put(Routes.applicationGuildCommands(app.id, guild), { body });
     }
     return true;
 }
 
-export function allowed(env: Bindings, event: Interaction) {
+export function allowed(env: Bindings, event: Interaction, bot: string) {
     return (
         event.type === 2 &&
         event.data?.type === 1 &&
-        !!env.config.discord.id &&
-        event.application_id === env.config.discord.id &&
-        discordChannels(env).some((c) => c.commands && c.id === event.guild_id + ":" + event.channel_id)
+        discordChannels(env, bot).some((c) => c.commands && c.id === event.guild_id + ":" + event.channel_id)
     );
 }
 
@@ -76,15 +76,15 @@ export const denied = (event: Interaction) => ({
     },
 });
 
-async function run(env: Bindings, event: Interaction) {
+async function run(env: Bindings, event: Interaction, bot: string) {
     if (event.data?.name === "ping") return "pong";
     const channel = event.guild_id + ":" + event.channel_id;
-    if (event.data.name === "ask" && event.data.type === 1 && discordChannels(env).some((c) => c.id === channel && c.ask)) {
+    if (event.data.name === "ask" && event.data.type === 1 && discordChannels(env, bot).some((c) => c.id === channel && c.ask)) {
         const question = event.data.options?.find((option) => option.name === "question");
         if (!question || !("value" in question) || typeof question.value !== "string" || !question.value.trim())
             return zh(event) ? "请输入问题。" : "Enter a question.";
         const now = Date.now();
-        const scope = "discord:" + channel;
+        const scope = bot + ":" + channel;
         const result = await env.AGENT.getByName(topicKey(scope, null)).ask({
             scope,
             mid: discordMessageKey(event.id),
@@ -99,7 +99,7 @@ async function run(env: Bindings, event: Interaction) {
         if (!result) throw new Error("Empty answer");
         return result;
     }
-    const { commands } = await catalog(env);
+    const { commands } = await catalog(env, bot);
     const command = commands.find((c) => c.enabled && c.command === event.data?.name);
     if (!command) return zh(event) ? "命令已停用。" : "This command is disabled.";
     const args = event.data.type === 1 && event.data.options?.find((o) => o.name === "args");
@@ -107,8 +107,10 @@ async function run(env: Bindings, event: Interaction) {
 }
 
 export async function respond(env: Bindings, event: Interaction) {
-    const rest = discord(env.config.discord.token);
-    const text = await run(env, event).catch(() =>
+    const app = env.config.discord.find((app) => app.id === event.application_id);
+    if (!app) throw new Error("Unknown Discord application");
+    const rest = discord(app.token);
+    const text = await run(env, event, app.key).catch(() =>
         zh(event) ? "命令执行失败，请稍后重试。" : "Command failed. Please try again later.",
     );
     await rest.patch(Routes.webhookMessage(event.application_id, event.token), {

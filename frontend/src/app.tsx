@@ -2,7 +2,6 @@ import { Language } from "@/components/language";
 import { version as appVersion } from "../../package.json";
 import { tr, useLanguage } from "@/lib/i18n";
 import { DatabaseSettings, Service } from "@/pages/configuration";
-import { GroupAvatar } from "@/components/group-avatar";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import {
@@ -30,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Login } from "@/pages/login";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/sheet";
-import { IconButton, Loading, Brand } from "@/components/common";
+import { IconButton, Loading, Brand, RequestProgress } from "@/components/common";
 import { Bots } from "@/pages/bots";
 import { Overview } from "@/pages/overview";
 import { Audit } from "@/pages/audit";
@@ -60,6 +59,7 @@ export function App() {
     useWorkspace();
   const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const afterSave = () => refresh(false, true);
   const [key, id, section, chat] = route.slice(1).split("/");
   const page: Page = Object.hasOwn(pages, key) ? (key as Page) : "overview";
   useEffect(() => {
@@ -77,7 +77,7 @@ export function App() {
   const themeLabel = dark ? tr("浅色模式") : tr("深色模式");
   const ThemeIcon = dark ? Sun : Moon;
   const toggle = <IconButton label={themeLabel} icon={ThemeIcon} onClick={changeTheme} />;
-  if (summary === undefined) return <Loading />;
+  if (summary === undefined) return <main className="grid min-h-dvh place-items-center"><Loading /></main>;
   if (accessError)
     return (
       <main className="grid min-h-dvh place-items-center p-6">
@@ -113,8 +113,8 @@ export function App() {
               )}
               <a
                 href={"/" + k}
-                className={cn("nav-link", page === k && !(k === "bots" && id) && "selected")}
-                aria-current={page === k && !(k === "bots" && id) ? "page" : undefined}
+                className={cn("nav-link", page === k && "selected")}
+                aria-current={page === k ? "page" : undefined}
                 onClick={() => setOpen(false)}
               >
                 <span className={cn("app-icon", color)}>
@@ -123,34 +123,6 @@ export function App() {
                 {label}
                 {k === "reviews" && !!summary.stats?.pending && <strong>{summary.stats.pending}</strong>}
               </a>
-              {k === "bots" &&
-                summary.ready &&
-                [
-                  ...summary.bots,
-                  ...(summary.services.discord
-                    ? [{ id: "discord", name: summary.services.discord.name, username: "" }]
-                    : []),
-                ].map((bot) => (
-                  <a
-                    key={bot.id}
-                    href={"/bots/" + bot.id}
-                    className={cn("nav-link my-1 h-14", page === "bots" && id === bot.id && "selected")}
-                    aria-current={page === "bots" && id === bot.id ? "page" : undefined}
-                    onClick={() => setOpen(false)}
-                  >
-                    <GroupAvatar group={bot.id} size={32} />
-                    <span className="min-w-0">
-                      <span className="block truncate">{bot.name}</span>
-                      <span className="block truncate text-xs font-normal text-muted-foreground">
-                        {bot.id === "discord"
-                          ? "Discord"
-                          : bot.username
-                            ? "@" + bot.username
-                            : "Telegram · " + bot.id}
-                      </span>
-                    </span>
-                  </a>
-                ))}
             </div>
           );
         })}
@@ -214,6 +186,7 @@ export function App() {
       {!collapsed && <aside className="hidden w-[252px] shrink-0 lg:block">{sidebar}</aside>}
       <section className="relative flex min-w-0 flex-1 flex-col">
         <header className="toolbar">
+          <RequestProgress />
           <div className="hidden lg:block">
             <IconButton icon={PanelLeft} label={tr("切换侧栏")} onClick={() => setCollapsed(!collapsed)} />
           </div>
@@ -286,26 +259,28 @@ export function App() {
               section={section}
               chat={chat}
               version={version}
-              refresh={refresh}
+              refresh={afterSave}
             />
           ) : page === "devices" ? (
-            <Devices summary={summary} refresh={refresh} />
+            <Devices summary={summary} refresh={afterSave} />
           ) : page === "settings" && id ? (
-            <Service key={id} section={id} summary={summary} refresh={refresh} />
+            <Service key={id} section={id} summary={summary} refresh={afterSave} />
           ) : page === "settings" || page === "libraries" ? (
             <Settings
               key={page}
               libraries={page === "libraries"}
               tools={tools}
               summary={summary}
-              refresh={refresh}
+              refresh={afterSave}
             />
           ) : (
             <Inbox
               key={route}
               tools={tools}
               groups={summary.groups}
-              bots={summary.bots}
+              bots={page === "messages"
+                ? [...summary.bots, ...summary.services.discordBots.map(({ key, name }) => ({ id: key, name }))]
+                : summary.bots}
               kind={page}
               title={pages[page][0]}
               initial={page === "reviews" && id === "deleted" ? "deleted" : undefined}

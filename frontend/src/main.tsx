@@ -10,8 +10,9 @@ createRoot(document.getElementById("root")!).render(
     <Toaster
       position="top-center"
       offset={76}
-      mobileOffset={{ top: "calc(76px + env(safe-area-inset-top))" }}
+      mobileOffset={{ top: "calc(8px + env(safe-area-inset-top))" }}
       toastOptions={{ className: "notice" }}
+      visibleToasts={1}
     />
   </TooltipProvider>,
 );

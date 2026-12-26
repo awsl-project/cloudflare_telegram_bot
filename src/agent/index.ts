@@ -5,7 +5,7 @@ import { audit } from "../audit";
 import { DurableObject } from "cloudflare:workers";
 import { Telegram } from "telegraf";
 import { runtime } from "../config";
-import { discordChannels } from "../groups";
+import { groupKey } from "../../shared/groups";
 import { settings } from "../settings";
 import type { WorkerEnv, Bindings } from "../type";
 import { modelId } from "../utils";
@@ -30,8 +30,8 @@ export class GroupAgent extends DurableObject<WorkerEnv> {
     async ask(message: Incoming<string>) {
         const turn = (this.pendingAsk ?? Promise.resolve()).then(async () => {
             const env = await runtime(this.env);
-            const channel = discordChannels(env).find((c) => "discord:" + c.id === message.scope);
-            if (!channel?.commands || !channel.ask) throw new Error("Channel disabled");
+            const channel = env.config.groups.find((g) => g.platform === "discord" && groupKey(g) === message.scope);
+            if (!channel?.flags[0] || !channel.flags[2]) throw new Error("Channel disabled");
             const config = await settings(env.DB);
             const store = this.ctx.storage;
             const expiry = await store.get<number>("expires");
@@ -41,7 +41,7 @@ export class GroupAgent extends DurableObject<WorkerEnv> {
                 await store.put("expires", expires);
                 await store.setAlarm(expires);
             }
-            return answer(env, message, config, true, channel.keep, store);
+            return answer(env, message, config, true, channel.flags[1], store);
         });
         this.pendingAsk = turn.then(() => {}, () => {});
         return turn;

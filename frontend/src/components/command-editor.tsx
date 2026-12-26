@@ -251,7 +251,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
             <Button type="button" disabled={busy} variant="outline" onClick={() => close()}>
               {tr("取消")}
             </Button>
-            <Button disabled={busy} type="submit">
+            <Button loading={busy} type="submit">
               {busy ? tr("保存中…") : tr("保存并同步")}
             </Button>
           </div>

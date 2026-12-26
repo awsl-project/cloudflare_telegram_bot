@@ -35,7 +35,7 @@ flowchart LR
 - [frontend/src](../../frontend/src) 包含 React 和 TypeScript 控制台、Tailwind 样式、shadcn/ui 组件和推送 Service Worker。[静态重写规则](../../frontend/public/_redirects)支持直接打开 `/bots` 等页面。
 - [shared](../../shared) 定义类型、限制和功能顺序。[命令模块](../../src/commands)使用独立的 D1 命令列表，AI 工具无法调用。
 - [Telegram](../../src/telegram.ts) 分别验证稳定回调路径和密钥头。路径取 Token 对 `webhook-path` 计算 HMAC-SHA256 的前 32 个十六进制字符，密钥头使用 `telegram-webhook` 对应的完整结果。已保存域名时，轮换 Token 后会在下一轮定时检查重新注册。日志中不要记录回调地址或密钥头。
-- [Discord](../../src/discord) 使用 Ed25519 验签并核对应用和频道。命令先确认，再通过 `@discordjs/rest` 写回结果。定时同步以频道为单位在 settings 第 9 行记录最新消息 ID。管理接口 `POST /api/discord/manage` 接受 `id`（服务器 ID:频道 ID）、`action`（`delete`、`kick` 或 `ban`）和字符串 `target`（消息或成员 ID），仅限开启手动管理的频道。
+- [Discord](../../src/discord) 使用 Ed25519 验签并核对应用和频道。命令先确认，再通过 `@discordjs/rest` 写回结果。定时同步以频道为单位在 settings 第 9 行记录最新消息 ID。管理接口 `POST /api/discord/manage?bot=<key>` 接受 `id`（服务器 ID:频道 ID）、`action`（`delete`、`kick` 或 `ban`）和字符串 `target`（消息或成员 ID），仅限开启手动管理的频道。
 - [GroupAgent](../../src/agent) 按 Bot、群和话题排队处理 Telegram 任务。七个只读工具覆盖历史搜索、消息上下文、回复链、文档搜索与读取、Issue 搜索与读取。文档搜索最多返回五项。
 - [数据库初始化与清理](../../src/database.ts)、[审核](../../src/moderation)和[管理 API](../../src/admin) 共用 D1。[定时入口](../../src/index.ts)负责清理、Telegram 回调维护、Discord 消息同步、群名与文档刷新。
 

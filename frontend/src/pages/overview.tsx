@@ -147,7 +147,7 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
         href="/bots"
         className="mt-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"
       >
-        {s.bots.length + Number(!!s.services.discord)} {tr("个 Bot ·")} {tr("已启用 {0} 个群", enabled)}{" "}
+        {s.bots.length + s.services.discordBots.length} {tr("个 Bot ·")} {tr("已启用 {0} 个群", enabled)}{" "}
         <ArrowUpRight size={14} />
       </a>
       <section className="metrics">

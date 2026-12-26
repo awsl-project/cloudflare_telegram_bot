@@ -8,6 +8,12 @@
 2. Install from the lockfile. Run `pnpm run check`, `pnpm test` and `pnpm run build`. Update the CI copy of TOML before deploying through Actions. Use `pnpm run deploy` for manual deployment.
 3. Open the console. If prompted, select **Migrate**. No action is needed if **Settings → Database** shows **Initialized**. Check bot identities, channel assignments and retained messages. Check the Telegram connection, test `/ping` and verify a direct link such as `/bots`. API clients now use `/api/*` in place of `/admin/*`. Old page bookmarks such as `/#bots` still open. Key-based sessions may require a fresh sign-in.
 
+## Multiple Discord bots
+
+Record the Worker version and confirm a D1 recovery point before deploying. The first load of a single-bot configuration runs the [one-time migration](../../src/migrations/discord.ts) inside the Worker. One D1 transaction updates encrypted configuration, commands, channel records, nicknames, cursors and library access. No manual key export is needed. Discord scopes use `discord:applicationID:guildID:channelID`. Discord conversations start fresh and the old objects expire on schedule. Telegram scopes stay unchanged.
+
+Run Observe Worker and check for `discordVersion=2`, `commandTable=1` and `unscoped=0`. Before reverting to a single-bot release, pause writes, assess changes since the recovery point and coordinate restoring D1 with the Worker rollback. The old Worker cannot read the new configuration.
+
 ## Move Discord to HTTP
 
 For an existing installation that deployed `v2`, keep its migration history, remove the `DISCORD_GATEWAY` binding and append a new `[[migrations]]` block with an unused tag such as `tag = "v3"` and `deleted_classes = ["DiscordGateway"]`. [Deleting the class](https://developers.cloudflare.com/workers/wrangler/configuration/#migrations) removes its objects and their state. Check the deployed history first. Keep `GroupAgent`. Fresh installations use the template. Update the production TOML in Actions if used.

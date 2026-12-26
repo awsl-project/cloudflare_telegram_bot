@@ -1,6 +1,6 @@
 import { syncTimes } from "./sync";
 import { Telegram } from "telegraf";
-import { groupKey, type Group } from "../shared/groups";
+import { belongsToDiscord, groupKey, type Group } from "../shared/groups";
 import type { Bindings } from "./type";
 import { getTelegramTokens } from "./utils";
 
@@ -10,9 +10,9 @@ export const nicknameSql = `(SELECT json_extract(value, '$."' || ${groupKeySql} 
 
 export const groups = (env: Bindings): Group[] => env.config.groups;
 
-export function discordChannels(env: Bindings) {
+export function discordChannels(env: Bindings, bot: string) {
     return groups(env)
-        .filter((g) => g.platform === "discord")
+        .filter((g) => belongsToDiscord(g, bot))
         .map(({ id, flags: [commands, keep, ask, manage] }) => ({ id, commands, keep, ask, manage }));
 }
 

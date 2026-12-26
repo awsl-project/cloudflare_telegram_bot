@@ -1,3 +1,4 @@
+import { isDiscordBot } from "../../shared/groups";
 import {
     validateRequest,
     commandName,
@@ -55,36 +56,24 @@ export function validate(input: unknown): Command[] {
     });
 }
 
-export async function catalog(env: Bindings, id = "discord"): Promise<Catalog> {
-    if (id !== "discord") {
-        await profile(env, id);
-        const data = await env.DB.prepare("SELECT catalog FROM bot_profiles WHERE id=?")
-            .bind(id)
-            .first<string>("catalog");
-        return JSON.parse(data!);
-    }
-    const read = () => env.DB.prepare("SELECT value FROM settings WHERE id=2").first<string>("value");
+export async function catalog(env: Bindings, id: string): Promise<Catalog> {
+    const discord = isDiscordBot(id);
+    if (!discord) await profile(env, id);
+    const table = discord ? "discord_commands" : "bot_profiles";
+    const read = () => env.DB.prepare(`SELECT catalog FROM ${table} WHERE id=?`).bind(id).first<string>("catalog");
     const saved = await read();
     if (saved) return JSON.parse(saved);
+    if (!discord) throw new Error("Missing bot profile");
     const initial: Catalog = { version: crypto.randomUUID(), commands: [] };
-    const created = await env.DB.prepare("INSERT OR IGNORE INTO settings(id,value) VALUES(2,?)")
-        .bind(JSON.stringify(initial))
-        .run();
+    const created = await env.DB.prepare("INSERT OR IGNORE INTO discord_commands(id,catalog) VALUES(?,?)")
+        .bind(id, JSON.stringify(initial)).run();
     if (created.meta.changes) return initial;
     return JSON.parse((await read())!);
 }
 
 export async function replaceCatalog(db: D1Database, version: string, next: Catalog, id: string) {
-    if (id !== "discord") {
-        const result = await db
-            .prepare("UPDATE bot_profiles SET catalog=? WHERE id=? AND json_extract(catalog,'$.version')=?")
-            .bind(JSON.stringify(next), id, version)
-            .run();
-        return result.meta.changes > 0;
-    }
-    const saved = await db
-        .prepare("UPDATE settings SET value=? WHERE id=2 AND json_extract(value,'$.version')=?")
-        .bind(JSON.stringify(next), version)
-        .run();
-    return saved.meta.changes > 0;
+    const table = isDiscordBot(id) ? "discord_commands" : "bot_profiles";
+    const result = await db.prepare(`UPDATE ${table} SET catalog=? WHERE id=? AND json_extract(catalog,'$.version')=?`)
+        .bind(JSON.stringify(next), id, version).run();
+    return result.meta.changes > 0;
 }

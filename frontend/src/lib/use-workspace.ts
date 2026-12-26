@@ -14,17 +14,21 @@ export function useWorkspace() {
   const [route, setRoute] = useState(location.pathname);
   const [page] = route.slice(1).split("/");
   const seq = useRef(0);
-  async function refresh(reload = false) {
+  async function refresh(reload = false, afterSave = false) {
     const n = ++seq.current;
     setLoading(true);
     try {
       const s = await api<Summary>("summary");
-      if (n !== seq.current) return;
+      if (n !== seq.current) {
+        if (afterSave) throw new Error();
+        return;
+      }
       setSummary(s);
       setAccessError("");
       setError("");
       if (reload) setVersion((v) => v + 1);
     } catch (e) {
+      if (afterSave) throw new Error(tr("已保存，但未能刷新数据。请刷新页面确认。"));
       if (n !== seq.current) return;
       const msg = (e as Error).message;
       if (summary) toast.error(msg);

@@ -22,11 +22,23 @@ export type Group = {
   title?: string;
   flags: boolean[];
   bots?: string[];
+  discordBot?: string;
+  discordName?: string;
 };
 
-export const groupKey = ({ platform, id }: Group) => platform + ":" + id;
-export const groupName = (g: Group, translate: (s:string)=>string) =>
-  g.nickname || g.title || translate(g.platform === "discord" ? "频道 " : "群聊 ") + g.id.slice(-6);
+export const isDiscordBot = (key: string) => /^discord:[0-9]{16,20}$/.test(key);
+export const groupKey = ({ platform, id, discordBot }: Group) => (discordBot ?? platform) + ":" + id;
+export const belongsToDiscord = (g: Group, key: string) =>
+  g.platform === "discord" && g.discordBot === key;
+export function groupName(g: Group, translate: (s: string) => string) {
+  const name = g.nickname || g.title || translate(g.platform === "discord" ? "频道 " : "群聊 ") + g.id.slice(-6);
+  return g.discordName ? g.discordName + " · " + name : name;
+}
+
+export function scopeBot(scope: string) {
+  const parts = scope.split(":");
+  return parts[0] === "discord" ? parts[0] + ":" + parts[1] : parts[0];
+}
 
 export function discordCommandsEnabled(g: Group) {
   return (
@@ -38,12 +50,13 @@ export const discordId = /^\d{16,20}$/;
 export const discordMessageKey = (id: string) => "d" + id.padStart(20, "0");
 
 export function messageSource({ scope, mid }: { scope: string; mid: number | string }) {
-  const [owner, chat, channel] = scope.split(":");
+  const [owner, chat] = scope.split(":");
   if (owner === "discord") {
+    const [guild, channel] = scope.split(":").slice(-2);
     const id = String(mid).replace(/^d0*/, "");
     const link =
-      discordId.test(chat) && discordId.test(channel) && discordId.test(id)
-        ? `https://discord.com/channels/${chat}/${channel}/${id}`
+      discordId.test(guild) && discordId.test(channel) && discordId.test(id)
+        ? `https://discord.com/channels/${guild}/${channel}/${id}`
         : null;
     return { discord: true, group: channel, id, link };
   }

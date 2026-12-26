@@ -3,9 +3,9 @@ import { GroupEditor } from "./configuration";
 import { useState } from "react";
 import { refreshDays, enabledFeatures } from "../../../shared/admin";
 import type { BotProfile } from "../../../shared/admin";
-import { ChevronRight, Check, CircleMinus, Pencil, Radio, RefreshCw, UsersRound } from "lucide-react";
+import { ChevronRight, Check, CircleMinus, Hash, Pencil, RefreshCw, UsersRound } from "lucide-react";
 import { toast } from "sonner";
-import { discordId, groupFeatures, groupName, type Group } from "../../../shared/groups";
+import { belongsToDiscord, discordId, groupFeatures, groupName, type Group } from "../../../shared/groups";
 import { GroupAvatar } from "@/components/group-avatar";
 import { Confirm, Empty, useTask } from "@/components/common";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { api, type Summary } from "@/lib/api";
 
-function DiscordActions({ id }: { id: string }) {
+function DiscordActions({ id, bot }: { id: string; bot: string }) {
   const { busy, run } = useTask();
   const [action, setAction] = useState("delete");
   const [value, setValue] = useState("");
@@ -36,21 +36,32 @@ function DiscordActions({ id }: { id: string }) {
         <option value="kick">{tr("移出成员")}</option>
         <option value="ban">{tr("封禁成员")}</option>
       </Select>
-      <Input aria-label={hint} placeholder={hint} value={value} onChange={(e) => setValue(e.target.value.trim())} />
+      <Input
+        aria-label={hint}
+        placeholder={hint}
+        value={value}
+        onChange={(e) => setValue(e.target.value.trim())}
+      />
       <Confirm
         danger
         title={label}
-        description={action === "delete"
-          ? tr("确认删除频道 {0} 的消息 {1}？此操作无法撤销。", channel, target)
-          : tr("确认对服务器 {0} 的成员 {1} 执行此操作？影响整个服务器。", guild, target)}
+        description={
+          action === "delete"
+            ? tr("确认删除频道 {0} 的消息 {1}？此操作无法撤销。", channel, target)
+            : tr("确认对服务器 {0} 的成员 {1} 执行此操作？影响整个服务器。", guild, target)
+        }
         action={label}
-        onConfirm={() => run(async () => {
-          await api("discord/manage", "POST", { id, action, target });
-          setValue("");
-          toast.success(tr("操作成功"));
-        })}
+        onConfirm={() =>
+          run(async () => {
+            await api("discord/manage?bot=" + bot, "POST", { id, action, target });
+            setValue("");
+            toast.success(tr("操作成功"));
+          })
+        }
       >
-        <Button variant="outline" disabled={busy || !discordId.test(target)}>{label}</Button>
+        <Button variant="outline" disabled={busy || !discordId.test(target)}>
+          {label}
+        </Button>
       </Confirm>
     </div>
   );
@@ -82,7 +93,12 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
                 e.preventDefault();
                 const next = String(new FormData(e.currentTarget).get("nickname") || "").trim();
                 void run(async () => {
-                  await api("groups/nickname", "PUT", { id, platform, nickname: next });
+                  await api("groups/nickname", "PUT", {
+                    id,
+                    platform,
+                    nickname: next,
+                    bot: group.discordBot,
+                  });
                   await refresh();
                   setEditing(false);
                   toast.success(next ? tr("已保存群昵称") : tr("已恢复默认名称"));
@@ -91,6 +107,7 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
             >
               <Input
                 autoFocus
+                disabled={busy}
                 name="nickname"
                 aria-label={tr("群昵称")}
                 maxLength={48}
@@ -100,7 +117,7 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
                   if (e.key === "Escape" && !busy) setEditing(false);
                 }}
               />
-              <Button size="sm" disabled={busy}>
+              <Button size="sm" loading={busy}>
                 {tr("保存")}
               </Button>
               <Button
@@ -173,95 +190,78 @@ export function Groups({
   summary,
   refresh,
   bot,
+  discordBot = "",
 }: {
+  discordBot?: string;
   summary: Summary;
   refresh: () => Promise<void>;
   bot?: BotProfile;
 }) {
-  const assigned = summary.groups.filter((g) => (bot ? g.bots?.includes(bot.id) : g.platform === "discord"));
+  const assigned = summary.groups.filter((g) =>
+    bot ? g.bots?.includes(bot.id) : belongsToDiscord(g, discordBot),
+  );
   const enabled = bot ? assigned.filter((g) => enabledFeatures(bot, g).length).length : assigned.length;
   const { busy, run } = useTask();
   return (
     <div>
       <h1 className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        {tr("群组管理")} <span className="page-count">{bot ? tr("已启用 {0} 个群", enabled) : enabled}</span>
+        {bot ? tr("群组管理") : tr("频道管理")}
+        <span className="page-count">{bot ? tr("已启用 {0} 个群", enabled) : tr("{0} 个频道", enabled)}</span>
       </h1>
       <p className="lead">
-        {bot && (
-          <>
-            {tr("只统计已开启群功能的群聊。命令不受这些开关影响。")}{" "}
-            {tr("群名每 {0} 天更新一次。", refreshDays)}{" "}
-          </>
-        )}
-        {tr("群昵称在控制台内共享。")}
+        {bot
+          ? tr("只统计已开启群功能的群聊。命令不受这些开关影响。") +
+            " " +
+            tr("群名每 {0} 天更新一次。", refreshDays)
+          : tr("每个频道独立设置命令、聊天记录、AI 问答和手动管理。")}{" "}
+        {bot && tr("群昵称在控制台内共享。")}
       </p>
-      <GroupEditor summary={summary} refresh={refresh} bot={bot} />
-      {!assigned.length && <Empty icon={UsersRound} text={tr("还没有配置群组")} />}
-      {(["telegram", "discord"] as const).map((platform) => {
-        const groups = assigned.filter((g) => g.platform === platform);
-        if (!groups.length) return null;
-        return (
-          <section key={platform} className="mb-6">
-            <div className="mb-2 flex items-center justify-between">
-              <h2>{platform === "discord" ? "Discord" : "Telegram"}</h2>
-              {platform === "telegram" && (
-                <Button
-                  variant="ghost"
-                  className="text-primary"
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      const { updated, failed } = await api<{ updated: number; failed: number }>(
-                        "groups/sync",
-                        "POST",
-                      );
-                      await refresh();
-                      if (failed) toast.warning(tr("已更新 {0} 个群名，{1} 个未能获取", updated, failed));
-                      else toast.success(tr("已更新 {0} 个群名", updated));
-                    })
-                  }
-                >
-                  <RefreshCw className={busy ? "animate-spin" : ""} />
-                  {tr("更新群名")}
-                </Button>
-              )}
-              {platform === "discord" && (
-                <Button
-                  variant="ghost"
-                  className="text-primary"
-                  disabled={busy}
-                  onClick={() =>
-                    run(async () => {
-                      const { state } = await api<{ state: string }>("discord/connect", "POST");
-                      toast(
-                        (
-                          {
-                            connected: tr("Discord 回调地址与公钥匹配"),
-                            endpoint: tr("请在 Discord 开发者后台设置此站点的 Interactions Endpoint URL。"),
-                            disabled: tr("请在基本信息中重新保存 Discord Bot，更新公钥。"),
-                          } as Record<string, string>
-                        )[state],
-                      );
-                    })
-                  }
-                >
-                  <Radio />
-                  {tr("检查连接")}
-                </Button>
-              )}
-            </div>
-            <div className="setting-group">
-              {groups.map((g) => (
-                <div key={g.id}>
-                  <GroupRow group={g} refresh={refresh} bot={bot} />
-                  {!bot && <GroupEditor group={g} summary={summary} refresh={refresh} />}
-                  {platform === "discord" && g.flags[3] && <DiscordActions id={g.id} />}
-                </div>
-              ))}
-            </div>
-          </section>
-        );
-      })}
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-x-2">
+        <GroupEditor discordBot={discordBot} summary={summary} refresh={refresh} bot={bot} />
+        {bot && !!assigned.length && (
+          <Button
+            variant="ghost"
+            loading={busy}
+            onClick={() =>
+              run(async () => {
+                const { updated, failed } = await api<{ updated: number; failed: number }>(
+                  "groups/sync",
+                  "POST",
+                );
+                await refresh();
+                if (failed) toast.warning(tr("已更新 {0} 个群名，{1} 个未能获取", updated, failed));
+                else toast.success(tr("已更新 {0} 个群名", updated));
+              })
+            }
+          >
+            {!busy && <RefreshCw />}
+            {tr("更新群名")}
+          </Button>
+        )}
+      </div>
+      <div className="setting-group">
+        {!assigned.length && (
+          <Empty icon={bot ? UsersRound : Hash} text={bot ? tr("还没有配置群组") : tr("还没有配置频道")} />
+        )}
+        {assigned.map((g) => (
+          <div key={g.id}>
+            <GroupRow group={g} refresh={refresh} bot={bot} />
+            {!bot && (
+              <div className="flex flex-wrap items-start gap-x-3 pb-3">
+                <GroupEditor discordBot={discordBot} group={g} summary={summary} refresh={refresh} />
+                {g.flags[3] && (
+                  <details className="min-w-0 flex-1 open:basis-full">
+                    <summary className="flex min-h-9 w-fit cursor-pointer items-center gap-1 px-2 text-sm font-medium text-primary max-sm:min-h-11">
+                      {tr("手动管理")}
+                    </summary>
+                    <DiscordActions bot={discordBot} id={g.id} />
+                  </details>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

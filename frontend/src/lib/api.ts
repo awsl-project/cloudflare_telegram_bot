@@ -38,7 +38,26 @@ export const states = (): Record<string, string> => ({
   retry: tr("待重试"),
   retry_muted: tr("等待恢复"),
 });
-export async function api<T = unknown>(
+let pending = 0;
+const listeners = new Set<() => void>();
+
+export function subscribeRequests(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export const hasRequests = () => pending > 0;
+
+export async function api<T = unknown>(path: string, method = "GET", body?: unknown, auth?: string) {
+  if (++pending === 1) listeners.forEach((notify) => notify());
+  try {
+    return await request<T>(path, method, body, auth);
+  } finally {
+    if (--pending === 0) listeners.forEach((notify) => notify());
+  }
+}
+
+async function request<T>(
   path: string,
   method = "GET",
   body?: unknown,
@@ -67,12 +86,13 @@ export async function api<T = unknown>(
   }
   if (
     (path.startsWith("config/") && [400, 409, 502].includes(r.status)) ||
-    (path === "commands?bot=discord" && r.status === 422)
+    (path.startsWith("commands?bot=discord") && r.status === 422)
   )
     throw new Error(tr((await r.text()).slice(0, 120)));
-  if (path === "discord/connect" && !r.ok) throw new Error(tr("请检查 Discord Bot Token 和应用配置。"));
-  if (path === "discord/manage" && !r.ok) throw new Error(tr("操作失败，请核对目标 ID、频道设置和机器人权限。"));
-  if (path === "discord/sync" && !r.ok)
+  const endpoint = path.split("?")[0];
+  if (endpoint === "discord/connect" && !r.ok) throw new Error(tr("请检查 Discord Bot Token 和应用配置。"));
+  if (endpoint === "discord/manage" && !r.ok) throw new Error(tr("操作失败，请核对目标 ID、频道设置和机器人权限。"));
+  if (endpoint === "discord/sync" && !r.ok)
     throw new Error(tr("同步失败，请检查 Discord 应用、机器人权限和频道设置。"));
   if (path === "settings" && r.status === 409)
     throw new Error(tr("同一分支的文档目录不能重叠。共享同一知识库时，请在指定群组里多选。"));

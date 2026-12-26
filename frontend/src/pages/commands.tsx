@@ -1,3 +1,4 @@
+import { isDiscordBot } from "../../../shared/groups";
 import { tr } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { ChevronRight, Image, Plus, RefreshCw, Text } from "lucide-react";
@@ -9,12 +10,12 @@ import { CommandEditor } from "@/components/command-editor";
 import { Confirm, Empty, Loading, useTask } from "@/components/common";
 
 export function Commands({ id }: { id: string }) {
-  const discord = id === "discord";
+  const discord = isDiscordBot(id);
   const url = "commands?bot=" + id;
   const [data, setData] = useState<Catalog>();
   const [error, setError] = useState("");
   const [index, setIndex] = useState<number | null>(null);
-  const { busy, run } = useTask();
+  const { busy, run, pending } = useTask();
   useEffect(() => {
     api<Catalog>(url)
       .then(setData)
@@ -24,7 +25,7 @@ export function Commands({ id }: { id: string }) {
   if (!data) return <Loading />;
   const { commands, version } = data;
   function save(next: Command[]) {
-    void run(async () => {
+    return run(async () => {
       const result = await api<Catalog & { synced: boolean }>(url, "PUT", {
         commands: next,
         version,
@@ -50,7 +51,7 @@ export function Commands({ id }: { id: string }) {
               action={tr("确认同步")}
               onConfirm={() =>
                 run(async () => {
-                  await api("discord/sync", "POST");
+                  await api("discord/sync?bot=" + id, "POST");
                   toast.success(tr("已同步 Discord 命令"));
                 })
               }
@@ -64,13 +65,14 @@ export function Commands({ id }: { id: string }) {
           {!discord && (
             <Button
               variant="outline"
+              loading={pending === "sync"}
               disabled={busy}
               onClick={() =>
                 run(async () => {
                   const { synced } = await api<{ synced: boolean }>("commands/sync?bot=" + id, "POST");
                   if (!synced) throw new Error(tr("未能同步菜单，请检查机器人配置"));
                   toast.success(tr("Telegram 菜单已同步"));
-                })
+                }, "sync")
               }
             >
               <RefreshCw />

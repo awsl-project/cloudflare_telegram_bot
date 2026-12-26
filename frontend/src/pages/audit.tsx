@@ -152,6 +152,7 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
     const key = owner === "discord" ? scope : "telegram:" + id;
     const g = summary.groups.find((g) => groupKey(g) === key);
     const name = g ? groupName(g, tr) : key;
+    if (owner === "discord") return name;
     const bot = summary.bots.find((b) => b.id === owner);
     return summary.bots.length > 1 ? (bot?.name || owner) + " · " + name : name;
   }
@@ -278,13 +279,14 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
       </div>
       {error ? (
         <Empty text={error} />
-      ) : busy ? (
+      ) : busy && !rows.length ? (
         <Loading />
       ) : !rows.length ? (
         <Empty text={tr("暂无记录")} icon={History} />
       ) : (
         more && (
           <Button
+            loading={busy}
             variant="ghost"
             className="my-3 w-full text-primary"
             onClick={() => setCursor(rows[rows.length - 1].id)}

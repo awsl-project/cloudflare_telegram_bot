@@ -1,4 +1,5 @@
 import { ensureMembers } from "./messages/actor";
+import { discordSchema } from "./migrations/discord";
 import { botSchema } from "./profiles";
 import type { Settings } from "../shared/admin";
 import { auditSchema } from "./audit";
@@ -15,7 +16,7 @@ const migrations = [
 ];
 
 export async function databaseStatus(db: D1Database) {
-    const tables = ["settings", "messages", "reviews", "subscriptions", "verifications", "audit_events"];
+    const tables = ["settings", "messages", "reviews", "subscriptions", "verifications", "audit_events", "discord_commands"];
     const columns = [...migrations, ["reviews", "actor"]];
     const checks = columns.map(([table, column]) =>
         `EXISTS (SELECT 1 FROM pragma_table_info('${table}') WHERE name='${column}')`
@@ -44,6 +45,7 @@ export async function setup(db: D1Database) {
     await ensureMembers(db);
     const sql = [
         botSchema,
+        discordSchema,
         "CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, value TEXT NOT NULL)",
         `CREATE TABLE IF NOT EXISTS messages (
             scope TEXT, mid INTEGER, rev INTEGER, title TEXT, sender TEXT, body TEXT,

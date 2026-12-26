@@ -1,5 +1,5 @@
 import { tr } from "@/lib/i18n";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Inbox, LoaderCircle, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -16,7 +16,7 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { states } from "@/lib/api";
+import { hasRequests, states, subscribeRequests } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export function IconButton({
@@ -57,8 +57,10 @@ export function Confirm({
   danger?: boolean;
   onConfirm: () => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
   return (
-    <AlertDialog>
+    <AlertDialog open={open} onOpenChange={(value) => { if (!pending) setOpen(value); }}>
       <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -66,8 +68,23 @@ export function Confirm({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
-          <AlertDialogAction variant={danger ? "destructive" : "default"} onClick={onConfirm}>
+          <AlertDialogCancel disabled={pending}>{tr("取消")}</AlertDialogCancel>
+          <AlertDialogAction
+            variant={danger ? "destructive" : "default"}
+            disabled={pending}
+            aria-busy={pending}
+            onClick={async (e) => {
+              e.preventDefault();
+              setPending(true);
+              try {
+                await onConfirm();
+                setOpen(false);
+              } finally {
+                setPending(false);
+              }
+            }}
+          >
+            {pending && <LoaderCircle className="animate-spin" aria-hidden />}
             {action}
           </AlertDialogAction>
         </AlertDialogFooter>
@@ -77,19 +94,22 @@ export function Confirm({
 }
 
 export function useTask() {
-  const [busy, setBusy] = useState(false);
-  async function run(task: () => Promise<void>) {
-    if (busy) return;
-    setBusy(true);
+  const [pending, setPending] = useState("");
+  const locked = useRef(false);
+  async function run(task: () => Promise<void>, key = "default") {
+    if (locked.current) return;
+    locked.current = true;
+    setPending(key);
     try {
       await task();
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
-      setBusy(false);
+      locked.current = false;
+      setPending("");
     }
   }
-  return { busy, run };
+  return { busy: !!pending, pending, run };
 }
 export function Status({ value }: { value?: string }) {
   if (!value) return null;
@@ -114,10 +134,16 @@ export function Empty({ text, icon: Icon = Inbox }: { text: string; icon?: Lucid
     </div>
   );
 }
+export function RequestProgress() {
+  const active = useSyncExternalStore(subscribeRequests, hasRequests);
+  return active ? <progress className="request-progress" aria-label={tr("加载中")} /> : null;
+}
+
 export function Loading() {
   return (
-    <div className="grid min-h-48 place-items-center">
-      <LoaderCircle className="size-5 animate-spin text-muted-foreground" aria-label={tr("加载中")} />
+    <div className="loading-state flex min-h-48 items-center justify-center gap-2 text-sm text-muted-foreground" role="status">
+      <LoaderCircle className="size-5 animate-spin text-primary" aria-hidden />
+      {tr("加载中")}
     </div>
   );
 }

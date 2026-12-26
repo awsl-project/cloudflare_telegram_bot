@@ -6,8 +6,7 @@ import { allowed, denied, respond, type Interaction } from "./commands";
 export const interactions = new Hono<HonoCustomType>();
 
 interactions.post("/webhook/discord", async (c) => {
-    const key = c.env.config.discord.publicKey;
-    if (!key || !/^[a-f0-9]{64}$/i.test(key) || !c.env.config.discord.id) return c.notFound();
+    if (!c.env.config.discord.length) return c.notFound();
     const signature = c.req.header("X-Signature-Ed25519") ?? "";
     const stamp = c.req.header("X-Signature-Timestamp") ?? "";
     if (
@@ -17,6 +16,16 @@ interactions.post("/webhook/discord", async (c) => {
     )
         return c.text("Unauthorized", 401);
     const raw = await c.req.text();
+    let event: Interaction | { type: 1; application_id: string };
+    try {
+        event = JSON.parse(raw);
+    } catch {
+        return c.text("Invalid interaction", 400);
+    }
+    const app = c.env.config.discord.find((a) => a.id && a.id === event?.application_id);
+    if (!app) return c.text("Wrong application", 401);
+    const key = app.publicKey;
+    if (!key || !/^[a-f0-9]{64}$/i.test(key)) return c.notFound();
     const publicKey = await crypto.subtle.importKey("raw", Buffer.from(key, "hex"), "Ed25519", false, ["verify"]);
     const valid = await crypto.subtle.verify(
         "Ed25519",
@@ -25,10 +34,8 @@ interactions.post("/webhook/discord", async (c) => {
         new TextEncoder().encode(stamp + raw),
     );
     if (!valid) return c.text("Unauthorized", 401);
-    const event: Interaction | { type: 1; application_id: string } = JSON.parse(raw);
-    if (event.application_id !== c.env.config.discord.id) return c.text("Wrong application", 401);
     if (event.type === 1) return c.json({ type: 1 });
-    if (!allowed(c.env, event)) return c.json(denied(event));
+    if (!allowed(c.env, event, app.key)) return c.json(denied(event));
     c.executionCtx.waitUntil(respond(c.env, event).catch(() => console.warn("Discord command failed")));
     return c.json({ type: 5 });
 });

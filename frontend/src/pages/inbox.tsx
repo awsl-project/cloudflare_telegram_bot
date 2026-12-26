@@ -1,7 +1,7 @@
 import { navigate } from "@/lib/navigation";
 import { tr, locale } from "@/lib/i18n";
 import { ReviewIdentity } from "@/components/review-identity";
-import { groupName, groupKey, messageSource } from "../../../shared/groups";
+import { groupName, groupKey, messageSource, scopeBot } from "../../../shared/groups";
 import { Fragment, useEffect, useLayoutEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { DropdownMenu as Menu, Popover } from "radix-ui";
@@ -41,7 +41,7 @@ function day(sent: number) {
 
 type Props = {
   groups: Summary["groups"];
-  bots: Summary["bots"];
+  bots: { id: string; name: string }[];
   tools: HTMLDivElement | null;
   kind: keyof typeof tabs;
   title: string;
@@ -124,7 +124,10 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
   }
   const index = selected && rows ? rows.indexOf(selected) : -1;
   const filtered = filter !== tabs[kind][0];
-  const choices = groups.filter((g) => kind === "messages" || g.platform === "telegram");
+  const choices = groups.filter((g) => {
+    if (!bot) return kind === "messages" || g.platform === "telegram";
+    return g.platform === "discord" ? g.discordBot === bot : g.bots?.includes(bot);
+  });
   const chosen = choices.find((g) => groupKey(g) === group);
   const heading = kind === "reviews" && !filtered ? tr("全部待审") : title;
   const current = active ? (detail?.id === active ? detail : undefined) : selected;
@@ -224,7 +227,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                   {bots.length > 1 && (
                     <>
                       <Menu.Label className="px-3 py-1.5 text-xs text-muted-foreground">Bot</Menu.Label>
-                      <Menu.RadioGroup value={bot} onValueChange={setBot}>
+                      <Menu.RadioGroup value={bot} onValueChange={(value) => { setBot(value); setGroup(""); }}>
                         {[{ id: "", name: tr("全部 Bot") }, ...bots].map((b) => (
                           <Menu.RadioItem key={b.id} value={b.id}>
                             <span className="truncate">{b.name}</span>
@@ -399,10 +402,10 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                         />
                       }
                     </span>
-                    {bots.length > 1 && !messageSource(record).discord && (
+                    {bots.length > 1 && (
                       <span className="block truncate text-xs text-muted-foreground">
-                        {bots.find((b) => b.id === record.scope.split(":")[0])?.name ||
-                          record.scope.split(":")[0]}
+                        {bots.find((b) => b.id === scopeBot(record.scope))?.name ||
+                          scopeBot(record.scope)}
                       </span>
                     )}
                     <ReviewIdentity item={record} />
@@ -441,7 +444,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
         })
       )}
       {more && (
-        <Button variant="ghost" className="my-3 w-full text-primary" disabled={loading} onClick={loadMore}>
+        <Button variant="ghost" className="my-3 w-full text-primary" loading={loading} onClick={loadMore}>
           {loading ? tr("正在加载…") : tr("加载更多")}
         </Button>
       )}

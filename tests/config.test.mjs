@@ -89,7 +89,7 @@ test("encrypted migration imports once, fails closed and does not return keys", 
     assert.equal(s.model, "legacy-model");
     assert.equal(s.services.github, true);
     assert.equal((await load()).config.host, "console.example.org");
-    assert.equal((await load()).config.discord.token, legacy.DISCORD_BOT_TOKEN);
+    assert.equal((await load()).config.discord[0].token, legacy.DISCORD_BOT_TOKEN);
     assert.equal((await load()).config.push.keys, legacy.VAPID_KEYS);
     const ai = { revision: first.revision, url: "https://other.example.org", model: "updated" };
     assert.equal((await put("config/ai", ai)).status, 400);
@@ -141,7 +141,7 @@ test("Discord channel capabilities, GitHub removal and push settings persist wit
     const { load, put, legacy } = await workspace(t);
     const save = async (section, data) =>
         put("config/" + section, { revision: (await load()).revision, ...data });
-    const group = { bot: "discord", id: "120000000000000001:123000000000000000" };
+    const group = { bot: "discord:" + legacy.DISCORD_APPLICATION_ID, id: "120000000000000001:123000000000000000" };
     assert.equal((await save("group", { ...group, flags: "1010" })).status, 200);
     assert.deepEqual((await load()).config.groups.find((g) => g.id === group.id).flags, [true, false, true, false]);
     assert.equal((await save("group", { ...group, remove: "yes" })).status, 200);
@@ -179,4 +179,82 @@ test("AI protocol and optional settings are validated and saved without exposing
     assert.equal(ai.protocol, "messages");
     assert.equal(ai.temperature, undefined);
     assert.equal(ai.effort, undefined);
+});
+
+test("legacy Discord app keeps its identity while more bots share a channel independently", async (t) => {
+    const { load, put, summary, legacy } = await workspace(t);
+    const old = (await load()).config.discord[0];
+    const save = async (section, values) => put("config/" + section, { revision: (await load()).revision, ...values });
+    let id = "130000000000000004";
+    t.mock.method(globalThis, "fetch", async () => Response.json({ id, name: "Demo", verify_key: "ab".repeat(32) }));
+    for (const next of ["130000000000000004", "130000000000000005"]) {
+        id = next;
+        const added = await save("discord", { token: "fixture" });
+        assert.equal(added.status, 200);
+        assert.equal((await added.json()).id, "discord:" + id);
+    }
+    assert.equal((await save("discord", { token: "fixture" })).status, 409);
+    assert.equal((await save("discord", { id: old.id, token: "fixture" })).status, 502);
+    assert.equal((await save("discord", { id, name: "Third" })).status, 200);
+    const { services, bots } = await summary();
+    assert.equal(bots.length, 2);
+    assert.deepEqual(services.discordBots.map((b) => b.name), [old.name, "Demo", "Third"]);
+    assert.equal(services.discordBots[0].key, "discord:" + old.id);
+    for (const b of services.discordBots) assert.deepEqual(Object.keys(b).sort(), ["id", "key", "name"]);
+    const channel = { bot: "discord:" + id, id: legacy.DISCORD_CHANNELS };
+    assert.equal((await save("group", { ...channel, flags: "1110" })).status, 200);
+    assert.equal((await put("groups/nickname", { ...channel, platform: "discord", nickname: "Third only" })).status, 200);
+    const matching = async () => (await summary()).groups.filter((g) => g.id === channel.id);
+    const [primary, third] = await matching();
+    assert.equal(primary.nickname, undefined);
+    assert.equal(third.nickname, "Third only");
+    assert.equal(primary.flags[2], false);
+    assert.equal(third.flags[2], true);
+    assert.equal((await save("group", { ...channel, remove: "yes" })).status, 200);
+    assert.deepEqual(await matching(), [primary]);
+});
+
+test("Discord migration is atomic and scopes old D1 data exactly once across concurrent starts", async (t) => {
+    const { DB, first, legacy, load } = await workspace(t);
+    const pair = legacy.DISCORD_CHANNELS;
+    const bot = "discord:" + legacy.DISCORD_APPLICATION_ID;
+    const old = "discord:" + pair;
+    const scope = bot + ":" + pair;
+    const { key, ...app } = first.config.discord[0];
+    const groups = first.config.groups.map(({ discordBot, ...g }) => g);
+    assert.ok(await saveConfig(first, { ...first.config, groups, discord: app }));
+    DB.prepare("DROP TABLE discord_commands").run();
+    const put = (id, value) => DB.prepare("INSERT OR REPLACE INTO settings VALUES(?,?)").bind(id, JSON.stringify(value)).run();
+    const get = (id) => JSON.parse(DB.prepare("SELECT value FROM settings WHERE id=?").bind(id).first("value"));
+    put(1, { libraries: [{ groups: [old, "telegram:-22"] }, { groups: "all" }], instructions: old });
+    put(2, { version: "original", commands: [] });
+    put(3, { [old]: "Channel", "telegram:-22": "Chat" });
+    put(4, { [old]: "Title" });
+    put(9, { [pair]: "d00140000000000000001" });
+    DB.prepare("INSERT INTO messages(scope,mid) VALUES (?,1),('10:-22',1)").bind(old).run();
+    DB.prepare("INSERT INTO audit_events(scope,sender,event,detail,occurred) VALUES (?,'u','kick','{}',1)").bind(old).run();
+    DB.prepare("INSERT INTO member_profiles VALUES (?,'u','{}',1)").bind(old).run();
+    DB.prepare("INSERT INTO reviews(id,scope,mid) VALUES('r',?,1)").bind(old).run();
+    const revision = () => DB.prepare("SELECT revision FROM console_config").first("revision");
+    const before = revision();
+    DB.prepare("CREATE TRIGGER fail BEFORE UPDATE ON member_profiles BEGIN SELECT raise(ABORT,'injected'); END").run();
+    await assert.rejects(load, /injected/);
+    assert.equal(revision(), before);
+    assert.equal(DB.prepare("SELECT count(*) AS n FROM messages WHERE scope=?").bind(old).first("n"), 1);
+    DB.prepare("DROP TRIGGER fail").run();
+    const [a, b] = await Promise.all([load(), load()]);
+    assert.equal(a.revision, b.revision);
+    assert.notEqual(a.revision, before);
+    assert.equal((await load()).revision, a.revision);
+    assert.equal(a.config.discord[0].key, bot);
+    assert.equal(a.config.groups.find((g) => g.id === pair).discordBot, bot);
+    for (const table of ["messages", "reviews", "member_profiles", "audit_events"])
+        assert.equal(DB.prepare(`SELECT count(*) AS n FROM ${table} WHERE scope=?`).bind(scope).first("n"), 1);
+    assert.equal(DB.prepare("SELECT count(*) AS n FROM messages WHERE scope='10:-22'").first("n"), 1);
+    assert.deepEqual(get(1), { libraries: [{ groups: [scope, "telegram:-22"] }, { groups: "all" }], instructions: old });
+    assert.deepEqual(get(3), { [scope]: "Channel", "telegram:-22": "Chat" });
+    assert.deepEqual(get(4), { [scope]: "Title" });
+    assert.deepEqual(get(9), { [scope]: "d00140000000000000001" });
+    assert.equal(DB.prepare("SELECT json_extract(catalog,'$.version') AS v FROM discord_commands WHERE id=?")
+        .bind(bot).first("v"), "original");
 });

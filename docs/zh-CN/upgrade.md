@@ -8,6 +8,12 @@
 2. 按锁文件安装依赖。执行 `pnpm run check`、`pnpm test` 和 `pnpm run build`。通过 Actions 部署时先更新 CI 的 TOML，手动部署使用 `pnpm run deploy`。
 3. 打开控制台，若提示「迁移」，点击后等待完成。「系统设置 → 数据库」显示「已初始化」时无需操作。核对机器人身份、群组归属和历史消息。检查 Telegram 连接，测试 `/ping` 和 `/bots` 等页面直达链接。自行调用接口的客户端请将 `/admin/*` 改为 `/api/*`。旧的 `/#bots` 书签仍能打开。管理密钥登录可能需要重新认证。
 
+## 多 Discord Bot 迁移
+
+部署前记录 Worker 版本并确认 D1 恢复点。首次加载旧配置时，Worker 运行[一次性迁移](../../src/migrations/discord.ts)，用同一笔 D1 事务更新加密配置、命令、频道记录、昵称、同步进度和知识库授权。无需手动导出密钥。每个应用的频道标识统一为 `discord:应用ID:服务器ID:频道ID`。原有 Discord 会话留在旧对象中按期过期，新会话从空上下文开始。Telegram 的标识不变。
+
+用 Observe Worker 检查 `discordVersion=2`、`commandTable=1`、`unscoped=0`。如需回退至单 Bot 版本，先暂停写入，评估恢复点后的数据，确保 Worker 和 D1 同步回退。仅回滚 Worker 无法读取新配置。
+
 ## Discord 迁移到 HTTP
 
 旧版已部署过 `v2` 的实例要保留既有迁移历史，移除 `DISCORD_GATEWAY` 绑定，在末尾添加新迁移（例如 `tag = "v3"` 和 `deleted_classes = ["DiscordGateway"]`，放在同一个 `[[migrations]]` 段）。[删除类](https://developers.cloudflare.com/workers/wrangler/configuration/#migrations)会删除该类的对象和状态。升级前核对实际部署记录，勿删除 `GroupAgent`。新部署直接使用模板。使用 Actions 时同步更新生产 TOML。

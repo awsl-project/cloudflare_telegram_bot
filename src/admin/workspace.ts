@@ -31,10 +31,7 @@ workspace.get("/summary", async (c) => {
             ai:!!c.env.config.ai.key,
             github:!!c.env.config.github,
             subject:c.env.config.push.subject,
-            discord:c.env.config.discord.token ? {
-                id:c.env.config.discord.id,
-                name:c.env.config.discord.name,
-            } : undefined,
+            discordBots: c.env.config.discord.map(({ key, id, name }) => ({ key, id, name })),
         },
         pushKey: vapid(c.env)?.publicKey,
 
@@ -55,7 +52,9 @@ workspace.get("/summary", async (c) => {
     const stored = (id: number) => JSON.parse(String(names.results.find(row => row.id === id)?.value ?? "{}"));
     const aliases = stored(3);
     const titles = stored(4);
+    const apps = new Map(config.services.discordBots.map(({ key, name }) => [key, name]));
     for (const group of config.groups) {
+        if (group.platform === "discord" && apps.size > 1) group.discordName = apps.get(group.discordBot!);
         group.nickname = aliases[groupKey(group)];
         group.title = titles[groupKey(group)];
     }
@@ -72,10 +71,12 @@ workspace.get("/summary", async (c) => {
 workspace.post("/groups/sync", async (c) => c.json(await syncGroupTitles(c.env)));
 
 workspace.put("/groups/nickname", async (c) => {
-    const data = await c.req.json<{ platform: string; id: string; nickname: string }>().catch(() => null);
+    const data = await c.req.json<{ platform: string; id: string; nickname: string; bot?: string }>().catch(() => null);
     if (!data || typeof data.nickname !== "string" || data.nickname.length > 48 || /[\x00-\x1f]/.test(data.nickname))
         return c.text("Invalid nickname", 400);
-    const group = groups(c.env).find((g) => g.platform === data.platform && g.id === data.id);
+    const group = groups(c.env).find((g) =>
+        g.platform === data.platform && g.id === data.id && (g.discordBot ?? g.platform) === (data.bot ?? data.platform),
+    );
     if (!group) return c.text("Unknown group", 404);
     const name = data.nickname.trim();
     const patch = JSON.stringify({ [groupKey(group)]: name || null });

@@ -60,16 +60,19 @@ function Editor({
   children,
   submit,
   save,
+  onSaved,
 }: Props & {
   section: string;
   children: ReactNode;
   submit?: string;
+  onSaved?: () => void;
   save?: (values: Record<string, string>) => Promise<string | void>;
 }) {
   const { busy, run } = useTask();
   return (
     <form
       autoComplete="off"
+      aria-busy={busy}
       onSubmit={(e) => {
         e.preventDefault();
         const form = e.currentTarget;
@@ -84,16 +87,19 @@ function Editor({
             });
             if (result.state === "failed") toast.warning(tr("已保存，请重新检查连接"));
           }
-          form.reset();
           await refresh();
           toast.success(tr("设置已保存"));
+          if (!form.isConnected) return;
+          onSaved?.();
           if (destination) navigate("/" + destination);
         });
       }}
     >
-      <div className="setting-group">{children}</div>
+      <fieldset disabled={busy} className="setting-group min-w-0 [&_.control:disabled]:opacity-90">
+        {children}
+      </fieldset>
       <div className="mt-4 flex justify-end">
-        <Button disabled={busy}>{submit || tr("保存")}</Button>
+        <Button loading={busy}>{busy ? tr("保存中…") : submit || tr("保存")}</Button>
       </div>
     </form>
   );
@@ -233,7 +239,8 @@ export function DatabaseSettings({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>{tr("数据库")}</h1>
         <Button
-          disabled={summary.ready || loading}
+          loading={!summary.ready && loading}
+          disabled={summary.ready}
           onClick={setup}
           variant={summary.ready ? "secondary" : "default"}
           className="disabled:text-muted-foreground disabled:opacity-100"
@@ -315,10 +322,11 @@ export function Service({ section, ...props }: Props & { section: string }) {
 
 export function BotEditor({
   bot,
+  app,
   discord = false,
   ...props
-}: Props & { bot?: BotProfile; discord?: boolean }) {
-  const { revision, discord: app } = props.summary.services;
+}: Props & { bot?: BotProfile; discord?: boolean; app?: Summary["services"]["discordBots"][number] }) {
+  const { revision } = props.summary.services;
   const existing = discord ? app : bot;
   return (
     <>
@@ -337,12 +345,12 @@ export function BotEditor({
             await api("bots/" + bot.id, "PUT", { version: bot.version, name: fields.name });
             return "bots/" + bot.id;
           }
-          const result = await api<{ id?: string }>(
+          const result = await api<{ id: string }>(
             "config/" + (discord ? "discord" : "telegram"),
             "PUT",
             { ...fields, id: existing?.id, version: bot?.version, revision },
           );
-          return discord ? "bots/discord" : "bots/" + result.id + "/status";
+          return "bots/" + result.id + (discord ? "" : "/status");
         }}
       >
         {existing && (
@@ -376,11 +384,16 @@ export function BotEditor({
   );
 }
 
-export function GroupEditor({ bot, group, ...props }: Props & { bot?: BotProfile; group?: Group }) {
+export function GroupEditor({
+  bot,
+  group,
+  discordBot,
+  ...props
+}: Props & { bot?: BotProfile; group?: Group; discordBot?: string }) {
   const [open, setOpen] = useState(false);
   const { busy, run } = useTask();
   const label = group ? tr("编辑频道") : bot ? tr("添加群聊") : tr("添加频道");
-  const owner = bot?.id || "discord";
+  const owner = bot?.id || discordBot;
   const revision = props.summary.services.revision;
   if (!open)
     return (
@@ -390,7 +403,7 @@ export function GroupEditor({ bot, group, ...props }: Props & { bot?: BotProfile
       </Button>
     );
   return (
-    <div className="mb-5">
+    <div className="mb-3 w-full">
       <div className="flex items-center justify-between">
         <h2>{label}</h2>
         <Button variant="ghost" onClick={() => setOpen(false)}>
@@ -400,6 +413,7 @@ export function GroupEditor({ bot, group, ...props }: Props & { bot?: BotProfile
       <Editor
         {...props}
         section="group"
+        onSaved={() => setOpen(false)}
         save={async (values) => {
           const id = bot ? values.id : group?.id || values.server + ":" + values.channel;
           const flags = Object.keys(groupFeatures.discord).map((_, i) => (values["f" + i] ? "1" : "0")).join("");
@@ -409,7 +423,6 @@ export function GroupEditor({ bot, group, ...props }: Props & { bot?: BotProfile
             revision,
             flags,
           });
-          setOpen(false);
         }}
       >
         {bot ? (
@@ -423,7 +436,7 @@ export function GroupEditor({ bot, group, ...props }: Props & { bot?: BotProfile
               </>
             )}
             <p className="py-3 text-sm text-muted-foreground">
-              {tr("同一频道共享 /ask 上下文。开启聊天记录后，问答也会参考每 15 分钟同步的消息，首次同步最近 100 条。手动管理允许管理员删除消息、踢人或封禁成员。")}
+              {tr("同一个 Bot 在同一频道内共享 /ask 上下文。开启聊天记录后，问答也会参考每 15 分钟同步的消息，首次同步最近 100 条。手动管理允许管理员删除消息、踢人或封禁成员。")}
             </p>
             {Object.values(groupFeatures.discord).map((label, i) => (
               <label className="setting-row" key={i}>

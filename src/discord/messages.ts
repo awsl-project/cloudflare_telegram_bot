@@ -7,9 +7,8 @@ import { mask } from "../messages/store";
 import type { Bindings } from "../type";
 import { discord } from "./rest";
 
-async function syncChannel(env: Bindings, rest: REST, id: string, after?: string) {
+async function syncChannel(env: Bindings, rest: REST, id: string, scope: string, after?: string) {
     const channel = id.split(":")[1];
-    const scope = "discord:" + id;
     for (let page = 0; page < 3; page++) {
         const query = new URLSearchParams({ limit: "100" });
         if (after) query.set("after", after);
@@ -31,11 +30,11 @@ async function syncChannel(env: Bindings, rest: REST, id: string, after?: string
                 Math.floor(Date.parse(m.timestamp) / 1000), channel, m.author.id, mask(m.content),
             ),
         );
-        const path = '$."' + id + '"';
+        const path = '$."' + scope + '"';
         writes.push(env.DB.prepare(`INSERT INTO settings(id,value) VALUES(9,json_object(?,?))
             ON CONFLICT(id) DO UPDATE SET value=json_patch(settings.value,excluded.value)
             WHERE coalesce(json_extract(settings.value,?), '') < ?`)
-            .bind(id, discordMessageKey(latest), path, discordMessageKey(latest)));
+            .bind(scope, discordMessageKey(latest), path, discordMessageKey(latest)));
         await env.DB.batch(writes);
         if (!after || messages.length < 100) return;
         after = latest;
@@ -43,13 +42,17 @@ async function syncChannel(env: Bindings, rest: REST, id: string, after?: string
 }
 
 export async function syncDiscordMessages(env: Bindings) {
-    const channels = discordChannels(env).filter((c) => c.keep);
-    if (!env.config.discord.token || !channels.length) return;
+    if (!env.config.discord.length || !env.config.groups.some((g) => g.platform === "discord" && g.flags[1])) return;
     const saved = await env.DB.prepare("SELECT value FROM settings WHERE id=9").first<string>("value");
     const cursors: Record<string, string> = JSON.parse(saved ?? "{}");
-    const rest = discord(env.config.discord.token);
-    for (const { id } of channels) {
-        const after = cursors[id]?.slice(1).replace(/^0+/, "");
-        await syncChannel(env, rest, id, after).catch(() => console.warn("Discord channel sync failed", id));
+    for (const app of env.config.discord) {
+        const channels = discordChannels(env, app.key).filter((c) => c.keep);
+        if (!app.token || !channels.length) continue;
+        const rest = discord(app.token);
+        for (const { id } of channels) {
+            const scope = app.key + ":" + id;
+            const after = cursors[scope]?.slice(1).replace(/^0+/, "");
+            await syncChannel(env, rest, id, scope, after).catch(() => console.warn("Discord channel sync failed", scope));
+        }
     }
 }

@@ -9,11 +9,13 @@ export type WorkerEnv = {
     CF_ACCESS_AUD?: string;
 };
 
+export type DiscordApp = { key: string; id: string; token: string; publicKey: string; name: string };
+
 export type Configuration = {
     telegram: string[];
     host: string;
     groups: Group[];
-    discord: { id: string; token: string; publicKey: string; name: string };
+    discord: DiscordApp[];
     ai: import("../shared/ai").AIOptions & { url: string; model: string; key: string };
     github: string;
     push: { subject: string; keys: string };

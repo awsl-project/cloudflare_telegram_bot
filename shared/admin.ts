@@ -44,7 +44,7 @@ export type Summary = {
     ai: boolean;
     github: boolean;
     subject: string;
-    discord?: { id: string; name: string };
+    discordBots: { key: string; id: string; name: string }[];
   };
   pushKey?: string;
   bots: BotProfile[];

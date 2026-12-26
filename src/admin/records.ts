@@ -1,7 +1,7 @@
 import { ensureMembers } from "../messages/actor";
 import { reviewActors, type StoredActor } from "./actors";
 import { ensureActorColumn } from "../database";
-import { discordId, discordMessageKey } from "../../shared/groups";
+import { discordId, discordMessageKey, isDiscordBot } from "../../shared/groups";
 import { groupKeySql, nicknameSql } from "../groups";
 import { Hono } from "hono";
 import type { Item } from "../../shared/admin";
@@ -39,7 +39,10 @@ records.get("/list/:kind", async (c) => {
         FROM (${queries[kind]}) r WHERE 1`;
     const args: string[] = [];
     const bot = c.req.query("bot");
-    if (bot) {
+    if (bot && kind === "messages" && isDiscordBot(bot)) {
+        sql += " AND scope LIKE ?";
+        args.push(bot + ":%");
+    } else if (bot) {
         if (!/^\d+$/.test(bot)) return c.text("Invalid bot", 400);
         sql += " AND substr(scope,1,instr(scope,':')-1)=?";
         args.push(bot);

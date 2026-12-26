@@ -136,6 +136,29 @@
     padding-top: calc(12px + env(safe-area-inset-top));
     @apply absolute inset-x-0 top-0 z-10;
   }
+  .request-progress {
+    position: absolute;
+    inset: auto 0 0;
+    width: 100%;
+    height: 2px;
+    border: 0;
+    appearance: none;
+    background: var(--primary);
+    pointer-events: none;
+  }
+  .request-progress::-webkit-progress-bar {
+    background: transparent;
+  }
+  .request-progress::-moz-progress-bar {
+    background: transparent;
+  }
+  button[aria-busy="true"]:disabled {
+    opacity: 0.85;
+    cursor: wait;
+  }
+  button[aria-busy="true"] > svg ~ svg {
+    display: none;
+  }
   .toolbar::before {
     content: "";
     position: absolute;
@@ -405,13 +428,27 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .request-progress {
+    animation: request-flow 1.25s ease-in-out 140ms infinite backwards;
+  }
+  @keyframes request-flow {
+    from { clip-path: inset(0 100% 0 0); }
+    50% { clip-path: inset(0 26% 0 26%); }
+    to { clip-path: inset(0 0 0 100%); }
+  }
+  .loading-state {
+    animation: reveal-loading 140ms 120ms both;
+  }
+  @keyframes reveal-loading {
+    from { opacity: 0; }
+  }
   .wrap {
-    animation: appear 0.24s ease-out;
+    animation: appear 150ms ease-out;
   }
   @keyframes appear {
     from {
-      opacity: 0.3;
-      transform: translateY(4px);
+      opacity: 0.78;
+      transform: translateY(2px);
     }
   }
 }
@@ -432,6 +469,13 @@
 .notice[data-type="error"] [data-icon] {
   color: var(--destructive);
 }
+[data-sonner-toaster],
+[data-sonner-toaster] .notice[data-type="success"] {
+  pointer-events: none;
+}
+[data-sonner-toaster] .notice:not([data-type="success"]) {
+  pointer-events: auto;
+}
 .notice[data-type="success"] [data-icon] {
   color: var(--primary);
 }
@@ -448,6 +492,10 @@
 @layer components {
   .bot-row {
     @apply flex min-h-[58px] items-center gap-3 py-3.5 hover:text-primary;
+  }
+  .bot-row:active, .nav-link:active, .tab-bar a:active {
+    background: color-mix(in srgb, var(--primary) 9%, transparent);
+    color: var(--primary);
   }
   .bot-row > svg:last-child {
     @apply ml-auto size-[17px] shrink-0 text-muted-foreground;

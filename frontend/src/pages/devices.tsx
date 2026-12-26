@@ -9,7 +9,7 @@ import { Confirm, Empty, useTask } from "@/components/common";
 
 type Props = { summary: Summary; refresh: () => Promise<void> };
 export function Devices({ summary: s, refresh }: Props) {
-  const { run, busy } = useTask();
+  const { run, busy, pending } = useTask();
   const [device, setDevice] = useState<string | null>();
   useEffect(() => {
     let active = true;
@@ -61,6 +61,7 @@ export function Devices({ summary: s, refresh }: Props) {
           </span>
         ) : (
           <Button
+            loading={pending === "default"}
             disabled={!!hint || busy}
             onClick={() =>
               run(async () => {
@@ -121,15 +122,16 @@ export function Devices({ summary: s, refresh }: Props) {
             <div className="flex flex-wrap gap-2">
               <Button
                 disabled={busy}
+                loading={pending === d.id}
                 variant="outline"
                 onClick={() =>
                   run(async () => {
                     await api("devices/" + d.id + "/test", "POST");
                     toast.success(tr("测试通知已发送"));
-                  })
+                  }, d.id)
                 }
               >
-                <Send />
+                {pending !== d.id && <Send />}
                 {tr("发送测试")}
               </Button>
               <Confirm

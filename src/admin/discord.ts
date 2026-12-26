@@ -15,13 +15,14 @@ discordAdmin.post("/manage", async (c) => {
         return c.text("Invalid Discord ID", 400);
     const { id, action, target } = input;
     if (action !== "delete" && action !== "kick" && action !== "ban") return c.text("Invalid action", 400);
-    const app = c.env.config.discord;
-    if (!app.token || !discordChannels(c.env).some((g) => g.id === id && g.manage))
+    const bot = c.req.query("bot") ?? "";
+    const app = c.env.config.discord.find((app) => app.key === bot);
+    if (!app?.token || !discordChannels(c.env, bot).some((g) => g.id === id && g.manage))
         return c.text("Management disabled", 403);
     if (action !== "delete" && target === app.id) return c.text("Invalid target", 400);
     const [guild, channel] = id.split(":");
     const rest = discord(app.token);
-    const scope = "discord:" + id;
+    const scope = bot + ":" + id;
     const mid = action === "delete" ? discordMessageKey(target) : undefined;
     try {
         if (action === "delete") await rest.delete(Routes.channelMessage(channel, target));

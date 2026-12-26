@@ -25,9 +25,11 @@ After five minutes, pending checks appear under **Verification → Overdue**. Th
 
 ## Discord
 
+Add each Discord application under **My bots**. All applications share one endpoint. The console selects the verification key by application ID. Each bot has separate channel settings, commands, history and `/ask` conversations, even in the same channel.
+
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications). Install it in a test server with `bot` and `applications.commands`. Grant View Channel and Send Messages.
 2. Save the token in **My bots → Add Discord bot**. The console retrieves the application ID and verification key. Copy the displayed URL, such as `https://bot.example.org/webhook/discord`, into **Interactions Endpoint URL** in the portal and save. [Allow the path through Access](deploy.md) if applicable.
-3. Enter the server ID and channel ID, then enable **Slash commands**. Check the connection to compare the endpoint and key. Open **Manage Discord commands**, sync the menu and test `/ping` in the channel.
+3. Under **Channels**, enter the server ID and channel ID, then enable **Slash commands**. Check the endpoint and key under **Connection status**. Open **Commands**, sync the menu and test `/ping` in the channel.
 
 Each channel starts with only slash commands enabled.
 

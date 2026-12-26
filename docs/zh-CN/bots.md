@@ -25,9 +25,11 @@ D1 按 Bot、群和成员保存最新验证。退群或人工调整限制会使�
 
 ## Discord
 
+可在「我的 Bot」重复添加不同的 Discord 应用。它们共用同一个回调地址，控制台按应用 ID 选取公钥验签。每个 Bot 独立管理频道、命令、历史记录和 `/ask` 上下文，即使多个 Bot 在同一个频道也互不混用。
+
 1. 在 [Discord 开发者后台](https://discord.com/developers/applications) 创建应用。用 `bot` 和 `applications.commands` 安装到测试服务器，允许查看目标频道和发送消息。
 2. 在「我的 Bot → 添加 Discord Bot」保存 Bot Token。控制台自动读取应用 ID 和验签公钥。将显示的 `https://你的域名/webhook/discord` 填入开发者后台的 **Interactions Endpoint URL** 并保存。使用 Access 时要[放行该路径](deploy.md)。
-3. 添加服务器 ID 和频道 ID，开启「斜杠命令」。点击「检查连接」核对公钥与地址，进入「管理 Discord 命令」同步菜单，在该频道发送 `/ping`，应回复 `pong`。
+3. 在对应 Bot 的「频道管理」添加服务器 ID 和频道 ID，开启「斜杠命令」。到「连接状态」点击「检查连接」核对公钥与地址，进入「命令」同步菜单，在该频道发送 `/ping`，应回复 `pong`。
 
 每个频道可独立选择以下功能。新频道默认只启用斜杠命令。
 

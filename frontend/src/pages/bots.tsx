@@ -3,6 +3,10 @@ import { BotEditor, RemoveGroup } from "./configuration";
 import { lazy, Suspense, useState } from "react";
 import {
   BookOpen,
+  Copy,
+  Hash,
+  RefreshCw,
+  type LucideIcon,
   KeyRound,
   Plus,
   ChevronLeft,
@@ -14,9 +18,9 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { enabledFeatures, type BotProfile, type Summary } from "../../../shared/admin";
-import { discordCommandsEnabled, groupName, groupKey } from "../../../shared/groups";
+import { belongsToDiscord, discordCommandsEnabled, groupName, groupKey } from "../../../shared/groups";
 import { api } from "@/lib/api";
-import { Empty, useTask } from "@/components/common";
+import { Empty, Loading, useTask } from "@/components/common";
 import { GroupAvatar } from "@/components/group-avatar";
 import { Button } from "@/components/ui/button";
 import { Groups } from "./groups";
@@ -65,6 +69,7 @@ function Grants({ bot, summary, refresh }: Pick<Props, "summary" | "refresh"> & 
               type="checkbox"
               role="switch"
               className="switch"
+              disabled={busy}
               checked={selected.includes(lib.id!)}
               onChange={(e) =>
                 setChanges(e.target.checked ? [...selected, lib.id!] : selected.filter((v) => v !== lib.id))
@@ -79,7 +84,8 @@ function Grants({ bot, summary, refresh }: Pick<Props, "summary" | "refresh"> & 
           <a href="/libraries">{tr("管理共享知识库")}</a>
         </Button>
         <Button
-          disabled={busy || !changes}
+          loading={busy}
+          disabled={!changes}
           onClick={() =>
             run(async () => {
               await api("bots/" + bot.id, "PUT", {
@@ -101,7 +107,8 @@ function Grants({ bot, summary, refresh }: Pick<Props, "summary" | "refresh"> & 
 
 export function Bots({ summary, id, section, chat, refresh, tools, version }: Props) {
   const { bots, groups } = summary;
-  const discord = summary.services.discord;
+  const { discordBots } = summary.services;
+  const discord = discordBots.find((app) => app.key === id);
   const owner = bots.find((b) => b.id === id);
   const group = groups.find((g) => g.bots?.includes(id || "") && g.id === chat);
   const back = chat ? "/bots/" + id + "/groups" : section ? "/bots/" + id : "/bots";
@@ -123,17 +130,17 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
               <ChevronRight />
             </a>
           ))}
-          {discord && (
-            <a className="bot-row" href="/bots/discord">
-              <UsersRound />
+          {discordBots.map((discord) => (
+            <a key={discord.key} className="bot-row" href={"/bots/" + discord.key}>
+              <GroupAvatar group={discord.key} size={44} />
               <span className="min-w-0 flex-1">
                 <b className="block truncate">{discord.name}</b>
                 <span className="block truncate text-sm text-muted-foreground">Discord · {discord.id}</span>
               </span>
               <ChevronRight />
             </a>
-          )}
-          {!bots.length && !discord && <Empty text={tr("暂无已配置的 Bot")} />}
+          ))}
+          {!bots.length && !discordBots.length && <Empty text={tr("暂无已配置的 Bot")} />}
         </div>
         <div className="setting-group mt-5">
           <a className="bot-row text-primary" href="/bots/new">
@@ -141,13 +148,11 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
             {tr("添加 Telegram Bot")}
             <ChevronRight />
           </a>
-          {!discord && (
-            <a className="bot-row text-primary" href="/bots/new-discord">
-              <Plus size={18} />
-              {tr("添加 Discord Bot")}
-              <ChevronRight />
-            </a>
-          )}
+          <a className="bot-row text-primary" href="/bots/new-discord">
+            <Plus size={18} />
+            {tr("添加 Discord Bot")}
+            <ChevronRight />
+          </a>
         </div>
       </div>
     );
@@ -155,15 +160,11 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
     <a className="mb-3 inline-flex min-h-11 max-w-full items-center text-primary" href={back}>
       <ChevronLeft size={19} />
       <span className="truncate">
-        {chat ? tr("群组") : section ? owner?.name || "Discord" : tr("我的 Bot")}
+        {chat ? tr("群组") : section ? owner?.name || discord?.name || "Discord" : tr("我的 Bot")}
       </span>
     </a>
   );
-  if (
-    id === "new" ||
-    (id === "new-discord" && !discord) ||
-    (section === "info" && (owner || (id === "discord" && discord)))
-  )
+  if (id === "new" || id === "new-discord" || (section === "info" && (owner || discord)))
     return (
       <div className="wrap manage">
         {backLink}
@@ -171,37 +172,97 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
           summary={summary}
           refresh={refresh}
           bot={owner}
-          discord={id === "discord" || id === "new-discord"}
+          app={discord}
+          discord={!!discord || id === "new-discord"}
         />
       </div>
     );
-  if (id === "discord" && discord)
+  if (discord) {
+    const channels = groups.filter((g) => belongsToDiscord(g, id));
+    const servers = new Set(channels.map((g) => g.id.split(":")[0]));
+    const commands = channels.filter(discordCommandsEnabled).length;
+    const libraries = summary.settings.libraries.filter((lib) =>
+      channels.some((g) => lib.groups === "all" || lib.groups.includes(groupKey(g))),
+    );
     return (
       <div className="wrap manage">
         {backLink}
-        {section === "commands" && groups.some(discordCommandsEnabled) ? (
-          <Suspense fallback={<Empty text={tr("加载命令中…")} />}>
-            <Commands id="discord" />
-          </Suspense>
-        ) : (
+        {section === "groups" ? (
+          <Groups discordBot={id} summary={summary} refresh={refresh} />
+        ) : section === "commands" ? (
+          commands ? (
+            <Suspense fallback={<Loading />}>
+              <Commands key={version} id={id} />
+            </Suspense>
+          ) : (
+            <>
+              <h1>{tr("命令管理")}</h1>
+              <p className="lead">{tr("请先为至少一个频道开启斜杠命令。")}</p>
+              <Button asChild>
+                <a href={"/bots/" + id + "/groups"}>{tr("管理频道")}</a>
+              </Button>
+            </>
+          )
+        ) : section === "status" ? (
+          <DiscordConnection bot={id} />
+        ) : section === "libraries" ? (
           <>
-            <a className="mb-4 block text-primary" href="/bots/discord/info">
-              {discord.name} {tr("· 基本信息")}
-            </a>
-            <p className="mb-4 text-sm text-muted-foreground">
-              Interactions Endpoint URL
-              <code className="mt-1 block select-all break-all">{location.origin}/webhook/discord</code>
-            </p>
-            {groups.some(discordCommandsEnabled) && (
-              <a className="mb-4 block text-primary" href="/bots/discord/commands">
-                {tr("管理 Discord 命令")}
-              </a>
-            )}
-            <Groups summary={summary} refresh={refresh} />
+            <h1>{tr("知识库")}</h1>
+            <p className="lead">{tr("每个频道的 /ask 只使用分配给该频道的知识库和全局知识库。")}</p>
+            <div className="setting-group">
+              {channels.map((g) => (
+                <div key={g.id} className="setting-row">
+                  <div className="min-w-0">
+                    <h3 className="break-words">{groupName(g, tr)}</h3>
+                    <p className="break-words">
+                      {libraries
+                        .filter((lib) => lib.groups === "all" || lib.groups.includes(groupKey(g)))
+                        .map((lib) => lib.name)
+                        .join(", ") || tr("未配置")}
+                    </p>
+                  </div>
+                  <span className="text-sm text-muted-foreground">
+                    /ask · {g.flags[2] ? tr("已开启") : tr("未开启")}
+                  </span>
+                </div>
+              ))}
+              {!channels.length && <Empty icon={Hash} text={tr("还没有配置频道")} />}
+            </div>
+            <Button asChild variant="ghost" className="mt-4">
+              <a href="/libraries">{tr("管理共享知识库")}</a>
+            </Button>
           </>
+        ) : (
+          <BotHome
+            id={id}
+            name={discord.name}
+            subtitle={"Discord · ID " + discord.id}
+            entries={[
+              [
+                tr("管理"),
+                [
+                  ["info", tr("基本信息"), KeyRound, "bg-sky-500", tr("名称与 Token")],
+                  [
+                    "groups",
+                    tr("频道管理"),
+                    Hash,
+                    "bg-blue-500",
+                    tr("{0} 个服务器 · {1} 个频道", servers.size, channels.length),
+                  ],
+                  ["commands", tr("命令"), SquareTerminal, "bg-purple-500", tr("{0} 个频道已启用", commands)],
+                ],
+              ],
+              [
+                tr("AI 问答 /ask"),
+                [["libraries", tr("知识库"), BookOpen, "bg-orange-500", libraries.length + tr(" 个库")]],
+              ],
+              [tr("运行"), [["status", tr("连接状态"), Radio, "bg-indigo-500", "Interactions"]]],
+            ]}
+          />
         )}
       </div>
     );
+  }
   if (!owner || (chat && !group))
     return (
       <div className="wrap">
@@ -243,7 +304,7 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
     <div className="wrap manage">
       {backLink}
       {section === "commands" ? (
-        <Suspense fallback={<Empty text={tr("加载命令中…")} />}>
+        <Suspense fallback={<Loading />}>
           <Commands key={version} id={owner.id} />
         </Suspense>
       ) : section === "libraries" ? (
@@ -264,37 +325,119 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
           {group && <RemoveGroup summary={summary} refresh={refresh} bot={owner} group={group} />}
         </>
       ) : (
-        <>
-          <div className="flex items-center gap-4">
-            <GroupAvatar group={id} size={68} />
-            <div className="min-w-0">
-              <h1 className="truncate">{owner.name}</h1>
-              <p className="mt-1 truncate text-sm text-muted-foreground">
-                Telegram · {owner.username ? "@" + owner.username : "ID " + id}
-              </p>
-            </div>
-          </div>
-          {entries.map(([title, rows]) => (
-            <section key={title}>
-              <h2 className="mt-7 mb-2 px-3 text-sm text-muted-foreground">{title}</h2>
-              <div className="setting-group">
-                {rows.map(([path, label, Icon, color, note]) => (
-                  <a key={path} className="bot-row" href={"/bots/" + id + "/" + path}>
-                    <span className={"app-icon size-[30px] rounded-lg " + color}>
-                      <Icon />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-                      {label}
-                      {note && <span className="text-sm text-muted-foreground">{note}</span>}
-                    </span>
-                    <ChevronRight />
-                  </a>
-                ))}
-              </div>
-            </section>
-          ))}
-        </>
+        <BotHome
+          id={id}
+          name={owner.name}
+          subtitle={"Telegram · " + (owner.username ? "@" + owner.username : "ID " + id)}
+          entries={entries}
+        />
       )}
     </div>
+  );
+}
+
+type BotMenuItem = readonly [path: string, label: string, icon: LucideIcon, color: string, note: string];
+type BotMenu = readonly [title: string, items: readonly BotMenuItem[]];
+
+function BotHome({
+  id,
+  name,
+  subtitle,
+  entries,
+}: {
+  id: string;
+  name: string;
+  subtitle: string;
+  entries: readonly BotMenu[];
+}) {
+  return (
+    <>
+      <div className="flex items-center gap-4">
+        <GroupAvatar group={id} size={68} />
+        <div className="min-w-0">
+          <h1 className="truncate">{name}</h1>
+          <p className="mt-1 truncate text-sm text-muted-foreground">{subtitle}</p>
+        </div>
+      </div>
+      {entries.map(([title, rows]) => (
+        <section key={title}>
+          <h2 className="mt-7 mb-2 px-3 text-sm text-muted-foreground">{title}</h2>
+          <div className="setting-group">
+            {rows.map(([path, label, Icon, color, note]) => (
+              <a key={path} className="bot-row" href={"/bots/" + id + "/" + path}>
+                <span className={"app-icon size-[30px] rounded-lg " + color}>
+                  <Icon />
+                </span>
+                <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                  {label}
+                  {note && <span className="text-sm text-muted-foreground">{note}</span>}
+                </span>
+                <ChevronRight />
+              </a>
+            ))}
+          </div>
+        </section>
+      ))}
+    </>
+  );
+}
+
+function DiscordConnection({ bot }: { bot: string }) {
+  const { busy, run } = useTask();
+  const [state, setState] = useState<"connected" | "endpoint" | "disabled">();
+  const url = location.origin + "/webhook/discord";
+  const results = {
+    connected: tr("Discord 回调地址与公钥匹配"),
+    endpoint: tr("请在 Discord 开发者后台设置此站点的 Interactions Endpoint URL。"),
+    disabled: tr("请在基本信息中重新保存 Discord Bot，更新公钥。"),
+  };
+  return (
+    <>
+      <h1 className="mb-6">{tr("连接状态")}</h1>
+      <section className="setting-group">
+        <div className="setting-row">
+          <div className="min-w-0">
+            <h3>Interactions Endpoint URL</h3>
+            <code className="mt-1 block select-all break-all text-sm text-muted-foreground">{url}</code>
+          </div>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(url);
+                toast.success(tr("回调地址已复制"));
+              } catch {
+                toast.error(tr("请手动复制回调地址"));
+              }
+            }}
+          >
+            <Copy />
+            {tr("复制地址")}
+          </Button>
+        </div>
+        <div className="setting-row">
+          <div>
+            <h3>Discord Interactions</h3>
+            <p role="status">{state ? results[state] : tr("检查 Discord 回调地址和应用公钥是否匹配。")}</p>
+          </div>
+          <Button
+            loading={busy}
+            onClick={() =>
+              run(async () => {
+                setState(undefined);
+                const result = await api<{ state: keyof typeof results }>(
+                  "discord/connect?bot=" + bot,
+                  "POST",
+                );
+                setState(result.state);
+              })
+            }
+          >
+            {!busy && <RefreshCw />}
+            {busy ? tr("检查中…") : tr("检查连接")}
+          </Button>
+        </div>
+      </section>
+    </>
   );
 }

@@ -8,7 +8,7 @@ import { DeleteDialog } from "@/components/delete-dialog";
 import { Confirm, useTask } from "@/components/common";
 
 export function Detail({ item, onChange }: { item: Item; onChange: () => void }) {
-  const { busy, run } = useTask();
+  const { busy, run, pending } = useTask();
   const { discord, id: mid, link: jump } = messageSource(item);
   function decide(action: string, version?: string, ban?: boolean) {
     void run(async () => {
@@ -16,7 +16,7 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
       if (action === "deleted") toast.success(ban ? tr("已删除消息并封禁用户") : tr("已删除消息"));
       else toast.success(action === "mistake" ? tr("已标记为误报") : tr("已忽略"));
       onChange();
-    });
+    }, action);
   }
   return (
     <div className="mt-2 text-[13px] text-muted-foreground [overflow-wrap:anywhere] sm:mt-0 sm:ml-12">
@@ -156,7 +156,7 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
         )}
       {item.risk && item.state === "pending" && (
         <footer className="record-actions text-foreground">
-          <Button disabled={busy} variant="ghost" onClick={() => decide("mistake")}>
+          <Button disabled={busy} variant="ghost" loading={pending === "mistake"} onClick={() => decide("mistake")}>
             <Flag />
             {tr("误报")}
           </Button>
@@ -165,7 +165,7 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
             busy={busy}
             onDelete={(version, ban) => decide("deleted", version, ban)}
           />
-          <Button disabled={busy} onClick={() => decide("ignored")}>
+          <Button disabled={busy} loading={pending === "ignored"} onClick={() => decide("ignored")}>
             <Check />
             {tr("忽略")}
           </Button>

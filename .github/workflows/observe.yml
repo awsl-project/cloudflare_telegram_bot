@@ -69,6 +69,14 @@ jobs:
             select(. == ["ADMIN_SECRET","CF_ACCESS_AUD","CF_ACCESS_TEAM_DOMAIN","ENCRYPTION_KEY"]) | {variables:length}'
           node_modules/.bin/wrangler d1 execute cloudflare-bot-console-db --remote --command='SELECT verified,checks FROM console_config WHERE id=1' --json 2>/dev/null |
             jq -e '.[0].results[0] | select(.verified>0) | .checks | fromjson | {bots,groups,ai,push,connected,pending}'
+          sql="SELECT json_extract(checks,'$.discordVersion') AS discordVersion,
+            (SELECT count(*) FROM discord_commands) AS catalogs,
+            (SELECT count(*) FROM messages WHERE scope LIKE 'discord:%:%' AND scope NOT LIKE 'discord:%:%:%') AS unscoped,
+            (SELECT count(*) FROM messages WHERE scope LIKE 'discord:%:%:%') AS scoped,
+            (SELECT count(*) FROM sqlite_master WHERE type='table' AND name='discord_commands') AS commandTable
+            FROM console_config WHERE id=1 AND verified>0"
+          node_modules/.bin/wrangler d1 execute cloudflare-bot-console-db --remote --command "$sql" --json 2>/dev/null |
+            jq -ec '.[0].results[0] | {discordVersion,commandTable,catalogs,unscoped,scoped} | select(.discordVersion==2 and .commandTable==1 and .unscoped==0)'
           sql="SELECT (SELECT count(*) FROM json_each((SELECT value FROM settings WHERE id=4))) AS titles,
             EXISTS(SELECT 1 FROM settings s,json_each(s.value) j WHERE s.id=7 AND j.value>0) AS titleClock,
             EXISTS(SELECT 1 FROM settings s,json_each(s.value) j WHERE s.id=6 AND j.value>0) AS wikiClock,

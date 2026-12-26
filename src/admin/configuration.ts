@@ -2,7 +2,7 @@ import { efforts, protocols, supportsTemperature, type Protocol } from "../../sh
 import { Hono } from "hono";
 import { Telegram } from "telegraf";
 import { generateVAPIDKeys } from "web-push";
-import { discordId, groupKey } from "../../shared/groups";
+import { discordId, groupKey, isDiscordBot } from "../../shared/groups";
 import { askConflict, catalog } from "../commands/catalog";
 import { endpoint } from "../commands/webhook";
 import { saveConfig } from "../config";
@@ -26,6 +26,7 @@ configuration.put("/config/:section", async (c) => {
     const next = structuredClone(env.config);
     const { id = "", token = "", name = "", bot = "" } = data;
     if (name.length > 64 || name !== name.trim()) return c.text("请检查名称", 400);
+    let discordKey: string | undefined;
     let telegram: { id: string; username: string; name: string; version?: string } | undefined;
 
     if (section === "ai") {
@@ -87,15 +88,22 @@ configuration.put("/config/:section", async (c) => {
             version: current?.version,
         };
     } else if (section === "discord") {
-        if (!token && !next.discord.token) return c.text("请输入 Discord Bot Token", 400);
-        next.discord.token = token || next.discord.token;
-        const app = await application(next.discord.token).catch(() => null);
-        if (!app || !discordId.test(app.id) || !/^[a-f0-9]{64}$/i.test(app.verify_key) ||
-            (next.discord.id && next.discord.id !== app.id))
+        const current = next.discord.find((app) => app.id === data.id);
+        if (id && !current) return c.text("Discord 无法验证此 Bot 或应用不匹配", 400);
+        const credential = token || current?.token;
+        if (!credential) return c.text("请输入 Discord Bot Token", 400);
+        const app = await application(credential).catch(() => null);
+        if (!app || typeof app.id !== "string" || !discordId.test(app.id) ||
+            !/^[a-f0-9]{64}$/i.test(app.verify_key) || (id && id !== app.id))
             return c.text("Discord 无法验证此 Bot 或应用不匹配", 502);
-        next.discord = { id: app.id, token: next.discord.token, name: name || app.name, publicKey: app.verify_key };
+        if (next.discord.some((saved) => saved !== current && saved.id === app.id))
+            return c.text("已添加此 Discord Bot", 409);
+        discordKey = "discord:" + app.id;
+        const identity = { key: discordKey, id: app.id, token: credential, name: name || app.name, publicKey: app.verify_key };
+        if (current) Object.assign(current, identity);
+        else next.discord.push(identity);
     } else if (section === "group") {
-        const platform = bot === "discord" ? "discord" : "telegram";
+        const platform = isDiscordBot(bot) ? "discord" : "telegram";
         if (
             platform === "telegram" &&
             (!botToken(env, bot) || !/^-[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))
@@ -103,12 +111,13 @@ configuration.put("/config/:section", async (c) => {
             return c.text("请填写有效的 Telegram 群 ID", 400);
         if (
             platform === "discord" &&
-            (!next.discord.token ||
+            (!next.discord.some((app) => app.key === bot && app.token) ||
                 id.split(":").length !== 2 ||
                 !id.split(":").every((x) => discordId.test(x)))
         )
             return c.text("请检查服务器和频道 ID", 400);
-        const group = next.groups.find((g) => g.platform === platform && g.id === id);
+        const owner = platform === "discord" ? bot : platform;
+        const group = next.groups.find((g) => groupKey(g) === owner + ":" + id);
         if (data.remove === "yes") {
             if (!group || (platform === "telegram" && !group.bots?.includes(bot))) return c.notFound();
             if (
@@ -141,14 +150,14 @@ configuration.put("/config/:section", async (c) => {
             const flags = data.flags.split("").map((f) => f === "1");
             if (flags[2] && !flags[0]) return c.text("使用 /ask 需要开启斜杠命令", 400);
             if (flags[2]) {
-                const conflict = askConflict((await catalog(env)).commands);
+                const conflict = askConflict((await catalog(env, bot)).commands);
                 if (conflict) return c.text(conflict, 400);
             }
             if (group) group.flags = flags;
-            else next.groups.push({ platform, id, flags });
+            else next.groups.push({ platform, id, flags, discordBot: bot });
         }
     } else return c.notFound();
 
     if (!(await saveConfig(env, next, telegram))) return c.text("配置已更新，请刷新后重试", 409);
-    return c.json({ id: telegram?.id });
+    return c.json({ id: discordKey ?? telegram?.id });
 });

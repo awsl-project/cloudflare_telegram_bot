@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api, type Item } from "@/lib/api";
 
@@ -34,7 +34,7 @@ export function useRecords(url: string, version: number, id?: string) {
     };
   }, [url, version, id]);
   const active = id || (selected?.state === "pending" ? selected.id : undefined);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setDetailError("");
     setDetail(undefined);
     if (!active) return;

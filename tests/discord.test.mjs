@@ -19,9 +19,13 @@ const channel = "120000000000000002";
 const pair = guild + ":" + channel;
 const app = "130000000000000003";
 
+const bot = "discord:" + app;
+const other = "130000000000000004";
+const otherKey = "discord:" + other;
+
 test("Discord history is incremental, isolated, masked and never produces reviews", async (t) => {
     const DB = database(t);
-    const env = fixture({ DB, DISCORD_BOT_TOKEN: "test", DISCORD_CONTEXT_CHANNELS: pair });
+    const env = fixture({ DB, DISCORD_BOT_TOKEN: "test", DISCORD_APPLICATION_ID: app, DISCORD_CONTEXT_CHANNELS: pair });
     await admin.request("/setup", { method: "POST" }, env);
     const message = (id) => ({
         id: String(140000000000000000n + BigInt(id)), channel_id: channel,
@@ -67,7 +71,7 @@ test("Discord manual actions are restricted to enabled channels and explicit tar
         return new Response(null, { status: 204 });
     });
     const target = "150000000000000005";
-    const act = (action, id = pair, value = target) => admin.request("/discord/manage", {
+    const act = (action, id = pair, value = target) => admin.request("/discord/manage?bot=" + bot, {
         method: "POST", body: JSON.stringify({ id, action, target: value }),
     }, env);
     assert.equal((await act("delete")).status, 403);
@@ -91,10 +95,10 @@ test("Discord HTTP interactions require a fresh signature, matching app and enab
         DISCORD_APPLICATION_ID: app,
     });
     const work = [];
-    const request = (data, age = 0, bad = false) => {
+    const request = (data, age = 0, bad = false, signer = privateKey) => {
         const body = JSON.stringify({ application_id: app, ...data });
         const timestamp = String(Math.floor(Date.now() / 1000) - age);
-        const signature = sign(null, Buffer.from(timestamp + body), privateKey).toString("hex");
+        const signature = sign(null, Buffer.from(timestamp + body), signer).toString("hex");
         return interactions.request(
             "/webhook/discord",
             {
@@ -113,7 +117,17 @@ test("Discord HTTP interactions require a fresh signature, matching app and enab
     assert.equal((await request({ type: 1 }, 601)).status, 401);
     assert.equal((await request({ type: 1, application_id: guild })).status, 401);
     assert.deepEqual(await (await request({ type: 1 })).json(), { type: 1 });
+    const second = generateKeyPairSync("ed25519");
+    env.config.discord.push({
+        id: other, key: otherKey,
+        publicKey: second.publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex"),
+    });
+    const ping = { type: 1, application_id: other };
+    assert.equal((await request(ping)).status, 401);
+    assert.equal((await request(ping, 0, false, second.privateKey)).status, 200);
     const command = { type: 2, token: "test", guild_id: guild, data: { type: 1, name: "ping" } };
+    const unauthorized = { ...command, application_id: other, channel_id: channel };
+    assert.equal((await (await request(unauthorized, 0, false, second.privateKey)).json()).type, 4);
     assert.equal((await (await request(command)).json()).data.flags, 64);
     const denied = async (locale,guild_locale) => (await (await request({...command,locale,guild_locale})).json()).data.content;
     assert.match(await denied("en-US","zh-CN"), /unavailable/);
@@ -148,8 +162,8 @@ test("Discord syncs enabled D1 commands and edits the deferred response via REST
         passArgs: true,
         enabled: true,
     };
-    env.DB.prepare("INSERT INTO settings VALUES(2,?)")
-        .bind(
+    env.DB.prepare("INSERT INTO discord_commands VALUES(?,?)")
+        .bind(bot,
             JSON.stringify({
                 version: "1",
                 commands: [command, { ...command, command: "disabled", enabled: false }],
@@ -161,7 +175,7 @@ test("Discord syncs enabled D1 commands and edits the deferred response via REST
         calls.push({ url: String(url), method: init.method, data: init.body && JSON.parse(init.body) });
         return new Response("weather report");
     });
-    assert.equal(await syncDiscord(env), true);
+    assert.equal(await syncDiscord(env, bot), true);
     assert.equal(calls.length, 1);
     assert.deepEqual(
         calls[0].data.map((c) => c.name),
@@ -202,7 +216,7 @@ test("Discord /ask routes by server and channel and only uses assigned libraries
         },
     };
     const libraries = [
-        { name: "allowed-docs", repo: "demo/visible", groups: ["discord:" + pair] },
+        { name: "allowed-docs", repo: "demo/visible", groups: [bot + ":" + pair] },
         { name: "secret-other", repo: "demo/private", groups: ["telegram:-2"] },
     ];
     DB.prepare("INSERT OR REPLACE INTO settings(id,value) VALUES(1,?)").bind(JSON.stringify({ libraries })).run();
@@ -219,7 +233,7 @@ test("Discord /ask routes by server and channel and only uses assigned libraries
         }
         return Response.json({});
     });
-    assert.equal(await syncDiscord(env), true);
+    assert.equal(await syncDiscord(env, bot), true);
     const event = { type: 2, id: "150000000000000001", application_id: app, token: "demo", guild_id: guild, channel_id: channel,
         data: { type: 1, name: "ask", options: [{ name: "question", value: "Hello?" }] } };
     await respond(env, event);
@@ -230,12 +244,69 @@ test("Discord /ask routes by server and channel and only uses assigned libraries
     assert.equal(calls.at(-1).content, "Hello");
     for (const [guild_id, channel_id] of [[guild, channel], [guild, app], [app, channel]]) {
         if (guild_id !== guild || channel_id !== channel)
-            env.config.groups.push({ platform: "discord", id: guild_id + ":" + channel_id, flags: [true, false, true, false] });
+            env.config.groups.push({ platform: "discord", discordBot: bot, id: guild_id + ":" + channel_id, flags: [true, false, true, false] });
         await respond(env, { ...event, guild_id, channel_id, member: { user: { id: "another" } } });
     }
-    assert.equal(sessions.length, 4);
+    env.config.discord.push({ id: other, key: otherKey, token: "fixture" });
+    env.config.groups.push({ platform: "discord", discordBot: otherKey, id: pair, flags: [true, false, true, false] });
+    await respond(env, { ...event, application_id: other });
+    assert.equal(sessions.length, 5);
     assert.equal(sessions[0], sessions[1]);
-    assert.equal(new Set(sessions).size, 3);
+    assert.equal(new Set(sessions).size, 4);
     assert.doesNotMatch(JSON.stringify(calls.slice(-4)), /allowed-docs|secret-other/);
     assert.equal(DB.prepare("SELECT count(*) AS n FROM messages").first("n"), 0);
+});
+
+test("Discord bots isolate menus, history, sync cursors and management on the same channel", async (t) => {
+    const DB = database(t);
+    const env = fixture({ DB, DISCORD_BOT_TOKEN: "test", DISCORD_APPLICATION_ID: app,
+        DISCORD_CHANNELS: pair, DISCORD_CONTEXT_CHANNELS: pair });
+    await admin.request("/setup", { method: "POST" }, env);
+    const third = "130000000000000005";
+    for (const id of [other, third]) {
+        const key = "discord:" + id;
+        env.config.discord.push({ id, key, token: "fixture" });
+        env.config.groups.push({ platform: "discord", discordBot: key, id: pair, flags: [true, id === other, false, id === other] });
+    }
+    const get = async (path, bot) => (await admin.request(path + "?bot=" + bot, {}, env)).json();
+    const initial = await get("/commands", otherKey);
+    const command = { command: "info", description: "demo", url: "https://example.org", method: "GET", enabled: true, reply: "text" };
+    const put = () => admin.request("/commands?bot=" + otherKey, {
+        method: "PUT", body: JSON.stringify({ version: initial.version, commands: [command] }),
+    }, env);
+    assert.equal((await put()).status, 200);
+    assert.equal((await put()).status, 409);
+    assert.deepEqual((await get("/commands", bot)).commands, []);
+    assert.deepEqual((await get("/commands", "discord:" + third)).commands, []);
+    assert.equal((await get("/commands", otherKey)).commands[0].command, "info");
+    const after = [];
+    const writes = [];
+    const target = "150000000000000005";
+    t.mock.method(globalThis, "fetch", async (url, init) => {
+        const endpoint = new URL(url);
+        if (init.method !== "GET") {
+            writes.push(endpoint.pathname);
+            return Response.json({});
+        }
+        after.push(endpoint.searchParams.get("after"));
+        return Response.json([{ id: target, channel_id: channel, author: { id: app, username: "sample" },
+            timestamp: new Date().toISOString(), content: "sample" }]);
+    });
+    const post = (action, bot) => admin.request("/discord/" + action + "?bot=" + bot, {
+        method: "POST", body: JSON.stringify({ id: pair, action: "delete", target }),
+    }, env);
+    assert.equal((await post("sync", otherKey)).status, 200);
+    await syncDiscordMessages(env);
+    await syncDiscordMessages(env);
+    assert.deepEqual(after, [null, null, target, target]);
+    assert.equal((await post("manage", bot)).status, 403);
+    assert.equal((await post("manage", otherKey)).status, 200);
+    assert.deepEqual(writes, ["/api/v10/applications/" + other + "/guilds/" + guild + "/commands",
+        "/api/v10/channels/" + channel + "/messages/" + target]);
+    for (const key of [bot, otherKey]) {
+        const rows = await get("/list/messages", key);
+        assert.equal(rows.length, 1);
+        assert.equal(rows[0].scope, key + ":" + pair);
+        assert.equal(rows[0].state === "deleted", key === otherKey);
+    }
 });

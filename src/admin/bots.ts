@@ -139,12 +139,15 @@ bots.get("/status", async (c) => {
 });
 
 bots.post("/discord/sync", async (c) => {
-    const synced = await syncDiscord(c.env).catch(() => false);
+    const synced = await syncDiscord(c.env, c.req.query("bot") ?? "").catch(() => false);
     return c.json({ synced }, synced ? 200 : 502);
 });
 
 bots.post("/discord/connect", async (c) => {
-    const { id, token, publicKey } = c.env.config.discord;
+    const bot = c.req.query("bot") ?? "";
+    const saved = c.env.config.discord.find((app) => app.key === bot);
+    if (!saved) return c.notFound();
+    const { id, token, publicKey } = saved;
     const app = token && await application(token).catch(() => null);
     if (!app || app.id !== id || !publicKey || app.verify_key !== publicKey)
         return c.json({ state: "disabled" });

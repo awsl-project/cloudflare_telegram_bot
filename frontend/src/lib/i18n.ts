@@ -21,6 +21,7 @@ function subscribe(listener: () => void) {
 export const useLanguage = () => useSyncExternalStore(subscribe, () => preference);
 
 const english: Record<string, string> = {
+  "已保存，但未能刷新数据。请刷新页面确认。": "Saved, but the latest data could not be loaded. Refresh to confirm.",
   更新序号: "Update ID",
   操作者: "Actor",
   本机器人: "This bot",
@@ -242,6 +243,19 @@ const english: Record<string, string> = {
   误报: "False positive",
   忽略: "Ignore",
   频道: "Channel",
+  频道管理: "Channels",
+  管理频道: "Manage channels",
+  还没有配置频道: "No channels configured yet",
+  "{0} 个频道": "Channels: {0}",
+  "{0} 个服务器 · {1} 个频道": "Servers: {0} · Channels: {1}",
+  "{0} 个频道已启用": "Enabled in {0} channels",
+  "每个频道独立设置命令、聊天记录、AI 问答和手动管理。": "Configure commands, history, AI answers and manual actions per channel.",
+  "请先为至少一个频道开启斜杠命令。": "Enable slash commands in at least one channel first.",
+  "每个频道的 /ask 只使用分配给该频道的知识库和全局知识库。": "/ask uses global libraries and those assigned to the current channel.",
+  复制地址: "Copy URL",
+  回调地址已复制: "Endpoint URL copied",
+  请手动复制回调地址: "Please copy the endpoint URL manually",
+  "检查 Discord 回调地址和应用公钥是否匹配。": "Check the Discord endpoint URL and public key.",
   群: "Group",
   发言身份: "Posting as",
   发送者: "Sender",
@@ -284,8 +298,8 @@ const english: Record<string, string> = {
   "确认对服务器 {0} 的成员 {1} 执行此操作？影响整个服务器。": "Apply this to member {1} in server {0}? This affects the entire server.",
   "操作成功": "Action completed",
   "操作失败，请核对目标 ID、频道设置和机器人权限。": "Check the target ID, channel settings and bot permissions.",
-  "同一频道共享 /ask 上下文。开启聊天记录后，问答也会参考每 15 分钟同步的消息，首次同步最近 100 条。手动管理允许管理员删除消息、踢人或封禁成员。":
-    "Each channel shares its own /ask conversation. With history enabled, answers also use chat synced every 15 minutes, starting with the latest 100 messages. Manual actions let admins delete messages, kick or ban members.",
+  "同一个 Bot 在同一频道内共享 /ask 上下文。开启聊天记录后，问答也会参考每 15 分钟同步的消息，首次同步最近 100 条。手动管理允许管理员删除消息、踢人或封禁成员。":
+    "Each bot shares one /ask conversation per channel. With history enabled, answers also use chat synced every 15 minutes, starting with the latest 100 messages. Manual actions let admins delete messages, kick or ban members.",
   "保存后，将以下地址填入 Discord 开发者后台的 Interactions Endpoint URL。":
     "After saving, set Interactions Endpoint URL in the Discord Developer Portal to the address below.",
   "同步失败，请检查 Discord 应用、机器人权限和频道设置。":
@@ -322,11 +336,9 @@ const english: Record<string, string> = {
   "选择机器人，管理群组、命令和默认规则。": "Choose a bot to manage groups, commands and default rules.",
   "暂无已配置的 Bot": "No bots configured",
   "添加 Telegram Bot": "Add Telegram bot",
+  "已添加此 Discord Bot": "This Discord bot has already been added.",
   "添加 Discord Bot": "Add Discord bot",
   群组: "Groups",
-  "加载命令中…": "Loading commands…",
-  "· 基本信息": "· Bot details",
-  "管理 Discord 命令": "Manage Discord commands",
   "找不到此 Bot 或群组": "Bot or group not found",
   管理: "Manage",
   基本信息: "Bot details",

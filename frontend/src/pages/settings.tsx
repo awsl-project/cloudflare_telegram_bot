@@ -27,7 +27,7 @@ import { Confirm, useTask } from "@/components/common";
 type Props = { tools: HTMLDivElement | null; summary: Summary; refresh: () => Promise<void> };
 type Prefs = Summary["settings"];
 export function Connection({ bot, refresh }: { bot: BotProfile; refresh: Props["refresh"] }) {
-  const { busy, run } = useTask();
+  const { busy, run, pending } = useTask();
   const [status, setStatus] = useState<BotStatus>();
   const { info, commands, verification: v } = status ?? {};
   async function check() {
@@ -46,8 +46,8 @@ export function Connection({ bot, refresh }: { bot: BotProfile; refresh: Props["
             <p>{tr("注册 Webhook 后，按当前启用的命令同步菜单，并解除已停用群组的验证禁言。")}</p>
           </div>
           <div className="flex items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:[&_button]:px-1">
-            <Button disabled={busy} variant="outline" onClick={() => run(check)}>
-              <RefreshCw />
+            <Button disabled={busy} loading={pending === "check"} variant="outline" onClick={() => run(check, "check")}>
+              {pending !== "check" && <RefreshCw />}
               {tr("查询状态")}
             </Button>
             <Confirm
@@ -279,7 +279,7 @@ export function Settings({
     save(draft);
   }
   return (
-    <div className={bot ? "" : "wrap manage"}>
+    <div className={bot ? "" : "wrap manage"} inert={busy}>
       {bot ? (
         <>
           <p className="lead">
@@ -426,8 +426,8 @@ export function Settings({
                 {tr("撤销")}
               </Button>
             )}
-            <Button disabled={busy || !dirty} onClick={submit}>
-              {tr("保存")}
+            <Button loading={busy} disabled={!dirty} onClick={submit}>
+              {busy ? tr("保存中…") : tr("保存")}
             </Button>
           </>,
           tools,

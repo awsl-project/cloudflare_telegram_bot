@@ -3,6 +3,7 @@ import { initialProfile } from "./profiles";
 import { webhookPath } from "./utils";
 import { Buffer } from "node:buffer";
 import { discordId, groupFeatures, type Group } from "../shared/groups";
+import { discordApps, migrateDiscord, upgradeDiscord } from "./migrations/discord";
 import type { Bindings, Configuration, WorkerEnv } from "./type";
 
 const schema = `CREATE TABLE IF NOT EXISTS console_config (
@@ -17,6 +18,12 @@ export function importConfig(old: Record<string, string | undefined>): Configura
         ...new Set((Array.isArray(v) ? v : (v || "").split(",")).map((s) => s.trim()).filter(Boolean)),
     ];
     const telegram = list(old.TELEGRAM_BOT_TOKENS);
+    const discord = discordApps({
+        id: old.DISCORD_APPLICATION_ID || "",
+        token: old.DISCORD_BOT_TOKEN || "",
+        publicKey: old.DISCORD_PUBLIC_KEY || "",
+        name: "Discord",
+    });
     const groups: Group[] = [];
     for (const platform of ["telegram", "discord"] as const) {
         const lists = Object.keys(groupFeatures[platform]).map((key) => list(old[key]));
@@ -30,6 +37,7 @@ export function importConfig(old: Record<string, string | undefined>): Configura
                 platform,
                 id,
                 flags: lists.map((l) => l.includes(id)),
+                discordBot: platform === "discord" ? discord[0]?.key : undefined,
                 bots: platform === "telegram" ? telegram.map((t) => t.split(":")[0]) : undefined,
             });
         }
@@ -38,12 +46,7 @@ export function importConfig(old: Record<string, string | undefined>): Configura
         telegram,
         groups,
         host: old.TELEGRAM_WEBHOOK_HOST || "",
-        discord: {
-            id: old.DISCORD_APPLICATION_ID || "",
-            token: old.DISCORD_BOT_TOKEN || "",
-            publicKey: old.DISCORD_PUBLIC_KEY || "",
-            name: "Discord",
-        },
+        discord,
         ai: {
             url: old.OPENAI_API_URL || "https://api.openai.com",
             model: old.OPENAI_MODEL || "gpt-6-luna",
@@ -155,17 +158,25 @@ export async function runtime(env: WorkerEnv, ctx?: Pick<ExecutionContext, "wait
         await key(env),
         blob.subarray(12),
     );
-    const config: Configuration = JSON.parse(Buffer.from(plain).toString());
+    const saved = JSON.parse(Buffer.from(plain).toString());
+    const migrate = !Array.isArray(saved.discord);
+    const config: Configuration = migrate ? upgradeDiscord(saved) : saved;
+    if (!row.verified && JSON.stringify(config) !== JSON.stringify(importConfig(env as unknown as Record<string, string>)))
+        throw new Error("Configuration migration mismatch");
+    if (migrate) {
+        const [next, encrypted] = await seal(env, config);
+        await migrateDiscord(env.DB, revision, next, encrypted, config.discord[0]?.key);
+        return runtime(env, ctx);
+    }
     if (!row.verified) {
-        if (JSON.stringify(config) !== JSON.stringify(importConfig(env as unknown as Record<string, string>)))
-            throw new Error("Configuration migration mismatch");
         const checks = {
             bots: config.telegram.length,
             groups: config.groups.length,
             ai: !!config.ai.key,
             push: !!config.push.keys,
             github: !!config.github,
-            discord: !!config.discord.token,
+            discordVersion: 2,
+            discord: config.discord.some((app) => !!app.token),
             host: !!config.host,
             model: !!config.ai.model,
         };
