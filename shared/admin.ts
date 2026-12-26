@@ -38,6 +38,7 @@ export type Summary = {
   model: string;
   pushKey?: string;
   bot: string;
+  accessEmail?: string;
   stats: { pending: number; removed: number; total: number; verifying: number };
   activity: { hour: number; total: number }[];
   devices: { id: string; device: string; created: number }[];

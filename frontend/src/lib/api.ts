@@ -43,7 +43,15 @@ export async function api<T = unknown>(
     headers,
     body: JSON.stringify(body),
     cache: "no-store",
+    redirect: "manual",
   });
+  if (r.type === "opaqueredirect" || r.headers.has("x-admin-access")) {
+    const message = r.status === 503
+      ? "Cloudflare Access 配置不完整或有误，请检查团队域名和应用 AUD。"
+      : "未通过 Cloudflare Access 验证，请从受保护的管理域名重新登录。";
+    window.dispatchEvent(new CustomEvent("unauthorized", { detail: message }));
+    throw new Error(message);
+  }
   if (r.status === 401) {
     window.dispatchEvent(new Event("unauthorized"));
     throw new Error(auth ? "管理密钥有误，请重试。" : "请重新登录");
