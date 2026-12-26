@@ -2,7 +2,7 @@ import { createModels, createProvider } from "@earendil-works/pi-ai/models";
 import { anthropicMessagesApi } from "@earendil-works/pi-ai/api/anthropic-messages.lazy";
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
 import { openAIResponsesApi } from "@earendil-works/pi-ai/api/openai-responses.lazy";
-import { protocols } from "../shared/ai";
+import { gpt6Models, protocols } from "../shared/ai";
 import type { Configuration } from "./type";
 
 type AI = Configuration["ai"];
@@ -37,7 +37,7 @@ export function piModels(ai: AI) {
         api: provider.create(),
         models: [{
             id, name: id, provider: "chat", api: provider.api, baseUrl, reasoning: false,
-            input: ["text"], contextWindow: 32768, maxTokens: 2048,
+            input: ["text"], contextWindow: gpt6Models.includes(id) ? 200_000 : 32_768, maxTokens: 2048,
             cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
         }],
     }));
