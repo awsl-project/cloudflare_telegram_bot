@@ -98,7 +98,7 @@ test("Discord HTTP interactions require a fresh signature, matching app and enab
         const timestamp = String(Math.floor(Date.now() / 1000) - age);
         const signature = sign(null, Buffer.from(timestamp + body), privateKey).toString("hex");
         return interactions.request(
-            "/discord/interactions",
+            "/webhook/discord",
             {
                 method: "POST",
                 body,

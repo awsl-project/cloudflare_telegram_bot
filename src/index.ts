@@ -6,7 +6,7 @@ import type { Update } from "telegraf/types";
 import { HonoCustomType } from "./type";
 import { getTelegramTokens, webhookSecret } from "./utils";
 import { newTelegramBot } from "./telegram";
-import { migrateWebhook } from "./admin/bots";
+import { migrateWebhook, telegramPrefix } from "./admin/bots";
 import { admin } from "./admin/routes";
 import { auth } from "./admin/auth";
 import { syncGroupTitles } from "./groups";
@@ -22,8 +22,9 @@ app.route("/admin", admin);
 app.route("/", interactions);
 app.onError((_, c) => c.text("Request failed", 500));
 
-app.post("/telegram/webhook/:token_index", async (c) => {
-    const { token_index } = c.req.param();
+app.on("POST", [telegramPrefix + ":token_index", "/telegram/webhook/:token_index"], async (c) => {
+    const token_index = c.req.param("token_index") ?? "";
+    if (!/^(0|[1-9]\d*)$/.test(token_index)) return c.notFound();
     const token = getTelegramTokens(c.env)[Number(token_index)];
     if (!token || c.req.header("X-Telegram-Bot-Api-Secret-Token") !== webhookSecret(token)) {
         return c.text("Unauthorized", 401);

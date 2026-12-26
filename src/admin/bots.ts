@@ -15,7 +15,8 @@ bots.post("/setup", async (c) => {
     return c.json({ ok: true });
 });
 
-const webhookUrl = (host: string, index: number) => `https://${host}/telegram/webhook/${index}`;
+export const telegramPrefix = "/webhook/telegram/";
+const webhookUrl = (host: string, index: number) => `https://${host}${telegramPrefix}${index}`;
 
 async function initialize(env: Bindings, host: string) {
     const clients = getTelegramTokens(env).map(token => new Telegram(token));
@@ -36,8 +37,9 @@ async function initialize(env: Bindings, host: string) {
 export async function migrateWebhook(env: Bindings) {
     const host = env.TELEGRAM_WEBHOOK_HOST;
     if (!host || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) return;
-    const previous = await env.DB.prepare("SELECT json_extract(value,'$.host') AS host FROM settings WHERE id=5").first("host");
-    if (previous === host) return;
+    const previous = await env.DB.prepare("SELECT value FROM settings WHERE id=5").first<string>("value");
+    const target = webhookUrl(host, 0);
+    if (previous && JSON.parse(previous).target === target) return;
     const clients = await initialize(env, host);
     let pending = 0;
     for (const [i, client] of clients.entries()) {
@@ -47,7 +49,7 @@ export async function migrateWebhook(env: Bindings) {
         pending += info.pending_update_count;
     }
     await env.DB.prepare("INSERT OR REPLACE INTO settings(id,value) VALUES(5,?)")
-        .bind(JSON.stringify({ host, bots: clients.length, pending, verified: Date.now() })).run();
+        .bind(JSON.stringify({ target, bots: clients.length, pending, verified: Date.now() })).run();
     console.log("Telegram webhook verified");
 }
 

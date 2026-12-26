@@ -43,8 +43,8 @@ jobs:
             .errors += ([$r.logs[]? | select(.level == "error")] | length) |
             .warnings += ([$r.logs[]? | select(.level == "warn")] | length) |
             ($r.event.request.url // "") as $url |
-            .telegram += (if $url | contains("/telegram/webhook/") then 1 else 0 end) |
-            .discord += (if $url | contains("/discord/interactions") then 1 else 0 end) |
+            .telegram += (if $url | contains("/webhook/telegram/") then 1 else 0 end) |
+            .discord += (if $url | contains("/webhook/discord") then 1 else 0 end) |
             if ($r.event.response.status | type) == "number"
             then .status[$r.event.response.status | tostring] += 1 else . end
           )'
@@ -68,7 +68,8 @@ jobs:
             (SELECT count(*) FROM pragma_table_info('reviews') WHERE name='actor') AS migrated,
             EXISTS(SELECT 1 FROM audit_events WHERE scope NOT LIKE 'discord:%' AND event IN ('message','membership','verification')
               AND recorded>(SELECT json_extract(value,'$.verified')/1000 FROM settings WHERE id=5)) AS received,
-            (SELECT count(*) FROM settings WHERE id=5 AND json_extract(value,'$.verified')>0) AS verified,
+            (SELECT count(*) FROM settings WHERE id=5 AND json_extract(value,'$.verified')>0
+              AND json_extract(value,'$.target') LIKE 'https://%/webhook/telegram/0') AS verified,
             (SELECT coalesce(max(json_extract(value,'$.pending')),0) FROM settings WHERE id=5) AS pending,
             (SELECT count(*) FROM (SELECT DISTINCT substr(scope,instr(scope,':')+1) AS chat FROM messages
               WHERE scope NOT LIKE 'discord:%') WHERE 'telegram:'||chat NOT IN

@@ -87,8 +87,7 @@ only where admins should be able to delete messages.
    can retain stale menu entries, but this bot will reject their execution.
 5. By default slash commands arrive through the Gateway. For HTTP
    interactions instead, set `DISCORD_PUBLIC_KEY` to the application's
-   hex public key, make only `/discord/interactions` public in Cloudflare
-   Access, then register `https://your-host/discord/interactions` as the
+   hex public key, then register `https://your-host/webhook/discord` as the
    Discord **Interactions Endpoint URL**. This endpoint verifies Discord's
    signature and timestamp. With only HTTP commands, no live Gateway is
    needed. Moderation and chat history always require the Gateway.
@@ -103,7 +102,11 @@ Telegram features.
 
 Create a [self-hosted Access application](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)
 for the entire console hostname. Allow only administrator emails. Under **Destinations → Manage public paths**,
-make `/telegram/webhook/*` public so Telegram can reach the Worker. The Worker still verifies Telegram's webhook secret.
+make `/webhook/*` public for platform callbacks. Telegram uses
+`/webhook/telegram/{token_index}` with a secret header. Discord uses
+`/webhook/discord` with application ID and signature checks. It returns 404
+when Discord is disabled. Unregistered paths return 404. During upgrades, keep
+the previous Telegram route public until the new address is verified.
 
 For PWA installation behind Access, make these exact static paths public on
 each console domain: `/manifest.webmanifest`, `/icon.svg`, `/icon-192.png`,

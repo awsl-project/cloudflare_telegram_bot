@@ -5,7 +5,7 @@ import { allowed, denied, respond, type Interaction } from "./commands";
 
 export const interactions = new Hono<HonoCustomType>();
 
-interactions.post("/discord/interactions", async (c) => {
+interactions.post("/webhook/discord", async (c) => {
     const key = c.env.DISCORD_PUBLIC_KEY;
     if (!key || !/^[a-f0-9]{64}$/i.test(key) || !c.env.DISCORD_APPLICATION_ID) return c.notFound();
     const signature = c.req.header("X-Signature-Ed25519") ?? "";

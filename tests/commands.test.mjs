@@ -137,7 +137,8 @@ test("webhook migration verifies the new hostname and menu before recording comp
     const { module: { migrateWebhook } } = await runnerImport("./src/admin/bots.ts");
     const env = { DB: database(t), TELEGRAM_BOT_TOKENS: "1:test", TELEGRAM_WEBHOOK_HOST: "bot.example.org" };
     await admin.request("/setup", { method: "POST" }, env);
-    const url = "https://bot.example.org/telegram/webhook/0";
+    env.DB.prepare("INSERT INTO settings VALUES(5,?)").bind(JSON.stringify({host: env.TELEGRAM_WEBHOOK_HOST})).run();
+    const url = "https://bot.example.org/webhook/telegram/0";
     let registrations = 0;
     t.mock.method(Telegram.prototype, "callApi", async (method, args) => {
         if (method === "setWebhook") {
