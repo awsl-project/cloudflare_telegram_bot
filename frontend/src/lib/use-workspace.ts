@@ -19,6 +19,7 @@ export function useWorkspace() {
       const s = await api<Summary>("summary");
       if (n !== seq.current) return;
       setSummary(s);
+      setAccessError("");
       setError("");
       if (reload) setVersion((v) => v + 1);
     } catch (e) {
