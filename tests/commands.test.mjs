@@ -139,6 +139,13 @@ test("webhook migration verifies the new hostname and menu before recording comp
     await admin.request("/setup", { method: "POST" }, env);
     env.DB.prepare("INSERT INTO settings VALUES(5,?)").bind(JSON.stringify({host: env.TELEGRAM_WEBHOOK_HOST})).run();
     const url = "https://bot.example.org/webhook/telegram/0";
+    let ready = false;
+    t.mock.method(globalThis, "fetch", async (target, init) => {
+        assert.equal(target, url);
+        assert.equal(init.redirect, "manual");
+        return ready ? new Response(null, { status: 401, headers: { "X-Webhook-Channel": "telegram" } })
+            : Response.redirect("https://login.example.org/");
+    });
     let registrations = 0;
     t.mock.method(Telegram.prototype, "callApi", async (method, args) => {
         if (method === "setWebhook") {
@@ -150,6 +157,9 @@ test("webhook migration verifies the new hostname and menu before recording comp
         if (method === "getMyCommands") return [{ command: "start" }];
         return true;
     });
+    await assert.rejects(migrateWebhook(env), /route is not ready/);
+    assert.equal(registrations, 0);
+    ready = true;
     await assert.rejects(migrateWebhook(env), /verification failed/);
     await migrateWebhook(env);
     await migrateWebhook(env);

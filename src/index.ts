@@ -27,7 +27,7 @@ app.on("POST", [telegramPrefix + ":token_index", "/telegram/webhook/:token_index
     if (!/^(0|[1-9]\d*)$/.test(token_index)) return c.notFound();
     const token = getTelegramTokens(c.env)[Number(token_index)];
     if (!token || c.req.header("X-Telegram-Bot-Api-Secret-Token") !== webhookSecret(token)) {
-        return c.text("Unauthorized", 401);
+        return c.text("Unauthorized", 401, { "X-Webhook-Channel": "telegram" });
     }
     await newTelegramBot(c.env, token).handleUpdate(await c.req.json<Update>());
     return c.body(null);

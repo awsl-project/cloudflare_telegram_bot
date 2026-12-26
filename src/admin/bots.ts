@@ -21,6 +21,15 @@ const webhookUrl = (host: string, index: number) => `https://${host}${telegramPr
 async function initialize(env: Bindings, host: string) {
     const clients = getTelegramTokens(env).map(token => new Telegram(token));
     if (!clients.length) throw new Error("No bot configured");
+    if (env.TELEGRAM_WEBHOOK_HOST) {
+        const probe = await fetch(webhookUrl(host, 0), {
+            method: "POST",
+            redirect: "manual",
+            signal: AbortSignal.timeout(5000),
+        });
+        if (probe.status !== 401 || probe.headers.get("X-Webhook-Channel") !== "telegram")
+            throw new Error("Telegram webhook route is not ready");
+    }
     await setup(env.DB);
     for (const [index, bot] of clients.entries()) {
         const ok = await bot.setWebhook(webhookUrl(host, index), {
