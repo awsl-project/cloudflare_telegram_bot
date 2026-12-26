@@ -1,6 +1,6 @@
 name = "cloudflare_telegram_bot"
 compatibility_date = "2025-04-01"
-compatibility_flags = [ "nodejs_compat", "enable_weak_ref" ]
+compatibility_flags = [ "nodejs_compat", "enable_weak_ref", "global_fetch_strictly_public" ]
 # routes = [
 # 	{ pattern = "telegrambot.xxx.xxx", custom_domain = true }
 # ]
