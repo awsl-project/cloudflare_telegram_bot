@@ -2,7 +2,8 @@ import { discordId, discordMessageKey } from "../../shared/groups";
 import { audit } from "../audit";
 import type { Review } from "../admin/moderation";
 import { discordChannels } from "../groups";
-import { mask, record, sender } from "../messages/store";
+import { rememberMembers } from "../messages/actor";
+import { mask, record } from "../messages/store";
 import { classify, report } from "../moderation";
 import { settings } from "../settings";
 import type { Bindings } from "../type";
@@ -68,18 +69,20 @@ export async function ingest(env: Bindings, type: string, event: Message) {
         rev: revision(m),
         sent: Math.floor(Date.parse(m.timestamp) / 1000),
         title: event.channel_id,
-        sender: sender(env, scope, m.author.id),
+        sender: m.author.id,
         body: mask(m.content),
         topic: null,
         reply: null,
     };
     if (!(await record(env.DB, input, channel.keep))) return;
+    const actor = { id: m.author.id, name: m.author.global_name, username: m.author.username };
+    await rememberMembers(env, scope, actor).catch(() => console.warn("Member update failed"));
     await audit(env.DB, input, "message", { moderate: channel.moderate, edited: type === "MESSAGE_UPDATE" });
     if (!channel.moderate || !input.body.trim()) return;
     const config = await settings(env.DB);
     const decision = await classify(env, input.body, config, input.scope);
     if ((decision.kind === "ad" || decision.kind === "scam") && decision.confidence >= config.adThreshold / 100)
-        await report(env, { ...input, actor: { id: m.author.id, name: m.author.global_name || m.author.username } }, decision);
+        await report(env, { ...input, actor }, decision);
 }
 
 export async function removeDiscord(env: Bindings, review: Review<string>, version?: string, ban?: boolean) {
@@ -94,7 +97,7 @@ export async function removeDiscord(env: Bindings, review: Review<string>, versi
     const message = await response.json<Message>();
     if (
         !message.author ||
-        sender(env, review.scope, message.author.id) !== review.sender ||
+        message.author.id !== review.sender ||
         message.id !== id ||
         revision(message) !== review.rev
     )

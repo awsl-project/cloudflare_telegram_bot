@@ -5,7 +5,6 @@ import { Telegram } from "telegraf";
 import { runnerImport } from "vite";
 
 const { module: moderation } = await runnerImport("./src/admin/moderation.ts");
-const { module: store } = await runnerImport("./src/messages/store.ts");
 
 async function run(t, statuses, failDelete = false) {
     const calls = [], events = [];
@@ -29,7 +28,7 @@ async function run(t, statuses, failDelete = false) {
             batch() { calls.push("commit"); },
         },
     });
-    const review = { scope: "1:-2", user_id: 3, mid: 11, rev: 2, sender: store.sender(env, "1:-2", 3) };
+    const review = { scope: "1:-2", user_id: 3, mid: 11, rev: 2, sender: "3" };
     t.mock.method(Telegram.prototype, "callApi", async (method, args) => {
         calls.push(method);
         assert.equal(args.chat_id, -2);

@@ -363,7 +363,7 @@ export function Settings({
                 {field("instructions", tr("答疑提示词"), 5)}
                 {field("classification", tr("分类提示词"), 4)}
                 <p className="text-sm leading-6 text-muted-foreground">
-                  {tr("分类只读取当前消息。答疑可参考同一话题的历史，按发送者别名区分不同成员。")}
+                  {tr("分类只读取当前消息。答疑可参考同一话题的历史，使用成员显示名，按平台 ID 区分同名成员。")}
                 </p>
               </div>
             </Tabs.Content>

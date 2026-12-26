@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useRecords } from "@/lib/use-records";
-import { type Summary, states, date } from "@/lib/api";
+import { type Summary, states, date, memberLabel } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -412,7 +412,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                           item.body || tr("原文已过保留期")
                         ) : (
                           <>
-                            {item.sender === "Bot" ? tr("机器人") : item.sender}
+                            {memberLabel(item.actor,item.sender)}
                             {item.topic != null && " · #" + item.topic}
                             {item.body && " · " + item.body}
                           </>

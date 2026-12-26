@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, ListFilter, History, X } from "lucide-react";
 import { groupKey, groupName, messageSource } from "../../../shared/groups";
-import { api, date, states, type Summary } from "@/lib/api";
+import type { Actor } from "../../../shared/admin";
+import { api, date, memberLabel, states, type Summary } from "@/lib/api";
 import { locale, tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,8 @@ type Entry = {
   id: number;
   scope: string;
   sender: string;
+  member?: Actor;
+  operator?: Actor;
   event: keyof typeof events;
   mid: number | string | null;
   rev: number | null;
@@ -83,7 +86,7 @@ function query(filters: typeof initial) {
       const day = new Date(value + "T00:00:00");
       if (key === "until") day.setDate(day.getDate() + 1);
       params.set(key, String(day.getTime() / 1000));
-    } else params.set(key, value.trim());
+    } else params.set(key === "sender" && !/^-?\d+$/.test(value.trim()) ? "member" : key, value.trim());
   }
   return params.toString();
 }
@@ -151,7 +154,7 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
           </Button>
         )}
       </h1>
-      <p className="lead">{tr("按记录时间倒序显示，最多保留 30 天。点击成员代号查看该群内的时间线。")}</p>
+      <p className="lead">{tr("按记录时间倒序显示，最多保留 30 天。点击成员姓名查看该群内的时间线。")}</p>
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2">
         <select
           aria-label={tr("群组与频道")}
@@ -193,12 +196,12 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
         <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
           {(["sender", "mid", "since", "until"] as const).map((key, i) => (
             <label key={key} className="min-w-0 text-xs text-muted-foreground">
-              {tr(["成员代号", "消息 ID", "开始日期", "结束日期"][i])}
+              {tr(["成员姓名或 ID", "消息 ID", "开始日期", "结束日期"][i])}
               <Input
                 className="mt-1 min-w-0 text-foreground"
                 type={i > 1 ? "date" : "text"}
                 value={filters[key]}
-                placeholder={["U-…", "12345"][i]}
+                placeholder={["@username", "12345"][i]}
                 max={i > 1 ? new Date().toLocaleDateString("sv-SE") : undefined}
                 onChange={(e) =>
                   change({ ...filters, [key]: e.target.value, scope: key === "sender" ? "" : filters.scope })
@@ -235,21 +238,23 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
               <span className="block truncate text-sm">{outcome(row)}</span>
             </button>
             <button
-              className="col-start-1 row-start-2 w-fit text-xs text-primary sm:col-auto sm:row-auto sm:py-3"
+              disabled={!row.member && !/^-?\d+$/.test(row.sender)}
+              title={memberLabel(row.member, row.sender)}
+              className="col-start-1 col-span-2 row-start-2 w-fit max-w-full truncate text-xs text-primary disabled:text-muted-foreground sm:col-auto sm:row-auto sm:max-w-[22vw] sm:py-3"
               onClick={() => {
                 change({
                   ...initial,
                   scope: row.scope,
-                  sender: row.sender,
+                  sender: row.member?.id || row.sender,
                   group: row.scope.startsWith("discord:") ? row.scope : "telegram:" + row.scope.split(":")[1],
                 });
                 document.querySelector("main")?.scrollTo(0, 0);
               }}
             >
-              {row.sender}
+              {memberLabel(row.member, row.sender)}
             </button>
             <button
-              className="col-start-2 row-span-2 row-start-1 flex items-center gap-1 py-3 text-muted-foreground sm:col-auto sm:row-auto"
+              className="col-start-2 row-start-1 flex items-center gap-1 py-3 text-muted-foreground sm:col-auto sm:row-auto"
               onClick={() => setSelected(row)}
             >
               <time title={stamp(row.occurred)}>{date(row.occurred)}</time>
@@ -294,7 +299,7 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
               {[
                 [tr("群组与频道"), group(selected.scope)],
                 [tr("来源"), selected.scope],
-                [tr("成员代号"), selected.sender],
+                [tr("成员信息"), memberLabel(selected.member, selected.sender)],
                 [
                   tr("消息 ID"),
                   selected.mid == null
@@ -317,7 +322,12 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
                       )[String(selected.detail.actor)]
                     : null,
                 ],
-                [tr("操作者代号"), selected.detail.actorAlias as string | undefined],
+                [
+                  tr("操作账号"),
+                  selected.detail.actor
+                    ? memberLabel(selected.operator, selected.detail.operatorId as string | undefined)
+                    : null,
+                ],
                 [tr("推送受理数"), selected.detail.pushes as number | undefined],
                 [tr("模型"), selected.detail.model as string | undefined],
                 [

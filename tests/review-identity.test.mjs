@@ -10,7 +10,7 @@ const { module: { syncGroupTitles } } = await runnerImport("./src/groups.ts");
 const { module: { newTelegramBot } } = await runnerImport("./src/telegram.ts");
 const { module: { report } } = await runnerImport("./src/moderation/index.ts");
 
-test("pending review identities, Telegram titles and custom nicknames stay scoped to the console", async (t) => {
+test("member identities, Telegram titles and custom nicknames stay scoped to the console", async (t) => {
     const DB = database(t);
     const jobs = [];
     const env = fixture({
@@ -52,14 +52,18 @@ test("pending review identities, Telegram titles and custom nicknames stay scope
     const path = "reviews/" + user.id;
     assert.equal((await request(path)).nickname, "当前群名");
     assert.equal((await request("list/reviews?q=小明")).length, 1);
+    DB.prepare("DELETE FROM member_profiles WHERE id='1234567890'").run();
     DB.prepare("UPDATE reviews SET actor=NULL WHERE id=?").bind(user.id).run();
     assert.deepEqual((await request(path)).actor, { id: "1234567890", name: "新名字" });
     await request(path, "POST", { action: "ignored" });
     for (const url of [path, "list/reviews?state=ignored", "list/messages", "audit"]) {
-        assert.doesNotMatch(JSON.stringify(await request(url)), /小明|1234567890|新名字|user_id|"actor"/);
+        const data = JSON.stringify(await request(url));
+        assert.match(data,/新名字/);
+        assert.match(data,/1234567890/);
+        assert.doesNotMatch(data,/user_id|U-|Chat-/);
     }
     DB.prepare("UPDATE reviews SET created=unixepoch()-86401").run();
-    assert.doesNotMatch(JSON.stringify(await request("list/reviews")), /"actor"|user_id/);
+    assert.doesNotMatch(JSON.stringify(await request("list/reviews")), /user_id/);
     await cleanup(env);
     assert.equal(DB.prepare("SELECT count(*) n FROM reviews WHERE actor IS NOT NULL OR user_id IS NOT NULL").first("n"), 0);
 });

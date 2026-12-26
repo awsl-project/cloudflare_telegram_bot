@@ -1,6 +1,13 @@
 import { tr, locale } from "@/lib/i18n";
-import type { Item } from "../../../shared/admin";
+import type { Actor, Item } from "../../../shared/admin";
 export type { Item, Summary, BotStatus } from "../../../shared/admin";
+export function memberLabel(actor?: Actor | null, sender?: string | number) {
+  if (!actor && sender === "Bot") return tr("机器人");
+  const id = actor?.id || (/^-?\d+$/.test(String(sender)) ? sender : undefined);
+  const username = actor?.username ? "@" + actor.username : "";
+  return [actor?.name, username, id && "ID " + id].filter(Boolean).join(" · ") || tr("身份未知");
+}
+
 export const date = (n: number) =>
   new Date(n * 1000).toLocaleString(locale, {
     month: "2-digit",
@@ -77,8 +84,7 @@ export async function api<T = unknown>(
   if (path.startsWith("bots/") && r.status === 400) throw new Error(tr("请检查规则、数值范围和消息文案。"));
   if (path === "verification/timeout" && !r.ok)
     throw new Error(tr("无法移除，请刷新并检查验证状态及机器人权限。"));
-  if (path === "messages/classify" && r.status === 403)
-    throw new Error(tr("请先开启该群的广告审核。"));
+  if (path === "messages/classify" && r.status === 403) throw new Error(tr("请先开启该群的广告审核。"));
   if (path.startsWith("reviews/") && r.status === 403)
     throw new Error(tr("无法确认发送者或没有操作权限，请核对群组与用户身份。"));
   if (!r.ok)

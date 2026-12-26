@@ -52,7 +52,8 @@ test("diagnostics compare Telegram permissions with scoped verification records 
     assert.equal(first.memberCount, 200);
     assert.equal(first.slowModeSeconds, 30);
     assert.equal(first.defaultCanSend, false);
-    assert.doesNotMatch(JSON.stringify(first), /123450|private/);
+    assert.doesNotMatch(JSON.stringify(first), /private/);
+    assert.equal(first.members[0].actor.id, "12345002");
     assert.deepEqual(first.members.slice(0, 8).map(m => m.canSend), [false, false, true, null, null, null, true, null]);
     assert.equal(first.members[1].verification, "pending");
     assert.equal(first.members[3].inGroup, false);
@@ -69,10 +70,9 @@ test("diagnostics compare Telegram permissions with scoped verification records 
     assert.deepEqual(seen, Array.from({ length: 17 }, (_, i) => 12345002 + i));
 });
 
-test("administrator diagnostics include bots, separate ban rights and preserve audit aliases", async (t) => {
+test("administrator diagnostics include bots, separate ban rights and show platform identities", async (t) => {
     const env = fixture({ DB: database(t), ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", VERIFY_CHAT_IDS: "-5" });
     await setup(env.DB);
-    const { module: { sender } } = await runnerImport("./src/messages/store.ts");
     const app = new Hono().use("/api/*", auth).route("/api", admin);
     const request = (scope, key = "test") => app.request(
         "/api/diagnostics?view=administrators&scope=" + scope, { headers: { "x-admin-auth": key } }, env,
@@ -101,7 +101,7 @@ test("administrator diagnostics include bots, separate ban rights and preserve a
     assert.deepEqual(administrators.map(a => [a.username, a.canBan, a.bot, a.self]), [
         [null, true, false, false], ["our_bot", true, true, true], ["other_bot", false, true, false],
     ]);
-    assert.equal(administrators[1].actorAlias, sender(env, "1:-5", 1));
+    assert.equal(administrators[1].actor.id, "1");
     assert.doesNotMatch(JSON.stringify(administrators), /12345678|private/);
     unavailable = true;
     assert.equal((await request("1:-5")).status, 502);

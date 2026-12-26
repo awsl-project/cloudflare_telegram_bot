@@ -11,7 +11,6 @@ import { effectiveRules, type Overrides, type BotStatus } from "../../shared/adm
 import { settings } from "../settings";
 import { syncMenu } from "../commands/telegram";
 import { audit } from "../audit";
-import { sender } from "../messages/store";
 import { isMuted, releaseDisabledGroups, verificationStatus, Verification } from "../verification";
 
 export const bots = new Hono<HonoCustomType>();
@@ -39,7 +38,7 @@ bots.post("/verification/timeout", async (c) => {
     if (!row) return c.text("Verification changed", 409);
     const removed = await api.banChatMember(chat, user, Math.floor(Date.now()/1000)+300).catch(() => false);
     await new Verification(db, api, chat, user).transition(row.challenge, "verifying", removed ? "expired" : "pending");
-    await audit(db, { scope, sender: sender(c.env, scope, user), mid }, "verification",
+    await audit(db, { scope, sender: String(user), mid }, "verification",
         { result: removed ? "timeout_removed" : "timeout_failed" });
     return removed ? c.json({ ok: true }) : c.text("Removal failed", 502);
 });

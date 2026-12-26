@@ -27,7 +27,9 @@ const english: Record<string, string> = {
   成员本人: "Member",
   其他用户: "Other user",
   其他机器人: "Other bot",
-  操作者代号: "Actor alias",
+  操作账号: "Account",
+  身份未知: "Identity unavailable",
+  成员信息: "Member",
   推送受理数: "Pushes accepted",
   耗时: "Elapsed",
   审计日志: "Audit log",
@@ -65,11 +67,11 @@ const english: Record<string, string> = {
   部分失败: "Partially failed",
   已重试: "Retried",
   清空筛选: "Clear filters",
-  "按记录时间倒序显示，最多保留 30 天。点击成员代号查看该群内的时间线。":
-    "Newest entries first. Logs are kept for up to 30 days. Select a member alias to see their timeline in that group.",
+  "按记录时间倒序显示，最多保留 30 天。点击成员姓名查看该群内的时间线。":
+    "Newest entries first. Logs are kept for up to 30 days. Select a member’s name to see their timeline in that group.",
   事件类型: "Event type",
   全部事件: "All events",
-  成员代号: "Member alias",
+  "成员姓名或 ID": "Name or ID",
   "消息 ID": "Message ID",
   开始日期: "Start date",
   结束日期: "End date",
@@ -531,8 +533,8 @@ const english: Record<string, string> = {
   在系统设置中修改: "Change in Settings",
   答疑提示词: "Answer instructions",
   分类提示词: "Classification instructions",
-  "分类只读取当前消息。答疑可参考同一话题的历史，按发送者别名区分不同成员。":
-    "Classification uses only the current message. Answers may use topic history with sender aliases.",
+  "分类只读取当前消息。答疑可参考同一话题的历史，使用成员显示名，按平台 ID 区分同名成员。":
+    "Classification uses only the current message. Replies use display names and distinguish members by platform ID.",
   欢迎与验证: "Welcome and verification",
   前三条消息各保留一个: "Keep one ",
   "，发送时会自动提及新成员。": " in each of the first three messages to mention the new member.",

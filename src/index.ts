@@ -7,6 +7,8 @@ import type { WorkerEnv, HonoCustomType } from "./type";
 import { telegramWebhooks } from "./telegram";
 import { identifyBots, migrateBots } from "./profiles";
 import { migrateWebhook } from "./admin/bots";
+import { ensureMembers } from "./messages/actor";
+import { syncMembers } from "./admin/actors";
 import { admin } from "./admin/routes";
 import { auth } from "./admin/auth";
 import { syncGroupTitles } from "./groups";
@@ -20,6 +22,9 @@ const app = new Hono<HonoCustomType>();
 app.use("/api/*", auth);
 const configure = async (c: import("hono").Context<HonoCustomType>, next: import("hono").Next) => {
     c.env = await runtime(c.env, c.executionCtx);
+    if (await ensureMembers(c.env.DB)) {
+        c.executionCtx.waitUntil(syncMembers(c.env, 80).catch(() => console.warn("Member migration failed")));
+    }
     return next();
 };
 app.use("/api/*", configure);
@@ -44,6 +49,7 @@ export default {
             await env.DISCORD_GATEWAY.getByName("bot")
                 .startGateway()
                 .catch(() => console.warn("Discord connection failed"));
+        await syncMembers(env).catch(() => console.warn("Member sync failed"));
         await syncWiki(env, config, false).catch(() => console.warn("Wiki refresh failed"));
     },
 };

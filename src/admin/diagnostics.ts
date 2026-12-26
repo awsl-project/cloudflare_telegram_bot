@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { Telegram, TelegramError } from "telegraf";
 import type { HonoCustomType } from "../type";
 import { resolveScope } from "../profiles";
-import { sender } from "../messages/store";
+import { telegramActor } from "../messages/actor";
 
 function lookupFailure(error: unknown) {
     if (!(error instanceof TelegramError)) return { reason: "request_failed" };
@@ -34,7 +34,7 @@ diagnostics.get("/diagnostics", async (c) => {
         const admins = await api.callApi("getChatAdministrators", params).catch(() => null);
         if (!admins) return c.text("Administrators unavailable", 502);
         const administrators = admins.map((admin) => ({
-            actorAlias: sender(c.env, scope, admin.user.id),
+            actor: admin.is_anonymous ? undefined : telegramActor(admin.user),
             username: admin.is_anonymous ? null : admin.user.username ?? null,
             role: admin.status,
             bot: admin.user.is_bot,
@@ -56,12 +56,13 @@ diagnostics.get("/diagnostics", async (c) => {
     const members = [];
     for (let i = 0; i < page.length; i += 4) {
         const batch = await Promise.all(page.slice(i, i + 4).map(async (row) => {
-            const info = { sender: sender(c.env, scope, row.user_id), verification: row.status };
+            const info = { actor: {id:String(row.user_id)}, verification: row.status };
             const member = await api.getChatMember(chatId, row.user_id).catch(lookupFailure);
             if ("reason" in member || member.user.id !== row.user_id) {
                 const failure = "reason" in member ? member : { reason: "identity_mismatch" };
                 return { ...info, status: "unknown", inGroup: null, canSend: null, ...failure };
             }
+            info.actor = telegramActor(member.user);
             const { status } = member;
             if (status === "restricted") return {
                 ...info, status, inGroup: member.is_member, until: member.until_date,

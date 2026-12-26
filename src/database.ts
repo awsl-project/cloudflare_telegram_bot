@@ -1,3 +1,4 @@
+import { ensureMembers } from "./messages/actor";
 import { botSchema } from "./profiles";
 import type { Settings } from "../shared/admin";
 import { auditSchema } from "./audit";
@@ -18,6 +19,7 @@ export async function ensureActorColumn(db: D1Database) {
 
 export async function setup(db: D1Database) {
     await initVerification(db);
+    await ensureMembers(db);
     const sql = [
         botSchema,
         "CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, value TEXT NOT NULL)",
@@ -59,7 +61,11 @@ export async function cleanup(env: Bindings, config?: Settings) {
     const db = env.DB;
     await ensureActorColumn(db);
     const { days, count } = config ?? await settings(db);
+    await ensureMembers(db);
     const tasks = [
+        db.prepare(`DELETE FROM member_profiles WHERE updated>0 AND updated<=unixepoch()-?*86400
+            AND NOT EXISTS (SELECT 1 FROM verifications v WHERE v.bot_id||':'||v.chat_id=member_profiles.scope
+                AND cast(v.user_id AS TEXT)=member_profiles.id)`).bind(Math.min(30, days || 30)),
         db.prepare(
             "UPDATE reviews SET status='expired' WHERE status='pending' AND created<=unixepoch()-86400",
         ),

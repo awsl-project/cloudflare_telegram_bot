@@ -2,7 +2,7 @@ import { tr } from "@/lib/i18n";
 import { messageSource } from "../../../shared/groups";
 import { ArrowUpRight, Check, CornerUpLeft, Flag, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
-import { api, type Item, states, score, date } from "@/lib/api";
+import { api, type Item, states, score, date, memberLabel } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { Confirm, useTask } from "@/components/common";
@@ -29,9 +29,7 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
         {item.nickname && !discord && item.title !== item.nickname && (
           <span title={item.scope}>{item.title}</span>
         )}
-        {(!item.id || item.state !== "pending") && (
-          <span>{item.sender === "Bot" ? tr("机器人") : item.sender}</span>
-        )}
+        {!item.id && <span>{memberLabel(item.actor, item.sender)}</span>}
         {item.topic != null && (
           <span>
             {tr("话题 #")}
@@ -80,7 +78,7 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
           <summary className="cursor-pointer">{tr("消息上下文")}</summary>
           {item.context.map((m) => (
             <div key={m.mid} className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span>{m.sender}</span>
+              <span className="max-w-[45%]">{memberLabel(m.actor, m.sender)}</span>
               <p className="line-clamp-4 min-w-0 flex-1 text-foreground/80">{m.body}</p>
               <time className="ml-auto hidden sm:block">{date(m.sent)}</time>
             </div>
@@ -103,7 +101,7 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
           danger
           description={tr(
             "{0} 在 {1} 等待验证已超过 5 分钟。移除后 5 分钟可重新加入，群内历史消息可能被清除。",
-            item.sender,
+            memberLabel(item.actor, item.sender),
             item.nickname || item.title,
           )}
           onConfirm={() =>

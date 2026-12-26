@@ -56,7 +56,7 @@ test("mentions, memory, history tools and cleanup isolate topics and distinguish
                 message_id: mid,
                 date: Math.floor(Date.now() / 1000),
                 chat: { id: -2, type: "supergroup", title: "Test" },
-                from: { id, is_bot: false },
+                from: { id, is_bot: false, first_name:"Member "+id },
                 text: "@demo_bot Could you help introduce this project",
                 entities: [{ type: "mention", offset: 0, length: 9 }],
                 is_topic_message: !!topic,
@@ -85,6 +85,11 @@ test("mentions, memory, history tools and cleanup isolate topics and distinguish
     );
     for (const tool of groupTools(env, jobs[3].m, true, defaults)) {
         const result = await tool.execute({ mid: 14 });
+        for (const item of JSON.parse(result.output[0].text)) {
+            assert.equal(item.sender, item.mid===14?"Member 6":"Member 5");
+            assert.equal(item.sameSpeaker,item.mid===14);
+            assert.equal(item.senderId,undefined);
+        }
         const ids = JSON.parse(result.output[0].text)
             .map((x) => x.mid)
             .sort();
@@ -176,7 +181,7 @@ test("settings merge old values and Wiki sync follows added, edited and removed 
     assert.equal(await first("怎么设置？"), "one");
 });
 
-test("membership audit keeps distinct ban and unban events without storing identities", async (t) => {
+test("membership audit keeps distinct ban and unban events with member and operator names", async (t) => {
     const env = fixture({ ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", MODERATION_CHAT_IDS: "-5", DB: database(t) });
     await setup(env.DB);
     await setup(env.DB);
@@ -201,7 +206,13 @@ test("membership audit keeps distinct ban and unban events without storing ident
     const list = async (query) => (await records.request("/audit" + query, {}, env)).json();
     const events = await list("");
     assert.equal(events.length, 2);
-    assert.doesNotMatch(JSON.stringify(events), /123456789|987654321|Sensitive/);
+    assert.equal(events[1].member.name,"Sensitive");
+    assert.equal(events[1].member.id,"123456789");
+    assert.equal(events[1].operator.id,"987654321");
+    assert.equal(events[0].operator.username,"demo_bot");
+    assert.equal((await list("?member=Sensitive")).length,2);
+    assert.equal((await list("?sender=123456789")).length,2);
+    assert.doesNotMatch(JSON.stringify(events), /U-|actorAlias/);
     const [unban, ban] = events;
     assert.equal(ban.sender, unban.sender);
     assert.equal(ban.detail.actor, "other_user");

@@ -39,7 +39,7 @@ pnpm exec wrangler secret put ADMIN_SECRET
 | 配置 | 设置位置 | 用途 |
 | --- | --- | --- |
 | `ENCRYPTION_KEY` | Worker 密钥 | 64 位十六进制字符串，用于加密 D1 配置 |
-| `ADMIN_SECRET` | Worker 密钥 | 管理登录、会话签名和发送者代号。使用 Access 时也要保留 |
+| `ADMIN_SECRET` | Worker 密钥 | 管理登录、会话签名和历史成员身份迁移。使用 Access 时也要保留 |
 | `CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_AUD` | 可选，成对写入 `[vars]` | Access 团队域名和应用受众标识 |
 | 平台 Token、AI 地址、模型、API 密钥、可选 GitHub Token 和推送联系方式 | 控制台 | 保存在 D1，机器人名称、规则和群组分配也由 D1 管理 |
 

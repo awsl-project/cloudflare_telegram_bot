@@ -39,7 +39,7 @@ pnpm exec wrangler secret put ADMIN_SECRET
 | Value | Where it belongs | Purpose |
 | --- | --- | --- |
 | `ENCRYPTION_KEY` | Worker secret | 64 hexadecimal characters for the encrypted D1 configuration |
-| `ADMIN_SECRET` | Worker secret | Admin login, signed sessions and sender aliases. Required with Access too |
+| `ADMIN_SECRET` | Worker secret | Admin login, signed sessions and legacy identity migration. Required with Access too |
 | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | Optional pair in `[vars]` | Access issuer and application audience |
 | Platform tokens, AI endpoint, model, API key, optional GitHub token and push contact | Console | Managed in D1. Bot names, rules and assignments also live in D1 |
 

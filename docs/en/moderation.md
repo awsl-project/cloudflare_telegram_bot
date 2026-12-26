@@ -4,7 +4,7 @@
 
 ## Audit log
 
-Open **Audit log** (`/audit`) to filter by group, event, member alias, message ID or local date range. Select a member alias to view that member’s timeline for the same bot and group. Open a row for the event details and recorded time. Membership events identify the actor when available. Missing historical events cannot be reconstructed.
+Open **Audit log** (`/audit`) to filter by group, event, name, username, member ID, message ID or local date range. Select a name to view that member’s timeline for the same bot and group. Open a row for the event details and recorded time. Membership events identify the actor when available. Missing historical events cannot be reconstructed.
 
 ## Review a message
 
@@ -33,8 +33,8 @@ Inform members before enabling collection. Content goes to your selected model p
 | Data | Storage and expiry |
 | --- | --- |
 | Message history | By default, up to 100,000 messages per bot and group and up to 30 days. Zero disables the corresponding limit. Cleanup runs every 15 minutes. |
-| Review data | Even without history, flagged messages can be stored. Pending items expire after 24 hours. Cleanup clears review text, reasons and sender identities at that age. Review metadata expires after 90 days. |
-| Sender identity | Pending reviews show available names and IDs to administrators. Anonymous posts can identify a sending chat. History, model context and audit use group-scoped aliases. Verification state is stored separately. |
+| Review data | Even without history, flagged messages can be stored. Pending items expire after 24 hours. Cleanup clears review text, reasons and temporary identity snapshots at that age. Review metadata including platform IDs expires after 90 days. |
+| Sender identity | The console shows the latest known name, username and platform ID within each bot and group. Anonymous posts show only the identity supplied by the platform. Profiles linked to verification records are kept with those records. Other profiles expire after at most 30 days of inactivity. AI replies can use display names. The app distinguishes people with identical names by platform ID. |
 | Topic memory | With history on, Pi Durable keeps one SQLite session per bot, group and topic. It reads up to 20 recent messages and can query older retained history. It compacts context within a 32k-token budget. With history off, answers use temporary memory. |
 | Audit | Up to 30 days or the shorter age limit. Deleting a history row prunes the corresponding message and AI audit events. |
 

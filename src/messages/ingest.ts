@@ -1,9 +1,9 @@
-import { telegramActor } from "./actor";
+import { rememberMembers, telegramActor } from "./actor";
 import { audit } from "../audit";
 import type { Telegraf } from "telegraf";
 import type { Bindings } from "../type";
 import { resolveScope } from "../profiles";
-import { mask, record, sender, topicKey } from "./store";
+import { mask, record, topicKey } from "./store";
 
 export function registerMessages(bot: Telegraf, env: Bindings) {
     bot.on(["message", "edited_message"], async (ctx, next) => {
@@ -46,9 +46,7 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
             rev: ctx.update.update_id,
             sent: m.date,
             title: "title" in m.chat ? m.chat.title : chat,
-            sender: m.sender_chat
-                ? "Chat-" + sender(env, scope, m.sender_chat.id).slice(2)
-                : sender(env, scope, m.from.id),
+            sender: String((m.sender_chat ?? m.from).id),
             body,
             reply: "reply_to_message" in m ? (m.reply_to_message?.message_id ?? null) : null,
             topic: m.is_topic_message ? (m.message_thread_id ?? null) : null,
@@ -58,6 +56,8 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
         if (!keep && !enqueue && !ctx.editedMessage) return next();
         const fresh = await record(env.DB, input, keep);
         if (fresh) {
+            const actor = telegramActor(m.sender_chat ?? m.from);
+            await rememberMembers(env, scope, actor).catch(() => console.warn("Member update failed"));
             const info = { topic: input.topic, mention, moderate, automatic, edited: !!ctx.editedMessage };
             let result = "stored";
             try {
@@ -67,7 +67,7 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
                         ...input,
                         locale:m.from.language_code,
                         mention, automatic, moderate,
-                        actor: moderate ? telegramActor(m.sender_chat ?? m.from) : undefined,
+                        actor: moderate ? actor : undefined,
                         userId: moderate && !m.sender_chat ? m.from.id : undefined,
                         received: Date.now(),
                     });

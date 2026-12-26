@@ -2,7 +2,7 @@ import { audit } from "../audit";
 import { createHash } from "node:crypto";
 import { Telegram, TelegramError } from "telegraf";
 import type { Bindings } from "../type";
-import { sender } from "../messages/store";
+import { legacySender } from "../messages/actor";
 import { resolveScope } from "../profiles";
 
 export type Review<M = number> = {
@@ -17,7 +17,12 @@ export type Review<M = number> = {
 };
 
 export async function target(env: Bindings, r: Pick<Review, "scope" | "sender" | "user_id">) {
-    const matches = (id: number) => sender(env, r.scope, id) === r.sender;
+    if (/^\d+$/.test(r.sender)) {
+        const id = Number(r.sender);
+        return Number.isSafeInteger(id) && (!r.user_id || id === r.user_id) ? id : null;
+    }
+    if (!r.sender.startsWith("U-")) return null;
+    const matches = (id: number) => legacySender(env, r.scope, id) === r.sender;
     if (r.user_id) return matches(r.user_id) ? r.user_id : null;
     const [bot, chat] = r.scope.split(":").map(Number);
     const rows = await env.DB.prepare(

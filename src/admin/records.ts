@@ -1,4 +1,5 @@
-import { pendingActors, type StoredActor } from "./actors";
+import { ensureMembers } from "../messages/actor";
+import { reviewActors, type StoredActor } from "./actors";
 import { ensureActorColumn } from "../database";
 import { discordId, discordMessageKey } from "../../shared/groups";
 import { groupKeySql, nicknameSql } from "../groups";
@@ -30,7 +31,12 @@ records.get("/list/:kind", async (c) => {
     if (kind === "reviews") await ensureActorColumn(c.env.DB);
     const term = (c.req.query("q") || "").slice(0, 100);
     const offset = Math.max(0, Number.parseInt(c.req.query("offset") || "0") || 0);
-    let sql = `SELECT *, ${nicknameSql} AS nickname FROM (${queries[kind]}) WHERE 1`;
+    await ensureMembers(c.env.DB);
+    let sql = `SELECT *, ${nicknameSql} AS nickname,
+        CASE WHEN r.sender='Bot' THEN (SELECT json_object('id',id,'name',json_extract(profile,'$.name'),
+            'username',json_extract(profile,'$.username')) FROM bot_profiles WHERE id=substr(r.scope,1,instr(r.scope,':')-1))
+        ELSE (SELECT identity FROM member_profiles p WHERE p.scope=r.scope AND p.id=cast(r.sender AS TEXT)) END AS identity
+        FROM (${queries[kind]}) r WHERE 1`;
     const args: string[] = [];
     const bot = c.req.query("bot");
     if (bot) {
@@ -55,18 +61,27 @@ records.get("/list/:kind", async (c) => {
     }
     if (term) {
         sql +=
-            " AND instr(lower(coalesce(nickname,'')||' '||title||' '||sender" +
+            " AND instr(lower(coalesce(nickname,'')||' '||title||' '||sender||' '||coalesce(identity,'')||' @'||coalesce(json_extract(identity,'$.username'),'')" +
             (kind === "verification" ? "" : "||' '||coalesce(body,'')") +
-            (kind === "reviews" ? "||' '||CASE WHEN state='pending' THEN coalesce(actor,user_id,'') ELSE '' END" : "") +
+            (kind === "reviews"
+                ? "||' '||CASE WHEN state='pending' THEN coalesce(actor,user_id,'') ELSE '' END"
+                : "") +
             "),lower(?))";
         args.push(term);
     }
     const order = priority ? `coalesce(${urgent},0) DESC,repeats DESC,` : "";
-    const rows = await c.env.DB.prepare(sql + " ORDER BY " + order + "sent DESC,mid DESC,scope,sender LIMIT 51 OFFSET ?")
+    const rows = await c.env.DB.prepare(
+        sql + " ORDER BY " + order + "sent DESC,mid DESC,scope,sender LIMIT 51 OFFSET ?",
+    )
         .bind(...args, offset)
         .all<Omit<Item, "actor"> & StoredActor & { id: string; state: string }>();
-    if (kind === "reviews") return c.json(await pendingActors(c.env, rows.results));
-    return c.json(rows.results);
+    if (kind === "reviews") return c.json(await reviewActors(c.env, rows.results));
+    return c.json(
+        rows.results.map(({ identity, ...row }) => ({
+            ...row,
+            actor: identity ? JSON.parse(identity) : undefined,
+        })),
+    );
 });
 
 records.get("/audit", async (c) => {
@@ -93,8 +108,33 @@ records.get("/audit", async (c) => {
             values.push(value);
         }
     }
+    await ensureMembers(c.env.DB);
+    const member = c.req.query("member")?.trim();
+    if (member) {
+        filters.push(`EXISTS (SELECT 1 FROM member_profiles p WHERE p.scope=a.scope AND p.id=a.sender AND
+            (p.id=? OR instr(lower(coalesce(json_extract(p.identity,'$.name'),'')||' @'||
+                coalesce(json_extract(p.identity,'$.username'),'')),lower(?))>0))`);
+        values.push(member, member);
+    }
     const where = filters.length ? " WHERE " + filters.join(" AND ") : "";
-    const query = c.env.DB.prepare("SELECT * FROM audit_events" + where + " ORDER BY id DESC LIMIT 100");
-    const rows = await (values.length ? query.bind(...values) : query).all<{ detail: string }>();
-    return c.json(rows.results.map(row => ({ ...row, detail: JSON.parse(row.detail) })));
+    const query = c.env.DB.prepare(`SELECT a.*,
+        (SELECT identity FROM member_profiles p WHERE p.scope=a.scope AND p.id=a.sender) AS member,
+        (SELECT identity FROM member_profiles p WHERE p.scope=a.scope AND p.id=json_extract(a.detail,'$.operatorId')) AS operator
+        FROM audit_events a${where} ORDER BY id DESC LIMIT 100`);
+    const rows = await (values.length ? query.bind(...values) : query).all<{
+        detail: string;
+        member: string;
+        operator: string;
+    }>();
+    return c.json(
+        rows.results.map(({ detail, member, operator, ...row }) => {
+            const { actorAlias, ...info } = JSON.parse(detail);
+            return {
+                ...row,
+                detail: info,
+                member: member && JSON.parse(member),
+                operator: operator && JSON.parse(operator),
+            };
+        }),
+    );
 });

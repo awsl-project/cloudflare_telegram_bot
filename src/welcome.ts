@@ -1,6 +1,6 @@
 import { chinese } from "./language";
 import { audit } from "./audit";
-import { sender } from "./messages/store";
+import { rememberMembers, telegramActor } from "./messages/actor";
 import { resolveScope, scopedSettings } from "./profiles";
 import { Markup, type Telegraf } from "telegraf";
 import { message } from "telegraf/filters";
@@ -43,10 +43,12 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
         if (!access?.verify && !access?.moderate) return next();
         const actor = from.id === ctx.botInfo.id ? "bot" : from.id === current.user.id ? "self" :
             from.is_bot ? "other_bot" : "other_user";
+        await rememberMembers(env, scope, telegramActor(current.user), telegramActor(from))
+            .catch(() => console.warn("Member update failed"));
         const logged = audit(env.DB, {
-            scope, sender: sender(env, scope, current.user.id), rev: ctx.update.update_id,
+            scope, sender: String(current.user.id), rev: ctx.update.update_id,
         }, "membership", {
-            actor, actorAlias: sender(env, scope, from.id),
+            actor, operatorId: String(from.id),
             before: memberState(old), after: memberState(current),
         }, date);
         try {
@@ -74,7 +76,7 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
 
         const scope = ctx.botInfo.id + ":" + chat.id;
         const record = (result: string, mid?: number) => audit(env.DB, {
-            scope, sender: sender(env, scope, user.id), mid, rev: update,
+            scope, sender: String(user.id), mid, rev: update,
         }, "verification", { result });
         const copy = await scopedSettings(env, access.owner, access.chat);
         const alreadyMuted = isMuted(current);
@@ -129,7 +131,7 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
         const session = new Verification(env.DB, ctx.telegram, msg.chat.id, user.id);
         if (!await session.restore(challenge, msg.message_id)) return ctx.answerCbQuery(invalid);
         const scope = ctx.botInfo.id + ":" + msg.chat.id;
-        await audit(env.DB, { scope, sender: sender(env, scope, user.id), mid: msg.message_id, rev: ctx.update.update_id },
+        await audit(env.DB, { scope, sender: String(user.id), mid: msg.message_id, rev: ctx.update.update_id },
             "verification", { result: "verified" });
         await ctx.editMessageText(
             join(copy.verified.split("{user}"), mention(user.first_name, user)),

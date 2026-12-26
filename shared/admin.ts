@@ -53,7 +53,7 @@ export type Summary = {
   devices: { id: string; device: string; created: number; muted: Record<string, boolean> }[];
   settings: Settings;
 };
-export type Actor = { id: string; name?: string };
+export type Actor = { id: string; name?: string; username?: string };
 export type Item = {
   actor?: Actor;
   id?: string;

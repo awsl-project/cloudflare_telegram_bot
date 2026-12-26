@@ -3,6 +3,7 @@ import { obj, str, int, opt } from "@earendil-works/pi-schema";
 import type { Bindings } from "../type";
 import type { Settings } from "../../shared/admin";
 import { github, librariesFor, publicRepo, readWiki, searchWiki } from "./wiki";
+import { displayNameSql } from "../messages/actor";
 import { mask, type Incoming } from "../messages/store";
 
 type Issue = {
@@ -23,7 +24,7 @@ const excerpt = (i: Issue) => ({
 
 export function groupTools(
     env: Bindings,
-    { scope, topic, body }: Incoming,
+    { scope, topic, body, sender }: Incoming,
     enabled: boolean,
     config: Settings,
     storage?: DurableObjectStorage,
@@ -47,27 +48,27 @@ export function groupTools(
         if (!enabled) return output("Chat history disabled");
         const res = await env.DB.prepare(sql)
             .bind(scope, topic, ...args)
-            .all<{ mid: number }>();
+            .all<{ mid: number; senderId: string }>();
         if (storage && res.results.length) {
             const earliest = Math.min(...res.results.map((r) => r.mid));
             await storage.transaction(async (tx) => {
                 if (earliest < ((await tx.get<number>("first")) ?? Infinity)) await tx.put("first", earliest);
             });
         }
-        return output(res.results);
+        return output(res.results.map(({senderId,...row})=>({...row, sameSpeaker:senderId===sender})));
     };
-    const fields = "mid,sent,sender,reply,substr(body,1,650) AS text";
+    const fields = `mid,sent,sender AS senderId,${displayNameSql} AS sender,reply,substr(body,1,650) AS text`;
     const messageId = obj({ mid: int({ minimum: 1 }) });
     return [
         defineTool({
             name: "search_messages",
             description:
-                "Search only this topic by text, sender alias and Unix seconds. Use question.sender for the speaker’s own messages. Newest first.",
+                "Search only this topic by text, display name and Unix seconds. Check sameSpeaker because names can repeat. Newest first.",
             parameters: obj({ query: opt(str()), sender: opt(str()), since: opt(int()), until: opt(int()) }),
             execute: async (a) =>
                 rows(
                     `SELECT ${fields} FROM messages WHERE scope=? AND topic IS ? AND deleted_at IS NULL AND body IS NOT NULL AND sender!='Bot'
-                AND instr(lower(body),lower(?)) AND (?='' OR sender=?) AND sent BETWEEN ? AND ? ORDER BY mid DESC LIMIT 12`,
+                AND instr(lower(body),lower(?)) AND (?='' OR ${displayNameSql}=?) AND sent BETWEEN ? AND ? ORDER BY mid DESC LIMIT 12`,
                     a.query ?? "",
                     a.sender ?? "",
                     a.sender ?? "",

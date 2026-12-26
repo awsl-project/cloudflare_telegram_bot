@@ -102,3 +102,8 @@ jobs:
             FROM audit_events WHERE recorded>unixepoch()-86400 AND scope NOT LIKE 'discord:%'"
           node_modules/.bin/wrangler d1 execute cloudflare-bot-console-db --remote --command "$sql" --json 2>/dev/null |
           jq -ec '.[0].results[0] | {events24h,messages24h,replies24h,notified24h,subscriptions,pendingReviews} | select(all(type=="number"))'
+          sql="SELECT count(*) AS profiles, count(json_extract(identity,'$.name')) AS named,
+            count(*) FILTER (WHERE updated=0) AS awaitingLookup
+            FROM member_profiles WHERE scope NOT LIKE 'discord:%'"
+          node_modules/.bin/wrangler d1 execute cloudflare-bot-console-db --remote --command "$sql" --json 2>/dev/null |
+          jq -ec '.[0].results[0] | {profiles,named,awaitingLookup} | select(all(type=="number"))'

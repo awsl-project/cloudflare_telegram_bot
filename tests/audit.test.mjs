@@ -27,7 +27,7 @@ async function consoleFixture(t) {
     return { DB, get, post };
 }
 
-test("audit filters combine group, alias, time, event, message and exclusive cursor", async (t) => {
+test("audit filters combine group, member, time, event, message and exclusive cursor", async (t) => {
     const { DB, get } = await consoleFixture(t);
     for (const [scope, mid, occurred] of [
         ["1:-2", 8, 100],
@@ -36,12 +36,12 @@ test("audit filters combine group, alias, time, event, message and exclusive cur
         ["1:-2", 9, 100],
     ]) {
         DB.prepare(
-            "INSERT INTO audit_events(scope,mid,sender,event,occurred,detail) VALUES(?,?,'U-a','ai',?,'{}')",
+            "INSERT INTO audit_events(scope,mid,sender,event,occurred,detail) VALUES(?,?,'751','ai',?,'{}')",
         )
             .bind(scope, mid, occurred)
             .run();
     }
-    const path = "audit?group=telegram:-2&sender=U-a&event=ai&mid=8&since=100";
+    const path = "audit?group=telegram:-2&sender=751&event=ai&mid=8&since=100";
     assert.deepEqual(
         (await get(path + "&until=101")).map((r) => r.id),
         [1],
@@ -57,7 +57,7 @@ test("manual classification rejects stale revisions and queues a flagged message
     const { DB, get, post } = await consoleFixture(t);
     const m = { scope: "1:-2", mid: 7, rev: 2, enqueue: true };
     DB.prepare(
-        "INSERT INTO messages(scope,mid,rev,sender,body,sent) VALUES('1:-2',7,2,'Chat-ab','sale',unixepoch())",
+        "INSERT INTO messages(scope,mid,rev,sender,body,sent) VALUES('1:-2',7,2,'-99','sale',unixepoch())",
     ).run();
     t.mock.method(globalThis, "fetch", async () =>
         Response.json({
@@ -82,8 +82,8 @@ test("manual classification rejects stale revisions and queues a flagged message
     assert.deepEqual(await get("list/reviews?state=priority"), []);
     DB.prepare(
         `INSERT INTO reviews(id,scope,mid,rev,sender,confidence,created) VALUES
-        ('a','1:-2',8,2,'Chat-ab',0.8,unixepoch()), ('b','1:-3',9,2,'Chat-ab',0.8,unixepoch()),
-        ('c','1:-2',10,2,'Chat-cd',0.9,unixepoch())`,
+        ('a','1:-2',8,2,'-99',0.8,unixepoch()), ('b','1:-3',9,2,'-99',0.8,unixepoch()),
+        ('c','1:-2',10,2,'-98',0.9,unixepoch())`,
     ).run();
     assert.deepEqual(
         (await get("list/reviews?state=priority")).map((r) => r.mid),
@@ -127,4 +127,37 @@ test("timeout requires a matching overdue challenge and a still muted member, an
     assert.equal((await remove()).status, 409);
     assert.equal(bans, 1);
     assert.equal((await get("audit"))[0].detail.result, "timeout_removed");
+});
+
+test("legacy membership links resolve to known platform IDs only within the same group", async (t) => {
+    const {
+        module: { syncMembers },
+    } = await runnerImport("./src/admin/actors.ts");
+    const {
+        module: { legacySender },
+    } = await runnerImport("./src/messages/actor.ts");
+    const DB = database(t);
+    const env = fixture({ DB, ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", VERIFY_CHAT_IDS: "-2" });
+    await setup(DB);
+    const old = legacySender(env, "1:-2", 123);
+    DB.prepare("INSERT INTO verifications VALUES(1,-2,123,1,1,'private','verified',7,unixepoch())").run();
+    DB.prepare(
+        "INSERT INTO audit_events(scope,mid,sender,event,occurred,detail) VALUES('1:-2',1,?,'membership',1,?)",
+    )
+        .bind(old, JSON.stringify({ actorAlias: legacySender(env, "1:-2", 456) }))
+        .run();
+    DB.prepare("INSERT INTO messages(scope,mid,sender) VALUES('1:-2',1,?),('1:-3',2,?)").bind(old, old).run();
+    t.mock.method(Telegram.prototype, "callApi", async (method) => {
+        if (method === "getChatAdministrators") return [{ user: { id: 456, first_name: "Operator" } }];
+        assert.equal(method, "getChatMember");
+        return { user: { id: 123, first_name: "Alex", username: "alex_1" } };
+    });
+    await syncMembers(env);
+    await syncMembers(env);
+    assert.equal(DB.prepare("SELECT sender FROM messages WHERE mid=1").first("sender"), "123");
+    assert.equal(DB.prepare("SELECT sender FROM messages WHERE mid=2").first("sender"), old);
+    const events = await (await admin.request("/audit?member=@alex_1", {}, env)).json();
+    assert.equal(events[0].operator.name, "Operator");
+    assert.equal(events[0].sender, "123");
+    assert.doesNotMatch(JSON.stringify(events), /U-|actorAlias/);
 });

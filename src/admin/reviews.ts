@@ -1,4 +1,5 @@
-import { pendingActors, type StoredActor } from "./actors";
+import { ensureMembers } from "../messages/actor";
+import { reviewActors, type StoredActor } from "./actors";
 import { ensureActorColumn } from "../database";
 import { removeDiscord } from "../discord/messages";
 import { nicknameSql } from "../groups";
@@ -79,16 +80,23 @@ reviews.post("/reviews/:id/score", async (c) => {
 
 reviews.get("/reviews/:id", async (c) => {
     await ensureActorColumn(c.env.DB);
-    const r = await c.env.DB.prepare(`SELECT *,created AS sent,status AS state,${nicknameSql} AS nickname FROM reviews WHERE id=?`)
+    await ensureMembers(c.env.DB);
+    const r = await c.env.DB.prepare(`SELECT *,created AS sent,status AS state,${nicknameSql} AS nickname,
+        (SELECT identity FROM member_profiles p WHERE p.scope=reviews.scope AND p.id=reviews.sender) AS identity
+        FROM reviews WHERE id=?`)
         .bind(c.req.param("id"))
         .first<Review & StoredActor & { state: string }>();
     if (!r || r.created <= Date.now() / 1000 - 86400) return c.text("Review expired", 410);
-    const [review] = await pendingActors(c.env, [r]);
+    const [review] = await reviewActors(c.env, [r]);
     const source = await c.env.DB.prepare("SELECT topic FROM messages WHERE scope=? AND mid=?")
         .bind(r.scope, r.mid)
         .first<{ topic: number | null }>();
     const context = source ? await history(c.env.DB, r.scope, source.topic, r.mid, 4) : [];
-    const detail = { ...review, topic: source?.topic, context };
+    const { results } = await c.env.DB.prepare(`SELECT id AS sender,identity FROM member_profiles WHERE scope=?
+        AND id IN (SELECT value FROM json_each(?))`).bind(r.scope, JSON.stringify(context.map(m => m.sender)))
+        .all<{sender:string;identity:string}>();
+    const actors = new Map(results.map(p => [p.sender, JSON.parse(p.identity)]));
+    const detail = { ...review, topic: source?.topic, context:context.map(m=>({...m,actor:actors.get(m.sender)})) };
     if (r.scope.startsWith("discord:") || r.status !== "pending") return c.json(detail);
     const { ids, version } = await selection(c.env.DB, r);
     const canBan = !!(await target(c.env, r));
