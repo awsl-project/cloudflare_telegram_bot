@@ -27,7 +27,7 @@ jobs:
           set -o pipefail
           observe() {
             local start=$SECONDS rc=0
-            timeout -k 5s 60s node_modules/.bin/wrangler tail cloudflare_telegram_bot --format json 2>/dev/null || rc=$?
+            timeout -k 5s 60s node_modules/.bin/wrangler tail cloudflare-bot-console --format json 2>/dev/null || rc=$?
             if (( SECONDS - start < 59 )); then
               echo "Tail exited early (status $rc)" >&2
               return 1
@@ -48,7 +48,7 @@ jobs:
             if ($r.event.response.status | type) == "number"
             then .status[$r.event.response.status | tostring] += 1 else . end
           )'
-      - name: Check model binding and group title coverage
+      - name: Verify infrastructure and migrated configuration
         if: always() && !cancelled()
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -58,10 +58,12 @@ jobs:
         run: |
           set -o pipefail
           curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/cloudflare_telegram_bot/settings" |
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/cloudflare-bot-console/settings" |
           jq -ec 'select(.success and (.result.bindings | type == "array")) |
-            [.result.bindings[] | select(.name == "OPENAI_MODEL")][0] |
-            {modelSource: (if . == null or .text == "" then "default" else "binding" end)}'
+            [.result.bindings[]|select(.type == "secret_text" or .type == "plain_text")|.name] | sort |
+            select(. == ["ADMIN_SECRET","CF_ACCESS_AUD","CF_ACCESS_TEAM_DOMAIN","ENCRYPTION_KEY"]) | {variables:length}'
+          node_modules/.bin/wrangler d1 execute cloudflare-telegram-bot-db --remote --command='SELECT verified,checks FROM console_config WHERE id=1' --json 2>/dev/null |
+            jq -e '.[0].results[0] | select(.verified>0) | .checks | fromjson | {bots,groups,ai,push,connected,pending}'
           sql="SELECT (SELECT count(*) FROM json_each((SELECT value FROM settings WHERE id=4))) AS titles,
             EXISTS(SELECT 1 FROM settings s,json_each(s.value) j WHERE s.id=7 AND j.value>0) AS titleClock,
             EXISTS(SELECT 1 FROM settings s,json_each(s.value) j WHERE s.id=6 AND j.value>0) AS wikiClock,

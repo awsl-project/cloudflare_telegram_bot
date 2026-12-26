@@ -49,32 +49,17 @@ jobs:
           : "${WRANGLER_TOML:?Missing WRANGLER_TOML}"
           rm -f wrangler.toml
           umask 077
-          secrets_file="$RUNNER_TEMP/worker-secrets.json"
-          trap 'rm -f wrangler.toml "$secrets_file"' EXIT
+          trap 'rm -f wrangler.toml' EXIT
           printf '%s\n' "$WRANGLER_TOML" > wrangler.toml
           unset WRANGLER_TOML
           set -o pipefail
-          echo "Checking migration state"
-          worker=node_modules/.bin/wrangler
-          grep -q '^name = "cloudflare_telegram_bot"' wrangler.toml
-          grep -q 'TELEGRAM_WEBHOOK_HOST = "bot-console.awsl.uk"' wrangler.toml
-          "$worker" d1 time-travel info cloudflare-telegram-bot-db --json 2>/dev/null |
+          grep -q '^name = "cloudflare-bot-console"' wrangler.toml
+          node_modules/.bin/wrangler d1 time-travel info cloudflare-telegram-bot-db --json 2>/dev/null |
             jq -e '(.bookmark // .result.bookmark) | type == "string" and length > 0' >/dev/null
           echo "D1 recovery point verified at $(date -u +%FT%TZ)"
-          names=$("$worker" secret list --format json | jq -ec 'map(.name)')
-          echo "$names" | jq -e 'contains(["TELEGRAM_BOT_TOKENS","ADMIN_SECRET","VAPID_KEYS","OPENAI_API_KEY"])' >/dev/null
-          set --
-          if ! echo "$names" | jq -e 'index("ENCRYPTION_KEY")' >/dev/null; then
-            "$worker" d1 execute cloudflare-telegram-bot-db --remote --json --command="SELECT count(*) AS n FROM sqlite_master WHERE name='console_config'" |
-              jq -e '.[0].results[0].n == 0' >/dev/null
-            node -e 'process.stdout.write(JSON.stringify({ENCRYPTION_KEY:require("node:crypto").randomBytes(32).toString("hex")}))' > "$secrets_file"
-            set -- --secrets-file "$secrets_file"
-          fi
-          echo "Checked migration prerequisites"
-          pnpm run deploy --keep-vars "$@" >/dev/null 2>&1
+          node .github/upgrade.mjs
+          pnpm run deploy >/dev/null 2>&1
           echo "Deployment succeeded"
-          sleep 6
-          curl -sS -X POST --max-time 20 -o /dev/null -w 'Discord HTTP status %{http_code}\n' https://bot-console.awsl.uk/webhook/discord
-          sleep 6
-          "$worker" d1 execute cloudflare-telegram-bot-db --remote --json --command='SELECT verified,checks FROM console_config' |
-            jq -e '.[0].results[0] | select(.verified > 0) | .checks | fromjson | select(.bots>0 and .groups>0 and .ai and .model and .push and .host and .connected == .bots)'
+          sleep 8
+          test "$(curl -sS -X POST --max-time 20 -o /dev/null -w '%{http_code}' https://bot-console.awsl.uk/webhook/discord)" = 404
+          node .github/upgrade.mjs cleanup
