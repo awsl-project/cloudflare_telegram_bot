@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Check, Trash2 } from "lucide-react";
-import type { Item } from "@/lib/api";
+import { type Item, messageId } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -73,16 +73,16 @@ export function DeleteDialog({
       }}
     >
       <AlertDialogTrigger asChild>
-        <Button disabled={busy} variant="destructive">
+        <Button disabled={busy} variant="ghost" className="text-destructive hover:text-destructive">
           <Trash2 />
-          处理消息
+          删除
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent className="max-h-[90dvh] gap-3 overflow-y-auto sm:max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle>{ban ? "删除消息并封禁用户" : `删除 ${count} 条消息`}</AlertDialogTitle>
           <AlertDialogDescription className="break-all">
-            {item.title} · #{item.mid}
+            {item.nickname || item.title} · #{messageId(item.mid)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="divide-y border-y">
@@ -92,30 +92,35 @@ export function DeleteDialog({
             disabled={all || ban}
             onChange={setCurrent}
           />
-          <Option
-            label={`删除 ${item.sender} 的全部消息`}
-            checked={all || ban}
-            disabled={ban || !removal}
-            onChange={setAll}
-            hint={
-              ban
-                ? `将删除近 48 小时内已记录的 ${removal?.count ?? 1} 条消息，并请求 Telegram 清理更早的发言。`
-                : `最近 48 小时内机器人记录的 ${removal?.count ?? 1} 条消息，包含正常发言。`
-            }
-          />
-          <Option
-            label="封禁用户"
-            checked={ban}
-            disabled={!removal?.canBan}
-            onChange={setBan}
-            hint={
-              !removal?.canBan
-                ? "无法确认该用户的身份。"
-                : ban
-                  ? "永久封禁，解封前无法重新加入本群。"
-                  : undefined
-            }
-          />
+          {!item.scope.startsWith("discord:") && (
+            <>
+              {" "}
+              <Option
+                label={`删除 ${item.sender} 的全部消息`}
+                checked={all || ban}
+                disabled={ban || !removal}
+                onChange={setAll}
+                hint={
+                  ban
+                    ? `将删除近 48 小时内已记录的 ${removal?.count ?? 1} 条消息，并请求 Telegram 清理更早的发言。`
+                    : `最近 48 小时内机器人记录的 ${removal?.count ?? 1} 条消息，包含正常发言。`
+                }
+              />
+              <Option
+                label="封禁用户"
+                checked={ban}
+                disabled={!removal?.canBan}
+                onChange={setBan}
+                hint={
+                  !removal?.canBan
+                    ? "无法确认该用户的身份。"
+                    : ban
+                      ? "永久封禁，解封前无法重新加入本群。"
+                      : undefined
+                }
+              />
+            </>
+          )}
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel>取消</AlertDialogCancel>

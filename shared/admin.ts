@@ -32,9 +32,16 @@ export const textLimits = {
 };
 export type Settings = Record<keyof typeof settingLimits, number> & Record<keyof typeof textLimits, string>;
 
+export type Group = {
+  platform: "telegram" | "discord";
+  id: string;
+  nickname?: string;
+  flags: boolean[];
+};
+
 export type Summary = {
   ready: boolean;
-  groups: { id: string; flags: boolean[] }[];
+  groups: Group[];
   model: string;
   pushKey?: string;
   bot: string;
@@ -47,7 +54,8 @@ export type Summary = {
 export type Item = {
   id?: string;
   scope: string;
-  mid: number;
+  mid: number | string;
+  nickname?: string;
   topic?: number | null;
   title: string;
   body: string | null;

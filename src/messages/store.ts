@@ -13,7 +13,7 @@ export const mask = (value: string) =>
         )
         .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]");
 
-export function sender(env: Bindings, scope: string, user: number) {
+export function sender(env: Bindings, scope: string, user: number | string) {
     return (
         "U-" +
         createHmac("sha256", env.ADMIN_SECRET)
@@ -23,9 +23,9 @@ export function sender(env: Bindings, scope: string, user: number) {
     );
 }
 
-export type Incoming = {
+export type Incoming<M = number> = {
     scope: string;
-    mid: number;
+    mid: M;
     rev: number;
     sent: number;
     title: string;
@@ -35,7 +35,7 @@ export type Incoming = {
     topic: number | null;
 };
 
-export async function record(db: D1Database, m: Incoming, keep: boolean) {
+export async function record(db: D1Database, m: Incoming<number | string>, keep: boolean) {
     const result = await db
         .prepare(
             `
@@ -50,7 +50,7 @@ export async function record(db: D1Database, m: Incoming, keep: boolean) {
 
 export const topicKey = (scope: string, topic: number | null) => scope + ":topic:" + (topic ?? 0);
 
-export async function history(db: D1Database, scope: string, topic: number | null, before: number, limit: number) {
+export async function history(db: D1Database, scope: string, topic: number | null, before: number | string, limit: number) {
     const rows = await db
         .prepare(
             `SELECT mid,sender,body,reply,sent FROM messages WHERE scope=? AND topic IS ? AND mid<?

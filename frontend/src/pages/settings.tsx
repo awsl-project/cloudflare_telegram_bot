@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
+import { createPortal } from "react-dom";
 import { RefreshCw, ShieldCheck, Radio, Cpu } from "lucide-react";
 import { toast } from "sonner";
 import { api, type Summary, type BotStatus } from "@/lib/api";
@@ -19,7 +20,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Confirm, Empty, useTask } from "@/components/common";
 
-type Props = { summary: Summary; refresh: () => Promise<void> };
+type Props = { tools: HTMLDivElement | null; summary: Summary; refresh: () => Promise<void> };
 type Prefs = Summary["settings"];
 const fields = [
   ["days", "保留天数", "聊天记录和话题记忆共用保留期，0 表示不限。", settingLimits.days, "天"],
@@ -42,7 +43,7 @@ const fields = [
 ] as const;
 const sections = ["常规", "AI 与审核", "知识库", "消息文案"];
 
-export function Settings({ summary: s, refresh }: Props) {
+export function Settings({ tools, summary: s, refresh }: Props) {
   const { busy, run } = useTask();
   const [status, setStatus] = useState<BotStatus[]>();
   const [confirm, setConfirm] = useState<Prefs>();
@@ -70,14 +71,14 @@ export function Settings({ summary: s, refresh }: Props) {
   }
   function numeric(from: number, to?: number) {
     return fields.slice(from, to).map(([k, t, h, max, unit]) => (
-      <label className="setting-row border-b" key={k}>
+      <label className="setting-row" key={k}>
         <span>
           <b className="text-sm">{t}</b>
           <span className="hint">{h}</span>
         </span>
         <span className="flex items-center gap-3 text-sm">
           <Input
-            className="w-28 tabular-nums"
+            className="w-24 text-right tabular-nums"
             aria-label={t}
             type="number"
             min={0}
@@ -102,8 +103,7 @@ export function Settings({ summary: s, refresh }: Props) {
       toast.success("设置已保存");
     });
   }
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  function submit() {
     const prefs = values;
     for (const [k, label, , max] of fields) {
       if (!Number.isSafeInteger(prefs[k]) || prefs[k] < 0 || prefs[k] > max) {
@@ -127,15 +127,15 @@ export function Settings({ summary: s, refresh }: Props) {
       <h1>系统设置</h1>
       <p className="lead">设置对所有机器人生效。群组的功能开关由各自的白名单控制。</p>
       <Tabs defaultValue={sections[0]} className="gap-0">
-        <TabsList variant="line" className="mb-1 w-full justify-start sm:w-fit">
+        <TabsList className="mb-5 w-full rounded-full bg-foreground/8 sm:w-fit">
           {sections.map((label) => (
-            <TabsTrigger key={label} value={label} className="px-1.5 after:bg-brand sm:px-4">
+            <TabsTrigger key={label} value={label} className="rounded-full px-1 text-[13px] sm:px-5">
               {label}
             </TabsTrigger>
           ))}
         </TabsList>
         <TabsContent value={sections[0]}>
-          <section className="border-t">
+          <section className="setting-group">
             <div className="setting-row">
               <div>
                 <h3>Webhook 和命令</h3>
@@ -169,9 +169,8 @@ export function Settings({ summary: s, refresh }: Props) {
                 <div className="flex flex-wrap items-center gap-2">
                   <Radio size={16} />
                   机器人 {i + 1}
-                  <Badge variant="outline">
-                    {info.url ? "Webhook 已配置" : "未配置 Webhook"}
-                  </Badge>待接收 {info.pending_update_count} 条
+                  <Badge variant="outline">{info.url ? "Webhook 已配置" : "未配置 Webhook"}</Badge>待接收{" "}
+                  {info.pending_update_count} 条
                 </div>
                 <p>命令　{commands.map((c) => "/" + c.command).join("　")}</p>
                 <p className="break-all">订阅　{info.allowed_updates?.join(" · ") || "默认"}</p>
@@ -192,24 +191,27 @@ export function Settings({ summary: s, refresh }: Props) {
               </div>
             ))}
           </section>
-          {numeric(0, 2)}
+          <h2 className="mt-7 mb-2 px-1">消息保留</h2>
+          <div className="setting-group">{numeric(0, 2)}</div>
           <p className="mt-4 text-sm text-muted-foreground">
             每 15 分钟清理一次。缩短保留范围会清除超限记录。
           </p>
         </TabsContent>
         <TabsContent value={sections[1]}>
-          <div className="setting-row border-y">
-            <div>
-              <h3>对话模型</h3>
-              <p>通过 Worker 环境变量管理。</p>
+          <section className="setting-group">
+            <div className="setting-row">
+              <div>
+                <h3>对话模型</h3>
+                <p>通过 Worker 环境变量管理。</p>
+              </div>
+              <div className="flex items-center gap-2 text-sm font-semibold [overflow-wrap:anywhere]">
+                <Cpu size={16} />
+                {s.model}
+              </div>
             </div>
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <Cpu size={16} />
-              {s.model}
-            </div>
-          </div>
-          {numeric(2)}
-          <div className="space-y-5 py-6">
+            {numeric(2)}
+          </section>
+          <div className="setting-group mt-5 space-y-5 divide-y-0 py-5">
             {field("instructions", "答疑提示词", 5)}
             {field("classification", "分类提示词", 4)}
             <p className="text-sm leading-6 text-muted-foreground">
@@ -217,7 +219,7 @@ export function Settings({ summary: s, refresh }: Props) {
             </p>
           </div>
         </TabsContent>
-        <TabsContent value={sections[2]} className="space-y-6 border-t py-6">
+        <TabsContent value={sections[2]} className="setting-group space-y-6 divide-y-0 py-5">
           <div>
             <h2>项目文档与 Issues</h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
@@ -256,7 +258,7 @@ export function Settings({ summary: s, refresh }: Props) {
             </Button>
           </div>
         </TabsContent>
-        <TabsContent value={sections[3]} className="space-y-5 border-t py-6">
+        <TabsContent value={sections[3]} className="setting-group mt-5 space-y-5 divide-y-0 py-5">
           <h2>欢迎与验证</h2>
           <p className="text-sm leading-6 text-muted-foreground">
             前三条消息各保留一个 <code className="text-primary">{"{user}"}</code>，发送时会自动提及新成员。
@@ -275,17 +277,20 @@ export function Settings({ summary: s, refresh }: Props) {
           {field("pushBody", "通知正文", 2)}
         </TabsContent>
       </Tabs>
-      <form
-        onSubmit={submit}
-        className="sticky bottom-0 flex items-center justify-end gap-3 border-t bg-background py-4"
-      >
-        {dirty && (
-          <Button type="button" variant="ghost" disabled={busy} onClick={() => setDraft({})}>
-            撤销更改
-          </Button>
+      {tools &&
+        createPortal(
+          <>
+            {dirty && (
+              <Button type="button" variant="ghost" disabled={busy} onClick={() => setDraft({})}>
+                撤销更改
+              </Button>
+            )}
+            <Button disabled={busy || !dirty} onClick={submit}>
+              保存设置
+            </Button>
+          </>,
+          tools,
         )}
-        <Button disabled={busy || !dirty}>保存设置</Button>
-      </form>
       <AlertDialog
         open={!!confirm}
         onOpenChange={(o) => {

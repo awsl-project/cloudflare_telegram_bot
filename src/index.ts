@@ -1,3 +1,4 @@
+import { interactions } from "./discord/interactions";
 import { syncWiki } from "./agent/wiki";
 import { Hono } from "hono";
 import type { Update } from "telegraf/types";
@@ -8,12 +9,14 @@ import { newTelegramBot } from "./telegram";
 import { admin } from "./admin/routes";
 import { auth } from "./admin/auth";
 import { cleanup } from "./database";
+export { DiscordGateway } from "./discord/gateway";
 export { GroupAgent } from "./agent";
 
 const app = new Hono<HonoCustomType>();
 
 app.use("/admin/*", auth);
 app.route("/admin", admin);
+app.route("/", interactions);
 app.onError((_, c) => c.text("Request failed", 500));
 
 app.post("/telegram/webhook/:token_index", async (c) => {
@@ -30,6 +33,8 @@ export default {
     fetch: app.fetch,
     async scheduled(_event: ScheduledController, env: HonoCustomType["Bindings"]) {
         const config = await cleanup(env);
+        if (config && env.DISCORD_BOT_TOKEN && env.DISCORD_GATEWAY)
+            await env.DISCORD_GATEWAY.getByName("bot").startGateway().catch(() => console.warn("Discord connection failed"));
         if (config?.wiki) await syncWiki(env, config).catch(() => console.warn("Wiki refresh failed"));
     },
 };

@@ -1,5 +1,8 @@
-import type { Item } from "../../../shared/admin";
+import type { Item, Group } from "../../../shared/admin";
 export type { Item, Summary, BotStatus } from "../../../shared/admin";
+export const groupName = (g: Group) =>
+  g.nickname || (g.platform === "discord" ? "频道 " : "群聊 ") + g.id.slice(-6);
+export const messageId = (id: Item["mid"]) => (typeof id === "string" ? id.replace(/^d0*/, "") : id);
 export const date = (n: number) =>
   new Date(n * 1000).toLocaleString("zh-CN", {
     month: "2-digit",
@@ -46,9 +49,10 @@ export async function api<T = unknown>(
     redirect: "manual",
   });
   if (r.type === "opaqueredirect" || r.headers.has("x-admin-access")) {
-    const message = r.status === 503
-      ? "Cloudflare Access 配置不完整或有误，请检查团队域名和应用 AUD。"
-      : "未通过 Cloudflare Access 验证，请从受保护的管理域名重新登录。";
+    const message =
+      r.status === 503
+        ? "Cloudflare Access 配置不完整或有误，请检查团队域名和应用 AUD。"
+        : "未通过 Cloudflare Access 验证，请从受保护的管理域名重新登录。";
     window.dispatchEvent(new CustomEvent("unauthorized", { detail: message }));
     throw new Error(message);
   }
@@ -56,6 +60,9 @@ export async function api<T = unknown>(
     window.dispatchEvent(new Event("unauthorized"));
     throw new Error(auth ? "管理密钥有误，请重试。" : "请重新登录");
   }
+  if (path === "discord/connect" && !r.ok) throw new Error("请检查 Discord Gateway 绑定和机器人配置。");
+  if (path === "discord/sync" && !r.ok)
+    throw new Error("同步失败，请检查 Discord 应用、机器人权限和频道白名单。");
   if (path === "settings" && r.status === 400)
     throw new Error("请检查仓库、分支和文档路径、HTTPS 地址，以及未填写的文案。");
   if (path === "wiki/sync" && r.status === 502)

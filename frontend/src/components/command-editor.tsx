@@ -62,8 +62,8 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
       }}
     >
       <SheetContent className="w-full gap-0 sm:max-w-[470px]">
-        <SheetHeader className="border-b px-6 py-4">
-          <SheetTitle>{index < 0 ? "新增命令" : "编辑命令"}</SheetTitle>
+        <SheetHeader className="border-b px-5 py-4 pr-14">
+          <SheetTitle className="text-xl text-primary">{index < 0 ? "新增命令" : "编辑命令"}</SheetTitle>
           <SheetDescription>只填写可信的公开 HTTPS 地址，请勿在地址中放入密钥。</SheetDescription>
         </SheetHeader>
         <form
@@ -108,7 +108,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                 onChange={(e) => setDraft({ ...draft, url: e.target.value })}
               />
             </label>
-            <div className="grid grid-cols-2 gap-4 [&_select]:mt-2 [&_select]:block [&_select]:h-9 [&_select]:w-full [&_select]:rounded-md [&_select]:border [&_select]:bg-background [&_select]:px-2">
+            <div className="grid grid-cols-1 gap-4 min-[380px]:grid-cols-2 [&_select]:mt-2 [&_select]:block [&_select]:h-10 [&_select]:min-w-0 [&_select]:w-full [&_select]:rounded-md [&_select]:border [&_select]:bg-background [&_select]:px-2">
               <label>
                 请求方法
                 <select
@@ -181,7 +181,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
             <label className="flex items-center gap-3">
               <input
                 type="checkbox"
-                className="size-4 accent-primary"
+                className="switch"
                 checked={draft.passArgs}
                 onChange={(e) => setDraft({ ...draft, passArgs: e.target.checked })}
               />
@@ -190,14 +190,14 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
             <label className="flex items-center gap-3">
               <input
                 type="checkbox"
-                className="size-4 accent-primary"
+                className="switch"
                 checked={draft.enabled}
                 onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
               />
               启用命令
             </label>
           </div>
-          <div className="flex items-center justify-end gap-2 border-t p-4">
+          <div className="flex items-center flex-wrap justify-end gap-2 border-t p-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
             {index >= 0 && (
               <Confirm
                 title={`删除 /${commands[index].command}？`}

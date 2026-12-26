@@ -41,6 +41,64 @@ and removes the old `/chatgpt` command from Telegram's menu. Run it manually
 after upgrading. CI never registers webhooks. Enable new group features only
 after the database is ready.
 
+## Group names and Discord
+
+Use **群组管理** to name a Telegram group or Discord channel. Click the name,
+edit it, then save. An empty name restores the default. Names are stored in D1
+(`settings`, row 3) and shared by the console. Renaming never calls Telegram
+or Discord. The inbox filter supports individual groups and channels.
+
+Discord is optional. Existing Telegram scopes and allowlists stay unchanged.
+Use one dedicated Discord application for this Worker. Install its bot with
+the `bot` and `applications.commands` scopes in each target server. Grant
+View Channel, Send Messages and Read Message History. Grant Manage Messages
+only where admins should be able to delete messages.
+
+1. Put the Discord bot token in the Worker secret `DISCORD_BOT_TOKEN`.
+   Use `pnpm exec wrangler secret put DISCORD_BOT_TOKEN`. Keep the token out of TOML.
+2. Copy and uncomment the `DISCORD_GATEWAY` binding and the **v2** migration from
+   `wrangler.toml.template` into both the deployment config and CI's
+   `WRANGLER_TOML`, preserving the existing v1 migration. Under `[vars]` set
+   `DISCORD_APPLICATION_ID` and the channel lists you need. Each list uses
+   comma-separated `server_id:channel_id` pairs, all as strings.
+
+   ```toml
+   DISCORD_APPLICATION_ID = "123456789012345678"
+   DISCORD_CHANNELS = "111111111111111111:222222222222222222"
+   DISCORD_MODERATION_CHANNELS = "111111111111111111:222222222222222222"
+   DISCORD_CONTEXT_CHANNELS = "111111111111111111:333333333333333333"
+   ```
+
+   The three lists independently enable commands, AI moderation and chat
+   history. Moderation sends masked text to the configured model. Without
+   history, a flagged message still keeps its review text for up to 24 hours.
+   Private messages, other channels, bot authors and incoming webhooks are excluded.
+   Enable **Message Content Intent** for history or moderation.
+3. Deploy, prepare D1 and press **群组管理 → Discord → 检查连接** to start
+   the Gateway. Check again to see its state. The scheduled Worker also
+   starts it after D1 setup. The outbound WebSocket keeps a Durable Object
+   active and incurs runtime charges. Events missed during a cold restart
+   are not backfilled. Review live text messages from connection time onward.
+4. In **命令管理** choose **同步 Discord** after each catalog change.
+   This replaces **all guild commands for this application** in each listed
+   command server with `/ping` and the enabled commands. Global commands
+   are unchanged. Commands with arguments accept the optional `args` string.
+   A photo response is sent as a link. Servers removed from the allowlist
+   can retain stale menu entries, but this bot will reject their execution.
+5. By default slash commands arrive through the Gateway. For HTTP
+   interactions instead, set `DISCORD_PUBLIC_KEY` to the application's
+   hex public key, make only `/discord/interactions` public in Cloudflare
+   Access, then register `https://your-host/discord/interactions` as the
+   Discord **Interactions Endpoint URL**. This endpoint verifies Discord's
+   signature and timestamp. With only HTTP commands, no live Gateway is
+   needed. Moderation and chat history always require the Gateway.
+
+Discord ad and scam reviews share the existing threshold, push notifications
+and admin queue. Admins can ignore, mark a false positive or confirm deletion
+of one message. The bot checks the live author and revision before deleting.
+Bulk deletion, bans, automatic replies and membership verification remain
+Telegram features.
+
 ## Optional Cloudflare Access
 
 Create a [self-hosted Access application](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)

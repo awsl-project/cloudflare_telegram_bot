@@ -7,6 +7,11 @@ import "./style.css";
 createRoot(document.getElementById("root")!).render(
   <TooltipProvider delayDuration={350}>
     <App />
-    <Toaster position="top-center" richColors />
+    <Toaster
+      position="top-center"
+      offset={76}
+      mobileOffset={{ top: "calc(76px + env(safe-area-inset-top))" }}
+      richColors
+    />
   </TooltipProvider>,
 );

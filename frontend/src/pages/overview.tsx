@@ -11,7 +11,8 @@ import {
 import { api, date, type Summary, type Item } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Empty, Status } from "@/components/common";
+import { Empty } from "@/components/common";
+import { GroupAvatar } from "@/components/group-avatar";
 import { cn } from "@/lib/utils";
 
 function Activity({ activity }: { activity: Summary["activity"] }) {
@@ -31,7 +32,7 @@ function Activity({ activity }: { activity: Summary["activity"] }) {
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h2>消息趋势</h2>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="size-2 rounded-full bg-brand" />
+          <span className="size-2 rounded-full bg-primary" />
           每小时消息量
           <span className="mx-1 h-3 border-l" />近 24 小时
         </span>
@@ -58,8 +59,8 @@ function Activity({ activity }: { activity: Summary["activity"] }) {
               >
                 <span
                   className={cn(
-                    "w-[60%] max-w-7 rounded-t-[4px] transition-colors",
-                    hover === i ? "bg-foreground" : total ? "bg-brand" : "bg-border",
+                    "w-[56%] max-w-6 rounded-t-md transition-colors",
+                    hover === i ? "bg-primary" : total ? "bg-primary/75" : "bg-border",
                   )}
                   style={{ height: Math.max(1.5, (total / (4 * step)) * 100) + "%" }}
                 />
@@ -117,33 +118,34 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
     };
   }, [version]);
   const metrics = [
-    ["群聊消息", s.stats.total, MessagesSquare, "messages", "近 24 小时"],
-    ["待审核", s.stats.pending, Inbox, "reviews", "当前"],
-    ["待验证", s.stats.verifying, UserRoundCheck, "verification", "当前"],
-    ["已删除", s.stats.removed, Trash2, "reviews/deleted", "近 24 小时"],
+    ["群聊消息", s.stats.total, MessagesSquare, "text-emerald-500", "messages", "近 24 小时"],
+    ["待审核", s.stats.pending, Inbox, "text-primary", "reviews", "当前"],
+    ["待验证", s.stats.verifying, UserRoundCheck, "text-orange-500", "verification", "当前"],
+    ["已删除", s.stats.removed, Trash2, "text-rose-500", "reviews/deleted", "近 24 小时"],
   ] as const;
   return (
     <div className="wrap">
-      <section className="panorama">
-        <div className="eyebrow">
-          <span />
+      <div className="flex flex-wrap items-baseline justify-between gap-3">
+        <h1>工作概览</h1>
+        <span className="text-sm text-muted-foreground">
           {new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" })}
-        </div>
-        <h1 className="my-3">工作概览</h1>
-        <p className="text-sm text-muted-foreground">
-          {s.groups.length} 个群组<span className="mx-2">·</span>
-          {s.stats.pending ? s.stats.pending + " 条待审" : "暂无待审"}
-        </p>
-      </section>
+        </span>
+      </div>
+      <a
+        href="#groups"
+        className="mt-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"
+      >
+        {s.groups.length} 个群组 <ArrowUpRight size={14} />
+      </a>
       <section className="metrics">
-        {metrics.map(([label, v, Icon, route, period]) => (
+        {metrics.map(([label, v, Icon, color, route, period]) => (
           <a key={label} href={"#" + route} className="group">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Icon size={17} />
+              <Icon className={color} size={17} />
               {label}
               <ArrowUpRight className="size-3.5 opacity-0 group-hover:opacity-100" />
             </div>
-            <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
               <b className="text-3xl font-bold tracking-tight lg:text-[36px]">{v.toLocaleString()}</b>
               <span className="text-xs text-muted-foreground">{period}</span>
             </div>
@@ -154,7 +156,7 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
       <section className="pt-6">
         <div className="mb-2 flex items-center justify-between">
           <h2>最近待审</h2>
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost" size="sm" className="text-primary">
             <a href="#reviews">
               查看全部 <ArrowRight />
             </a>
@@ -173,10 +175,10 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
               href={"#reviews/" + r.id}
               key={r.id}
             >
-              <Status value="pending" />
-              <div className="min-w-0 flex-1 gap-4 text-sm sm:flex">
-                <b className="block truncate sm:w-[30%]">{r.title}</b>
-                <p className="flex-1 truncate text-muted-foreground">{r.body}</p>
+              <GroupAvatar group={r.scope.split(":").at(-1)!} />
+              <div className="min-w-0 flex-1 text-sm">
+                <b className="block truncate text-[15px]">{r.nickname || r.title}</b>
+                <p className="truncate text-muted-foreground">{r.body}</p>
               </div>
               <time>{date(r.sent)}</time>
             </a>

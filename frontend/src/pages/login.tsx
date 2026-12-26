@@ -33,19 +33,20 @@ export function Login({
     }
   }
   return (
-    <main className="login">
-      <div className="poster" aria-hidden="true" />
-      <div className="login-inner">
-        <div className="flex items-center justify-between">
+    <main className="flex min-h-dvh flex-col">
+      <header className="toolbar">
+        <div className="mr-auto text-foreground">
           <Brand />
-          {theme}
         </div>
-        <form onSubmit={submit} className="mx-auto w-full max-w-[380px] py-10">
-          <div className="eyebrow">
-            <span /> ADMIN CONSOLE
-          </div>
-          <h1 className="mt-4 mb-3 text-[clamp(30px,3vw,40px)] font-bold tracking-tight">群聊管理中心</h1>
-          <p className="mb-9 text-[15px] text-muted-foreground">登录以管理群聊、处理审核和接收通知。</p>
+        {theme}
+      </header>
+      <div className="grid flex-1 place-items-center px-6 py-10">
+        <form onSubmit={submit} className="w-full max-w-[356px] pb-16">
+          <img src="/icon.svg" alt="" className="mx-auto mb-6 size-20" />
+          <h1 className="text-center">群聊管理中心</h1>
+          <p className="mt-3 mb-8 text-center text-sm text-muted-foreground">
+            登录以管理群聊、处理审核和接收通知。
+          </p>
           <label htmlFor="secret" className="text-sm font-semibold">
             管理密钥
           </label>
@@ -55,14 +56,14 @@ export function Login({
               type={show ? "text" : "password"}
               name="secret"
               id="secret"
-              className="h-12 px-11"
+              className="h-12 rounded-2xl px-11"
               placeholder="输入 ADMIN_SECRET"
               autoComplete="current-password"
               required
             />
             <Button
               type="button"
-              className="absolute top-1.5 right-1.5 text-muted-foreground"
+              className="absolute top-1 right-1 size-10 text-muted-foreground"
               variant="ghost"
               size="icon"
               aria-label={show ? "隐藏密钥" : "显示密钥"}
@@ -86,11 +87,11 @@ export function Login({
               </>
             )}
           </Button>
+          <div className="mt-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <LockKeyhole className="size-3.5" />
+            仅限管理员访问
+          </div>
         </form>
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <LockKeyhole className="size-3.5" />
-          仅限管理员访问<span className="ml-auto font-semibold">Cloudflare Workers</span>
-        </div>
       </div>
     </main>
   );

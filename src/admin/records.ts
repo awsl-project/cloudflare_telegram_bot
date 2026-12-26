@@ -1,3 +1,4 @@
+import { groupKey, nickname } from "../groups";
 import { Hono } from "hono";
 import type { Item } from "../../shared/admin";
 import type { HonoCustomType } from "../type";
@@ -22,8 +23,13 @@ records.get("/list/:kind", async (c) => {
     const state = c.req.query("state");
     const term = (c.req.query("q") || "").slice(0, 100);
     const offset = Math.max(0, Number.parseInt(c.req.query("offset") || "0") || 0);
-    let sql = "SELECT * FROM (" + queries[kind] + ") WHERE 1";
+    let sql = `SELECT *, ${nickname} AS nickname FROM (${queries[kind]}) WHERE 1`;
     const args: string[] = [];
+    const group = c.req.query("group");
+    if (group) {
+        sql += ` AND ${groupKey}=?`;
+        args.push(group);
+    }
     const author = c.req.query("author");
     if (kind === "messages" && author === "bot") sql += " AND sender='Bot'";
     if (kind === "messages" && author === "human") sql += " AND sender!='Bot'";
@@ -33,7 +39,7 @@ records.get("/list/:kind", async (c) => {
     }
     if (term) {
         sql +=
-            " AND instr(lower(title||' '||sender" +
+            " AND instr(lower(coalesce(nickname,'')||' '||title||' '||sender" +
             (kind === "verification" ? "" : "||' '||coalesce(body,'')") +
             "),lower(?))";
         args.push(term);

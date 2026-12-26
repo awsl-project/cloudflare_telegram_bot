@@ -1,43 +1,20 @@
-import { ArrowLeft, ArrowUpRight, Bot, CornerUpLeft, Flag, ShieldAlert, UserRound } from "lucide-react";
+import { ArrowUpRight, Check, CornerUpLeft, Flag, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
-import { api, type Item, states, score, date } from "@/lib/api";
-import { cn } from "@/lib/utils";
+import { api, type Item, states, score, date, messageId } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { DeleteDialog } from "@/components/delete-dialog";
-import { Status, useTask } from "@/components/common";
+import { useTask } from "@/components/common";
 
-export function itemName(item: Item) {
-  if (item.risk) return item.risk === "scam" ? "疑似诈骗" : "疑似广告";
-  return item.sender === "Bot" ? "机器人" : String(item.sender);
-}
-export function Avatar({ item }: { item: Item }) {
-  const Icon = item.risk ? ShieldAlert : item.sender === "Bot" ? Bot : UserRound;
-  return (
-    <div
-      className={cn(
-        "grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground",
-        item.risk && "bg-brand/10 text-primary",
-        item.sender === "Bot" && "bg-blue-500/10 text-blue-500",
-      )}
-    >
-      <Icon className="size-4.5" />
-    </div>
-  );
-}
-
-export function Detail({
-  item,
-  onBack,
-  onChange,
-}: {
-  item: Item;
-  onBack: () => void;
-  onChange: () => void;
-}) {
+export function Detail({ item, onChange }: { item: Item; onChange: () => void }) {
   const { busy, run } = useTask();
-  const chat = item.scope.split(":")[1];
-  const jump =
-    /^-100\d+$/.test(chat) && item.mid ? "https://t.me/c/" + chat.slice(4) + "/" + item.mid : null;
+  const [platform, chat, channel] = item.scope.split(":");
+  const discord = platform === "discord";
+  const mid = messageId(item.mid);
+  const jump = discord
+    ? "https://discord.com/channels/" + chat + "/" + channel + "/" + mid
+    : /^-100\d+$/.test(chat) && mid
+      ? "https://t.me/c/" + chat.slice(4) + "/" + mid
+      : null;
   function decide(action: string, version?: string, ban?: boolean) {
     void run(async () => {
       await api("reviews/" + item.id, "POST", { action, version, ban });
@@ -47,103 +24,89 @@ export function Detail({
     });
   }
   return (
-    <div className="flex h-full min-w-0 flex-col">
-      <article className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-8 xl:p-10">
-        <div className="mb-6 flex flex-wrap items-center gap-3">
-          <Button size="sm" variant="ghost" className="-ml-2 md:hidden" onClick={onBack}>
-            <ArrowLeft />
-            返回列表
-          </Button>
-          <Status value={item.state} />
-          <time>{date(item.sent)}</time>
-          {jump && item.state !== "deleted" && (
-            <a
-              className="ml-auto flex items-center gap-1 text-xs font-medium text-primary"
-              href={jump}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              查看原消息 <ArrowUpRight size={14} />
-            </a>
-          )}
-        </div>
-        <h2 className="mb-5 text-[22px] leading-tight break-all">{item.title}</h2>
-        <div className="mb-6 flex items-center gap-3 border-b pb-6">
-          <Avatar item={item} />
-          <div className="min-w-0">
-            <b className="block truncate text-sm">{item.sender === "Bot" ? "机器人" : item.sender}</b>
-            <span className="text-xs text-muted-foreground">
-              {item.topic != null && `话题 #${item.topic} · `}
-              {item.mid ? "消息 #" + item.mid : "无关联消息"}
-            </span>
-          </div>
-        </div>
-        {item.reply && (
-          <div className="mb-5 flex items-start gap-2 border-l-2 border-primary bg-muted/55 p-3 text-sm text-muted-foreground">
-            <CornerUpLeft className="size-4 shrink-0" />
-            <p className="break-all">
-              回复 #{item.reply}
-              {item.quote && " · " + item.quote}
-            </p>
-          </div>
+    <div className="mt-2 text-[13px] text-muted-foreground [overflow-wrap:anywhere] sm:mt-0 sm:ml-11">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {item.risk && (
+          <span className="inline-flex items-center gap-1 font-medium text-orange-600 dark:text-orange-400">
+            <ShieldAlert size={15} /> {item.risk === "scam" ? "疑似诈骗" : "疑似广告"} · {score(item)}
+          </span>
         )}
-        {item.body ? (
-          <p className="mb-8 text-[16px] leading-7 whitespace-pre-wrap [overflow-wrap:anywhere]">
-            {item.body}
-          </p>
+        {item.nickname && !discord && item.title !== item.nickname && (
+          <span title={item.scope}>{item.title}</span>
+        )}
+        <span>{item.sender === "Bot" ? "机器人" : item.sender}</span>
+        {item.topic != null && <span>话题 #{item.topic}</span>}
+        {jump && item.state !== "deleted" ? (
+          <a
+            className="ml-auto inline-flex items-center gap-1 text-primary"
+            href={jump}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            原消息{!discord && " #" + mid} <ArrowUpRight size={14} />
+          </a>
         ) : (
-          item.risk && <p className="text-sm text-muted-foreground">原文已过保留期</p>
+          <span>{mid ? "消息 #" + mid : "无关联消息"}</span>
         )}
-        {item.reason && (
-          <section className="mb-8 rounded-lg bg-brand/6 p-4 text-sm leading-6">
-            <h3 className="mb-2 flex items-center gap-2 font-semibold text-primary">
-              <ShieldAlert size={16} />
-              {itemName(item)} · {score(item)}
-            </h3>
-            <p className="[overflow-wrap:anywhere]">{item.reason}</p>
-          </section>
-        )}
-        {!!item.context?.length && (
-          <>
-            <h3 className="mb-2 text-sm font-semibold">同话题的此前消息</h3>
-            {item.context.map((m) => (
-              <div key={m.mid} className="border-b py-3 text-sm">
-                <div className="mb-1 flex justify-between text-xs text-muted-foreground">
-                  <span>{m.sender}</span>
-                  <time>{date(m.sent)}</time>
-                </div>
-                <p className="line-clamp-4 [overflow-wrap:anywhere]">{m.body}</p>
-              </div>
-            ))}
-          </>
-        )}
-        {!item.risk && item.state && (
-          <div className="text-sm">
-            <p className="mb-2 font-semibold">入群验证状态</p>
-            <p className="leading-6 text-muted-foreground">
-              {item.state === "verified"
-                ? "已完成验证，可以发言。"
-                : item.state === "pending"
-                  ? "等待新成员本人点击群内的验证按钮。"
-                  : states[item.state]}
-            </p>
-          </div>
-        )}
-      </article>
+      </div>
+      {item.reply && (
+        <div className="mt-3 flex gap-2 border-l-2 border-primary pl-3">
+          <CornerUpLeft className="size-4 shrink-0" />
+          <p>
+            回复 #{item.reply}
+            {item.quote && " · " + item.quote}
+          </p>
+        </div>
+      )}
+      {item.body ? (
+        <p className="my-3 text-[15px] leading-7 whitespace-pre-wrap text-foreground sm:text-base">
+          {item.body}
+        </p>
+      ) : (
+        item.risk && <p className="my-3">原文已过保留期</p>
+      )}
+      {item.reason && (
+        <details className="my-2 leading-5">
+          <summary className="cursor-pointer">判断依据</summary>
+          <p className="mt-1">{item.reason}</p>
+        </details>
+      )}
+      {!!item.context?.length && (
+        <details open>
+          <summary className="cursor-pointer">消息上下文</summary>
+          {item.context.map((m) => (
+            <div key={m.mid} className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <span>{m.sender}</span>
+              <p className="line-clamp-4 min-w-0 flex-1 text-foreground/80">{m.body}</p>
+              <time className="ml-auto hidden sm:block">{date(m.sent)}</time>
+            </div>
+          ))}
+        </details>
+      )}
+      {!item.risk && item.state && !item.body && (
+        <p className="mt-3 text-sm text-foreground">
+          {item.state === "verified"
+            ? "已完成验证，可以发言。"
+            : item.state === "pending"
+              ? "等待新成员本人点击群内的验证按钮。"
+              : states[item.state]}
+        </p>
+      )}
       {item.risk && item.state === "pending" && (
-        <footer className="actions flex flex-wrap justify-end gap-2 border-t bg-background p-4">
-          <Button disabled={busy} variant="outline" onClick={() => decide("mistake")}>
+        <footer className="record-actions text-foreground">
+          <Button disabled={busy} variant="ghost" onClick={() => decide("mistake")}>
             <Flag />
             误报
-          </Button>
-          <Button disabled={busy} variant="outline" onClick={() => decide("ignored")}>
-            忽略
           </Button>
           <DeleteDialog
             item={item}
             busy={busy}
             onDelete={(version, ban) => decide("deleted", version, ban)}
           />
+          <Button disabled={busy} onClick={() => decide("ignored")}>
+            <Check />
+            忽略
+          </Button>
         </footer>
       )}
     </div>

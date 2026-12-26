@@ -1,3 +1,5 @@
+import { removeDiscord } from "../discord/messages";
+import { nickname } from "../groups";
 import { audit } from "../audit";
 import { settings } from "../settings";
 import { Hono } from "hono";
@@ -63,7 +65,7 @@ reviews.post("/reviews/:id/score", async (c) => {
 });
 
 reviews.get("/reviews/:id", async (c) => {
-    const r = await c.env.DB.prepare("SELECT *,created AS sent,status AS state FROM reviews WHERE id=?")
+    const r = await c.env.DB.prepare(`SELECT *,created AS sent,status AS state,${nickname} AS nickname FROM reviews WHERE id=?`)
         .bind(c.req.param("id"))
         .first<Review>();
     if (!r || r.created <= Date.now() / 1000 - 86400) return c.text("Review expired", 410);
@@ -73,7 +75,7 @@ reviews.get("/reviews/:id", async (c) => {
         .first<{ topic: number | null }>();
     const context = source ? await history(c.env.DB, r.scope, source.topic, r.mid, 4) : [];
     const detail = { ...review, topic: source?.topic, context };
-    if (r.status !== "pending") return c.json(detail);
+    if (r.scope.startsWith("discord:") || r.status !== "pending") return c.json(detail);
     const { ids, version } = await selection(c.env.DB, r);
     const canBan = !!(await target(c.env, r));
     return c.json({ ...detail, removal: { count: ids.length, version, canBan } });
@@ -136,7 +138,9 @@ reviews.post("/reviews/:id", async (c) => {
         await audit(db, r, "review", { action });
         return c.json({ ok: true });
     }
-    const status = await remove(c.env, r, version, ban).catch(() => 502 as const);
+    const status = r.scope.startsWith("discord:")
+        ? await removeDiscord(c.env, { ...r, mid: String(r.mid) }, version, ban).catch(() => 502 as const)
+        : await remove(c.env, r, version, ban).catch(() => 502 as const);
     await audit(db, r, "review", { action, bulk: !!version, ban: !!ban, status });
     if (status !== 200) {
         await db

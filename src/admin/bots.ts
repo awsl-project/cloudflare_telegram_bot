@@ -1,3 +1,4 @@
+import { syncDiscord } from "../discord/commands";
 import type { BotStatus } from "../../shared/admin";
 import { Hono } from "hono";
 import type { HonoCustomType } from "../type";
@@ -49,4 +50,15 @@ bots.get("/status", async (c) => {
         });
     }
     return c.json(res);
+});
+
+bots.post("/discord/sync", async (c) => {
+    const synced = await syncDiscord(c.env).catch(() => false);
+    return c.json({ synced }, synced ? 200 : 502);
+});
+
+bots.post("/discord/connect", async (c) => {
+    if (!c.env.DISCORD_GATEWAY) return c.text("Discord Gateway not bound", 503);
+    const state = await c.env.DISCORD_GATEWAY.getByName("bot").startGateway();
+    return c.json({ state });
 });

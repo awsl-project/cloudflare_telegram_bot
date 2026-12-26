@@ -59,7 +59,7 @@ export async function cleanup(env: Bindings) {
     async function prune(where: string, ...args: (string | number)[]) {
         const affected = await db
             .prepare(
-                `SELECT scope,topic,max(mid) AS mid FROM messages WHERE ${where} AND body IS NOT NULL GROUP BY scope,topic`,
+                `SELECT scope,topic,max(mid) AS mid FROM messages WHERE ${where} AND scope NOT LIKE 'discord:%' AND body IS NOT NULL GROUP BY scope,topic`,
             )
             .bind(...args)
             .all<{ scope: string; topic: number | null; mid: number }>();
@@ -77,7 +77,7 @@ export async function cleanup(env: Bindings) {
             const mid = await db
                 .prepare("SELECT mid FROM messages WHERE scope=? ORDER BY mid DESC LIMIT 1 OFFSET ?")
                 .bind(scope, count)
-                .first<number>("mid");
+                .first<number | string>("mid");
             if (mid != null) await prune("scope=? AND mid<=?", scope, mid);
         }
     }

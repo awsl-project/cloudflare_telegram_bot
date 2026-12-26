@@ -1,8 +1,9 @@
 import { syncWiki } from "../agent/wiki";
-import { groupFeatures, type Settings } from "../../shared/admin";
+import { groups } from "../groups";
+import type { Settings } from "../../shared/admin";
 import { Hono } from "hono";
 import type { HonoCustomType } from "../type";
-import { chatIds, modelId } from "../utils";
+import { modelId } from "../utils";
 import { settings, updateSettings } from "../settings";
 import { vapid } from "../moderation/push";
 
@@ -13,20 +14,16 @@ workspace.get("/summary", async (c) => {
     const ready = !!(await db.prepare(
         "SELECT count(*) FROM sqlite_master WHERE name IN ('subscriptions','audit_events') HAVING count(*)=2",
     ).first());
-    const groups = new Set<string>();
-    const keys = Object.keys(groupFeatures) as (keyof typeof groupFeatures)[];
-    const lists = keys.map((key) => chatIds(c.env[key]));
-    for (const set of lists) for (const id of set) groups.add(id);
     const config = {
         ready,
-        groups: [...groups].map((id) => ({ id, flags: lists.map((s) => s.has(id)) })),
+        groups: groups(c.env),
         model: modelId(c.env),
         pushKey: vapid(c.env)?.publicKey,
         bot: c.env.BOT_NAME,
         accessEmail: c.get("accessEmail"),
     };
     if (!ready) return c.json(config);
-    const [stats, activity, devices] = await db.batch([
+    const [stats, activity, devices, names] = await db.batch<Record<string, unknown>>([
         db.prepare(`SELECT (SELECT count(*) FROM reviews WHERE status='pending' AND created>unixepoch()-86400) AS pending,
             (SELECT count(*) FROM reviews WHERE status='deleted' AND modified>unixepoch()-86400) AS removed,
             (SELECT count(*) FROM messages WHERE sent>unixepoch()-86400 AND body IS NOT NULL) AS total,
@@ -34,7 +31,10 @@ workspace.get("/summary", async (c) => {
         db.prepare(`SELECT sent/3600 AS hour,count(*) AS total FROM messages
             WHERE sent>unixepoch()-86400 AND body IS NOT NULL GROUP BY hour ORDER BY hour`),
         db.prepare("SELECT id,device,created FROM subscriptions ORDER BY created DESC"),
+        db.prepare("SELECT value FROM settings WHERE id=3"),
     ]);
+    const aliases = JSON.parse(String(names.results[0]?.value ?? "{}"));
+    for (const group of config.groups) group.nickname = aliases[group.platform + ":" + group.id];
     return c.json({
         ...config,
         stats: stats.results[0],
@@ -42,6 +42,22 @@ workspace.get("/summary", async (c) => {
         devices: devices.results,
         settings: await settings(db),
     });
+});
+
+workspace.put("/groups/nickname", async (c) => {
+    const data = await c.req.json<{ platform: string; id: string; nickname: string }>().catch(() => null);
+    if (!data || typeof data.nickname !== "string" || data.nickname.length > 48 || /[\x00-\x1f]/.test(data.nickname))
+        return c.text("Invalid nickname", 400);
+    const group = groups(c.env).find((g) => g.platform === data.platform && g.id === data.id);
+    if (!group) return c.text("Unknown group", 404);
+    const key = group.platform + ":" + group.id;
+    const name = data.nickname.trim();
+    const patch = JSON.stringify({ [key]: name || null });
+    await c.env.DB.prepare(`INSERT INTO settings(id,value) VALUES(3,json_patch('{}',?))
+        ON CONFLICT(id) DO UPDATE SET value=json_patch(settings.value,?)`)
+        .bind(patch, patch)
+        .run();
+    return c.json({ ok: true });
 });
 
 workspace.get("/settings", async (c) => c.json(await settings(c.env.DB)));

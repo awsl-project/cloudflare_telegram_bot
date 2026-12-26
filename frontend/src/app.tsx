@@ -1,20 +1,19 @@
+import { DropdownMenu as Menu } from "radix-ui";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
   Bell,
-  Bot,
-  ChevronRight,
+  Ellipsis,
   SquareTerminal,
   Database,
   LayoutDashboard,
   LogOut,
-  Menu,
+  Settings as SettingsIcon,
   MessagesSquare,
   Moon,
   RefreshCw,
-  Settings2,
-  ShieldCheck,
+  Inbox as InboxIcon,
   Sun,
   UsersRound,
   UserRoundCheck,
@@ -35,14 +34,14 @@ import { Groups } from "@/pages/groups";
 import { Settings } from "@/pages/settings";
 
 const pages = {
-  overview: ["工作概览", LayoutDashboard],
-  reviews: ["消息审核", ShieldCheck],
-  messages: ["群聊记录", MessagesSquare],
-  verification: ["入群验证", UserRoundCheck],
-  groups: ["群组管理", UsersRound],
-  commands: ["命令管理", SquareTerminal],
-  devices: ["推送通知", Bell],
-  settings: ["系统设置", Settings2],
+  overview: ["工作概览", LayoutDashboard, "bg-cyan-500"],
+  reviews: ["消息审核", InboxIcon, "bg-blue-500"],
+  messages: ["群聊记录", MessagesSquare, "bg-green-500"],
+  verification: ["入群验证", UserRoundCheck, "bg-orange-500"],
+  groups: ["群组管理", UsersRound, "bg-indigo-500"],
+  commands: ["命令管理", SquareTerminal, "bg-purple-500"],
+  devices: ["推送通知", Bell, "bg-red-500"],
+  settings: ["系统设置", SettingsIcon, "bg-zinc-500"],
 } as const;
 type Page = keyof typeof pages;
 
@@ -50,57 +49,53 @@ export function App() {
   const [dark, setDark] = useState(() =>
     localStorage.theme ? localStorage.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches,
   );
-  const { summary, loading, error, accessError, route, version, refresh, setup, open, setOpen } = useWorkspace();
+  const { summary, loading, error, accessError, route, version, refresh, setup, open, setOpen } =
+    useWorkspace();
+  const [tools, setTools] = useState<HTMLDivElement | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [key, id] = route.slice(1).split("/");
   const page: Page = Object.hasOwn(pages, key) ? (key as Page) : "overview";
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#19191c" : "#ffffff");
   }, [dark]);
   useEffect(() => {
     document.title = (summary ? pages[page][0] : "群聊管理中心") + " · Telegram Bot";
     document.querySelector("main")?.scrollTo(0, 0);
-  }, [page, summary?.ready]);
-  const toggle = (
-    <IconButton
-      label={dark ? "浅色模式" : "深色模式"}
-      icon={dark ? Sun : Moon}
-      onClick={() => {
-        localStorage.theme = dark ? "light" : "dark";
-        setDark(!dark);
-      }}
-    />
-  );
+  }, [route, summary?.ready]);
+  function changeTheme() {
+    localStorage.theme = dark ? "light" : "dark";
+    setDark(!dark);
+  }
+  const themeLabel = dark ? "浅色模式" : "深色模式";
+  const ThemeIcon = dark ? Sun : Moon;
+  const toggle = <IconButton label={themeLabel} icon={ThemeIcon} onClick={changeTheme} />;
   if (summary === undefined) return <Loading />;
   if (accessError)
     return (
       <main className="grid min-h-dvh place-items-center p-6">
         <div className="max-w-sm space-y-5">
           <Brand />
-          <p role="alert" className="text-sm">{accessError}</p>
+          <p role="alert" className="text-sm">
+            {accessError}
+          </p>
           <Button onClick={() => location.reload()}>重新加载</Button>
         </div>
       </main>
     );
   if (!summary) return <Login error={error} theme={toggle} onLogin={() => refresh()} />;
   const sidebar = (
-    <div className="flex h-full min-h-0 flex-col bg-sidebar px-4">
-      <a
-        href="#overview"
-        onClick={() => setOpen(false)}
-        className="flex h-[74px] shrink-0 items-center px-2"
-      >
-        <Brand />
+    <div className="flex h-full min-h-0 flex-col sidebar">
+      <a href="#overview" onClick={() => setOpen(false)} className="flex h-[72px] shrink-0 items-center px-2">
+        <Brand multi={summary.groups.some((g) => g.platform === "discord")} />
       </a>
       <nav className="flex-1 overflow-y-auto pb-6">
         {(Object.keys(pages) as Page[]).map((k) => {
-          const [label, Icon] = pages[k];
+          const [label, Icon, color] = pages[k];
           return (
             <div key={k}>
-              {(k === "overview" || k === "groups") && (
-                <div className="mt-7 mb-2 px-3 text-xs font-medium text-muted-foreground">
-                  {k === "overview" ? "工作空间" : "管理"}
-                </div>
+              {k === "groups" && (
+                <div className="mt-7 mb-1.5 px-3 text-xs font-semibold text-muted-foreground">管理</div>
               )}
               <a
                 href={"#" + k}
@@ -108,7 +103,9 @@ export function App() {
                 aria-current={page === k ? "page" : undefined}
                 onClick={() => setOpen(false)}
               >
-                <Icon />
+                <span className={cn("app-icon", color)}>
+                  <Icon />
+                </span>
                 {label}
                 {k === "reviews" && !!summary.stats?.pending && <strong>{summary.stats.pending}</strong>}
               </a>
@@ -116,12 +113,14 @@ export function App() {
           );
         })}
       </nav>
-      <div className="flex items-center gap-2.5 border-t py-5">
-        <div className="grid size-9 shrink-0 place-items-center rounded-full bg-foreground text-background">
-          <Bot size={19} />
-        </div>
+      <div className="flex items-center gap-2.5 px-1 py-4">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-linear-to-b from-slate-300 to-slate-500 text-base font-medium text-white">
+          {(summary.accessEmail || "管理员")[0].toUpperCase()}
+        </span>
         <div className="min-w-0 flex-1">
-          <b className="block truncate text-sm" title={summary.accessEmail}>{summary.accessEmail || "管理员"}</b>
+          <b className="block truncate text-sm" title={summary.accessEmail}>
+            {summary.accessEmail || "管理员"}
+          </b>
           <p className="truncate text-xs text-muted-foreground">{summary.bot}</p>
         </div>
         <IconButton
@@ -140,36 +139,83 @@ export function App() {
       </div>
     </div>
   );
+  const primary = [
+    ["overview", "概览"],
+    ["reviews", "审核"],
+    ["messages", "记录"],
+    ["verification", "验证"],
+  ] as const;
   return (
     <div className="flex h-dvh">
-      {!collapsed && <aside className="hidden w-56 shrink-0 border-r lg:block xl:w-60">{sidebar}</aside>}
-      <section className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-15 shrink-0 items-center gap-2 border-b px-4 text-muted-foreground md:px-7">
-          <Sheet open={open} onOpenChange={setOpen}>
-            <SheetTrigger asChild>
-              <Button aria-label="打开菜单" variant="ghost" size="icon" className="lg:hidden">
-                <Menu />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="w-[278px]" aria-describedby={undefined}>
-              <SheetTitle className="sr-only">后台导航</SheetTitle>
-              {sidebar}
-            </SheetContent>
-          </Sheet>
+      {!collapsed && <aside className="hidden w-[247px] shrink-0 border-r lg:block">{sidebar}</aside>}
+      <section className="relative flex min-w-0 flex-1 flex-col">
+        <header className="toolbar">
           <div className="hidden lg:block">
             <IconButton icon={PanelLeft} label="切换侧栏" onClick={() => setCollapsed(!collapsed)} />
           </div>
-          <span className="mr-2 hidden h-4 border-r sm:block" />
-          <span className="hidden text-sm sm:block">管理中心</span>
-          <ChevronRight className="hidden size-3 sm:block" />
-          <span className="mr-auto text-sm font-medium text-foreground">{pages[page][0]}</span>
-          <IconButton label="刷新" icon={RefreshCw} busy={loading} onClick={() => refresh(true)} />
-          {toggle}
-          <IconButton icon={Bell} label="推送通知" onClick={() => (location.hash = "devices")} />
+          <span className="mr-auto ml-1 truncate text-sm font-medium">
+            {["reviews", "messages", "verification"].includes(page)
+              ? pages[page][0]
+              : summary.bot || "群聊管理"}
+          </span>
+          <div ref={setTools} className="flex items-center gap-2 empty:hidden sm:gap-3" />
+          <Menu.Root>
+            <Menu.Trigger asChild>
+              <Button aria-label="更多操作" variant="ghost" size="icon">
+                <Ellipsis />
+              </Button>
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Content align="end" sideOffset={8} className="action-menu">
+                <Menu.Item onSelect={() => refresh(true)} disabled={loading}>
+                  <RefreshCw />
+                  刷新
+                </Menu.Item>
+                <Menu.Item onSelect={changeTheme}>
+                  <ThemeIcon />
+                  {themeLabel}
+                </Menu.Item>
+                <Menu.Item
+                  onSelect={() => {
+                    location.hash = "devices";
+                  }}
+                >
+                  <Bell />
+                  推送通知
+                </Menu.Item>
+              </Menu.Content>
+            </Menu.Portal>
+          </Menu.Root>
         </header>
-        <main className="min-h-0 flex-1 overflow-auto">
+        <Sheet open={open} onOpenChange={setOpen}>
+          <nav aria-label="主导航" className="tab-bar lg:hidden">
+            {primary.map(([k, label]) => {
+              const Icon = pages[k][1];
+              return (
+                <a key={k} href={"#" + k} aria-current={page === k ? "page" : undefined}>
+                  <Icon />
+                  {label}
+                </a>
+              );
+            })}
+            <SheetTrigger aria-label="打开菜单" data-selected={!primary.some(([k]) => k === page)}>
+              <Ellipsis />
+              更多
+            </SheetTrigger>
+          </nav>
+          <SheetContent side="left" className="w-[278px]" aria-describedby={undefined}>
+            <SheetTitle className="sr-only">后台导航</SheetTitle>
+            {sidebar}
+          </SheetContent>
+        </Sheet>
+        <main
+          className={cn(
+            "workspace min-h-0 flex-1 overflow-auto",
+            ["settings", "commands", "devices", "groups"].includes(page) && "preferences",
+          )}
+        >
           {!summary.ready ? (
-            <div className="mx-auto max-w-lg px-6 pt-24">
+            <div className="wrap max-w-2xl pt-16">
               <Database className="mb-6 size-9 text-primary" />
               <h1>准备工作区</h1>
               <p className="my-5 text-muted-foreground">
@@ -182,16 +228,21 @@ export function App() {
           ) : page === "overview" ? (
             <Overview summary={summary} version={version} />
           ) : page === "groups" ? (
-            <Groups summary={summary} />
+            <Groups summary={summary} refresh={refresh} />
           ) : page === "commands" ? (
-            <Commands key={version} />
+            <Commands
+              key={version}
+              discord={summary.groups.some((g) => g.platform === "discord" && g.flags[0])}
+            />
           ) : page === "devices" ? (
             <Devices summary={summary} refresh={refresh} />
           ) : page === "settings" ? (
-            <Settings summary={summary} refresh={refresh} />
+            <Settings tools={tools} summary={summary} refresh={refresh} />
           ) : (
             <Inbox
               key={route}
+              tools={tools}
+              groups={summary.groups}
               kind={page}
               title={pages[page][0]}
               initial={page === "reviews" && id === "deleted" ? "deleted" : undefined}

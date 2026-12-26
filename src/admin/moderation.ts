@@ -5,10 +5,10 @@ import type { Bindings } from "../type";
 import { sender } from "../messages/store";
 import { resolveScope } from "../utils";
 
-export type Review = {
+export type Review<M = number> = {
     id: string;
     scope: string;
-    mid: number;
+    mid: M;
     rev: number;
     status: string;
     created: number;

@@ -1,6 +1,13 @@
 export type Bindings = {
     DB: D1Database;
     AGENT: DurableObjectNamespace<import("./agent").GroupAgent>;
+    DISCORD_GATEWAY?: DurableObjectNamespace<import("./discord/gateway").DiscordGateway>;
+    DISCORD_CHANNELS?: string;
+    DISCORD_MODERATION_CHANNELS?: string;
+    DISCORD_CONTEXT_CHANNELS?: string;
+    DISCORD_APPLICATION_ID?: string;
+    DISCORD_BOT_TOKEN?: string;
+    DISCORD_PUBLIC_KEY?: string;
     CONTEXT_CHAT_IDS?: string;
     MODERATION_CHAT_IDS?: string;
     AI_CHAT_IDS?: string;

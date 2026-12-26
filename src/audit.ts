@@ -1,4 +1,4 @@
-type Target = { scope: string; sender: string; mid?: number; rev?: number };
+type Target = { scope: string; sender: string; mid?: number | string; rev?: number };
 type Event = "membership" | "verification" | "member_check" | "ban" | "delete" | "retry" | "review" | "message" | "ai";
 
 export const auditSchema = [
