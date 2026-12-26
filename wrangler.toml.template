@@ -11,7 +11,7 @@ compatibility_flags = [ "nodejs_compat", "enable_weak_ref", "global_fetch_strict
 
 [[d1_databases]]
 binding = "DB"
-database_name = "cloudflare-telegram-bot-db"
+database_name = "cloudflare-bot-console-db"
 
 [assets]
 directory = "./dist"

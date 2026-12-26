@@ -55,8 +55,8 @@ jobs:
           set -o pipefail
           node_modules/.bin/wrangler secret list --format json |
             jq -e 'map(.name) | contains(["ENCRYPTION_KEY","ADMIN_SECRET"])' >/dev/null
-          if grep -q 'cloudflare-telegram-bot-db' wrangler.toml; then
-            node_modules/.bin/wrangler d1 time-travel info cloudflare-telegram-bot-db --json 2>/dev/null |
+          if grep -q 'cloudflare-bot-console-db' wrangler.toml; then
+            node_modules/.bin/wrangler d1 time-travel info cloudflare-bot-console-db --json 2>/dev/null |
               jq -e '(.bookmark // .result.bookmark) | type == "string" and length > 0' >/dev/null
             echo "D1 recovery point verified at $(date -u +%FT%TZ)"
           fi
