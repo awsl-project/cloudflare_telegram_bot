@@ -34,12 +34,12 @@ export function Login({
     }
   }
   return (
-    <main className="flex min-h-dvh flex-col">
+    <main className="flex min-h-dvh flex-col bg-[var(--canvas)]">
       <header className="flex justify-end px-5 pt-[max(1rem,env(safe-area-inset-top))]">{theme}</header>
       <div className="grid flex-1 place-items-center px-6 py-10">
-        <form onSubmit={submit} className="w-full max-w-[356px] pb-16">
+        <form onSubmit={submit} className="panel mb-10 w-full max-w-[424px] px-6 py-8 sm:px-10 sm:py-10">
           <img src="/icon.svg" alt="" className="mx-auto mb-5 size-20" />
-          <h1 className="text-center">Bot Console</h1>
+          <h1 className="text-center text-[29px]">Bot Console</h1>
           <p className="mt-3 mb-8 text-center text-sm text-muted-foreground">
             {tr("登录以管理群组、审核消息和设置机器人。")}
           </p>

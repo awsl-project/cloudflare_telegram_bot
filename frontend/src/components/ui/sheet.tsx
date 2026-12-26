@@ -21,7 +21,7 @@ function SheetOverlay({ className, ...props }: React.ComponentProps<typeof Sheet
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        "fixed inset-0 z-50 bg-black/25 backdrop-blur-[2px] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
+        "fixed inset-0 z-50 bg-black/30 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0",
         className,
       )}
       {...props}
@@ -36,7 +36,7 @@ function SheetContent({
   showCloseButton = true,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
-  side?: "top" | "right" | "bottom" | "left";
+  side?: "top" | "right" | "bottom" | "left" | "editor";
   showCloseButton?: boolean;
 }) {
   return (
@@ -46,6 +46,8 @@ function SheetContent({
         data-slot="sheet-content"
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-background shadow-xl transition ease-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-300",
+          side === "editor" &&
+            "inset-x-0 bottom-0 mx-auto max-h-[calc(100dvh-max(12px,env(safe-area-inset-top)))] w-full gap-0 overflow-hidden rounded-t-[26px] bg-[var(--canvas)] shadow-2xl max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=open]:slide-in-from-bottom sm:inset-y-0 sm:my-auto sm:h-fit sm:max-h-[90dvh] sm:max-w-[560px] sm:rounded-[26px] sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:zoom-in-95 sm:data-[state=open]:fade-in-0 sm:data-[state=closed]:fade-out-0",
           side === "right" &&
             "inset-y-0 right-0 h-full w-3/4 rounded-l-[24px] data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm",
           side === "left" &&
@@ -63,7 +65,7 @@ function SheetContent({
           <SheetPrimitive.Close
             className={cn(
               "absolute right-3 grid size-9 place-items-center rounded-full bg-foreground/7 text-muted-foreground ring-offset-background transition-opacity hover:opacity-100 focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-secondary",
-              side === "left" ? "top-[calc(env(safe-area-inset-top)+18px)]" : "top-[calc(env(safe-area-inset-top)+12px)]",
+              side === "editor" ? "top-3" : side === "left" ? "top-[calc(env(safe-area-inset-top)+18px)]" : "top-[calc(env(safe-area-inset-top)+12px)]",
             )}
           >
             <XIcon className="size-4" />

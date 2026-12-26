@@ -233,7 +233,7 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
             .join(" · ")}
         </p>
       )}
-      <div className="mt-4 divide-y border-t">
+      <div className="setting-group mt-4">
         {rows.map((row) => (
           <div
             key={row.id}
@@ -303,14 +303,14 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
       >
         {selected && (
           <SheetContent
-            className="w-[92vw] overflow-y-auto p-6 pt-[calc(env(safe-area-inset-top)+22px)] sm:max-w-md"
+            side="editor" className="gap-4 overflow-y-auto p-5 sm:p-6"
             aria-describedby={undefined}
           >
-            <SheetTitle>
+            <SheetTitle className="pr-10">
               {tr(events[selected.event] ?? selected.event)} · #{selected.id}
             </SheetTitle>
             <p className="break-words text-lg font-semibold">{outcome(selected)}</p>
-            <dl className="divide-y text-sm">
+            <dl className="setting-group text-sm">
               {[
                 [tr("群组与频道"), group(selected.scope)],
                 [tr("来源"), selected.scope],

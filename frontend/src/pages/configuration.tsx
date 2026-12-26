@@ -1,12 +1,23 @@
 import { navigate } from "@/lib/navigation";
 import { tr } from "@/lib/i18n";
 import { useId, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Cpu, Database, Bell, GitBranch, Plus } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Cpu,
+  Database,
+  Bell,
+  GitBranch,
+  Plus,
+  Trash2,
+  CheckCircle2,
+} from "lucide-react";
 import { toast } from "sonner";
 import type { BotProfile, Group, Summary } from "../../../shared/admin";
 import { efforts, protocols, supportsTemperature, type Protocol } from "../../../shared/ai";
 import { groupFeatures } from "../../../shared/groups";
 import { api } from "@/lib/api";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
@@ -60,12 +71,10 @@ function Editor({
   children,
   submit,
   save,
-  onSaved,
 }: Props & {
   section: string;
   children: ReactNode;
   submit?: string;
-  onSaved?: () => void;
   save?: (values: Record<string, string>) => Promise<string | void>;
 }) {
   const { busy, run } = useTask();
@@ -90,7 +99,6 @@ function Editor({
           await refresh();
           toast.success(tr("设置已保存"));
           if (!form.isConnected) return;
-          onSaved?.();
           if (destination) navigate("/" + destination);
         });
       }}
@@ -160,7 +168,9 @@ function AIFields({ summary }: { summary: Summary }) {
         }}
       >
         {Object.entries(protocols).map(([key, item]) => (
-          <option key={key} value={key}>{item.label}</option>
+          <option key={key} value={key}>
+            {item.label}
+          </option>
         ))}
       </Field>
       <Field
@@ -181,7 +191,11 @@ function AIFields({ summary }: { summary: Summary }) {
           setModel(e.target.value);
           setEffort("");
         }}
-        error={protocol === "chat" && id === "gpt-6.1-terra" ? tr("GPT-6.1 Terra 的工具调用需要 Responses API") : undefined}
+        error={
+          protocol === "chat" && id === "gpt-6.1-terra"
+            ? tr("GPT-6.1 Terra 的工具调用需要 Responses API")
+            : undefined
+        }
       />
       <Field
         name="classificationFormat"
@@ -199,7 +213,11 @@ function AIFields({ summary }: { summary: Summary }) {
         hint={!temperature && protocol !== "messages" ? tr("选择 none 后可设置采样温度。") : undefined}
       >
         {!fixed && <option value="">{tr("模型默认")}</option>}
-        {levels.map(level => <option key={level} value={level}>{level}</option>)}
+        {levels.map((level) => (
+          <option key={level} value={level}>
+            {level}
+          </option>
+        ))}
       </Field>
       {temperature && (
         <Field
@@ -214,8 +232,13 @@ function AIFields({ summary }: { summary: Summary }) {
           placeholder={tr("模型默认")}
         />
       )}
-      <Field name="key" type="password" label="API Key"
-        placeholder={s.ai ? tr("留空保留现有密钥") : tr("输入密钥")} required={!s.ai} />
+      <Field
+        name="key"
+        type="password"
+        label="API Key"
+        placeholder={s.ai ? tr("留空保留现有密钥") : tr("输入密钥")}
+        required={!s.ai}
+      />
     </>
   );
 }
@@ -230,31 +253,48 @@ function SettingsLink() {
 }
 
 export function DatabaseSettings({
-  summary, loading, setup,
-}: { summary: Summary; loading: boolean; setup: () => Promise<void> }) {
+  summary,
+  loading,
+  setup,
+}: {
+  summary: Summary;
+  loading: boolean;
+  setup: () => Promise<void>;
+}) {
   const migration = summary.database === "migration";
   return (
     <div className="wrap manage">
       {summary.ready && <SettingsLink />}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1>{tr("数据库")}</h1>
-        <Button
-          loading={!summary.ready && loading}
-          disabled={summary.ready}
-          onClick={setup}
-          variant={summary.ready ? "secondary" : "default"}
-          className="disabled:text-muted-foreground disabled:opacity-100"
-        >
-          {summary.ready ? tr("已初始化") : migration ? tr("迁移") : tr("初始化")}
-        </Button>
+      <h1>{tr("数据库")}</h1>
+      <div className="setting-group mt-6">
+        <div className="setting-row">
+          <div>
+            <h3 className="flex items-center gap-2">
+              <span className="app-icon bg-teal-500">
+                <Database />
+              </span>
+              Cloudflare D1
+            </h3>
+            <p>
+              {summary.ready
+                ? tr("D1 数据表已就绪，无需迁移。")
+                : migration
+                  ? tr("检测到旧版数据库。迁移将补齐缺少的数据表和字段，保留已有记录。")
+                  : tr("首次使用需要在 D1 创建数据表。完成后请到「我的 Bot」添加机器人。")}
+            </p>
+          </div>
+          {summary.ready ? (
+            <span className="flex items-center gap-1.5 text-sm text-green-700 dark:text-green-400">
+              <CheckCircle2 size={16} />
+              {tr("已初始化")}
+            </span>
+          ) : (
+            <Button loading={loading} onClick={setup}>
+              {migration ? tr("迁移") : tr("初始化")}
+            </Button>
+          )}
+        </div>
       </div>
-      <p className="lead">
-        {summary.ready
-          ? tr("D1 数据表已就绪，无需迁移。")
-          : migration
-            ? tr("检测到旧版数据库。迁移将补齐缺少的数据表和字段，保留已有记录。")
-            : tr("首次使用需要在 D1 创建数据表。完成后请到「我的 Bot」添加机器人。")}
-      </p>
     </div>
   );
 }
@@ -345,11 +385,12 @@ export function BotEditor({
             await api("bots/" + bot.id, "PUT", { version: bot.version, name: fields.name });
             return "bots/" + bot.id;
           }
-          const result = await api<{ id: string }>(
-            "config/" + (discord ? "discord" : "telegram"),
-            "PUT",
-            { ...fields, id: existing?.id, version: bot?.version, revision },
-          );
+          const result = await api<{ id: string }>("config/" + (discord ? "discord" : "telegram"), "PUT", {
+            ...fields,
+            id: existing?.id,
+            version: bot?.version,
+            revision,
+          });
           return "bots/" + result.id + (discord ? "" : "/status");
         }}
       >
@@ -374,11 +415,13 @@ export function BotEditor({
           required={!existing}
         />
       </Editor>
-      <p className="mt-4 text-sm text-muted-foreground">
+      <p className="footnote">
         {discord
           ? tr("保存后，将以下地址填入 Discord 开发者后台的 Interactions Endpoint URL。")
           : tr("添加或更换 Token 后可在连接状态中初始化 Webhook。")}
-        {discord && <code className="mt-2 block select-all break-all">{location.origin}/webhook/discord</code>}
+        {discord && (
+          <code className="mt-2 block select-all break-all">{location.origin}/webhook/discord</code>
+        )}
       </p>
     </>
   );
@@ -391,87 +434,134 @@ export function GroupEditor({
   ...props
 }: Props & { bot?: BotProfile; group?: Group; discordBot?: string }) {
   const [open, setOpen] = useState(false);
-  const { busy, run } = useTask();
+  const { busy, run, pending } = useTask();
   const label = group ? tr("编辑频道") : bot ? tr("添加群聊") : tr("添加频道");
   const owner = bot?.id || discordBot;
   const revision = props.summary.services.revision;
-  if (!open)
-    return (
-      <Button variant="ghost" className="text-primary" onClick={() => setOpen(true)}>
-        {!group && <Plus />}
-        {label}
-      </Button>
-    );
   return (
-    <div className="mb-3 w-full">
-      <div className="flex items-center justify-between">
-        <h2>{label}</h2>
-        <Button variant="ghost" onClick={() => setOpen(false)}>
-          {tr("取消")}
+    <Sheet
+      open={open}
+      onOpenChange={(value) => {
+        if (!busy) setOpen(value);
+      }}
+    >
+      <SheetTrigger asChild>
+        <Button variant="ghost" className="text-primary">
+          {!group && <Plus />}
+          {label}
         </Button>
-      </div>
-      <Editor
-        {...props}
-        section="group"
-        onSaved={() => setOpen(false)}
-        save={async (values) => {
-          const id = bot ? values.id : group?.id || values.server + ":" + values.channel;
-          const flags = Object.keys(groupFeatures.discord).map((_, i) => (values["f" + i] ? "1" : "0")).join("");
-          await api("config/group", "PUT", {
-            bot: owner,
-            id,
-            revision,
-            flags,
-          });
-        }}
-      >
-        {bot ? (
-          <Field name="id" label={tr("Telegram 群 ID")} required placeholder="-100…" pattern="-[0-9]+" />
-        ) : (
-          <>
-            {!group && (
-              <>
-                <Field name="server" label={tr("服务器 ID")} inputMode="numeric" required />
-                <Field name="channel" label={tr("频道 ID")} inputMode="numeric" required />
-              </>
-            )}
-            <p className="py-3 text-sm text-muted-foreground">
-              {tr("同一个 Bot 在同一频道内共享 /ask 上下文。开启聊天记录后，问答也会参考每 15 分钟同步的消息，首次同步最近 100 条。手动管理允许管理员删除消息、踢人或封禁成员。")}
-            </p>
-            {Object.values(groupFeatures.discord).map((label, i) => (
-              <label className="setting-row" key={i}>
-                {tr(label)}
-                <input
-                  type="checkbox"
-                  name={"f" + i}
-                  role="switch"
-                  className="switch"
-                  defaultChecked={group?.flags[i] ?? i === 0}
-                />
-              </label>
-            ))}
-          </>
-        )}
-      </Editor>
-      {group && (
-        <Confirm
-          danger
-          title={tr("移除此频道？")}
-          description={tr("保留历史记录，停止处理后续消息和命令。")}
-          action={tr("移除")}
-          onConfirm={() =>
-            run(async () => {
-              await api("config/group", "PUT", { bot: owner, id: group.id, revision, remove: "yes" });
+      </SheetTrigger>
+      <SheetContent side="editor" showCloseButton={false} aria-describedby={undefined}>
+        <SheetTitle className="sheet-title">
+          <span className="truncate">
+            {group ? label + " · " + (group.nickname || group.title || group.id) : label}
+          </span>
+        </SheetTitle>
+        <form
+          className="flex min-h-0 flex-col"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const values = new FormData(event.currentTarget);
+            const field = (key: string) => String(values.get(key) ?? "").trim();
+            const id = bot ? field("id") : group?.id || field("server") + ":" + field("channel");
+            const flags = Object.keys(groupFeatures.discord)
+              .map((_, i) => (values.has("f" + i) ? "1" : "0"))
+              .join("");
+            void run(async () => {
+              await api("config/group", "PUT", { bot: owner, id, revision, flags });
               await props.refresh();
-            })
-          }
+              setOpen(false);
+              toast.success(tr("设置已保存"));
+            }, "save");
+          }}
         >
-          <Button disabled={busy} variant="ghost" className="text-destructive">
-            {tr("移除频道")}
-          </Button>
-        </Confirm>
-      )}
-    </div>
+          <div className="sheet-body pt-0">
+            <fieldset className="setting-group min-w-0" disabled={busy}>
+              {bot ? (
+                <Field
+                  name="id"
+                  label={tr("Telegram 群 ID")}
+                  required
+                  placeholder="-100…"
+                  pattern="-[0-9]+"
+                />
+              ) : (
+                <>
+                  {!group && (
+                    <>
+                      <Field name="server" label={tr("服务器 ID")} inputMode="numeric" required />
+                      <Field name="channel" label={tr("频道 ID")} inputMode="numeric" required />
+                    </>
+                  )}
+                  {Object.values(groupFeatures.discord).map((label, i) => (
+                    <label className="setting-row" key={i}>
+                      <span className="min-w-0 flex-1">
+                        {tr(label)}
+                        {i === 1 && (
+                          <span className="hint">{tr("每 15 分钟同步，首次读取最近 100 条消息。")}</span>
+                        )}
+                        {i === 2 && (
+                          <span className="hint">
+                            {tr("上下文仅在本频道共享。开启聊天记录后，回答会参考同步的消息。")}
+                          </span>
+                        )}
+                        {i === 3 && (
+                          <span className="hint">
+                            {tr("允许删除本频道消息，或从整个服务器移出、封禁成员。")}
+                          </span>
+                        )}
+                      </span>
+                      <input
+                        aria-label={tr(label)}
+                        type="checkbox"
+                        name={"f" + i}
+                        role="switch"
+                        className="switch"
+                        defaultChecked={group?.flags[i] ?? i === 0}
+                      />
+                    </label>
+                  ))}
+                </>
+              )}
+            </fieldset>
+          </div>
+          <div className="sheet-actions">
+            {group && (
+              <Confirm
+                danger
+                title={tr("移除此频道？")}
+                description={tr("保留历史记录，停止处理后续消息和命令。")}
+                action={tr("移除")}
+                onConfirm={() =>
+                  run(async () => {
+                    await api("config/group", "PUT", { bot: owner, id: group.id, revision, remove: "yes" });
+                    await props.refresh();
+                  })
+                }
+              >
+                <Button
+                  type="button"
+                  disabled={busy}
+                  size="icon"
+                  variant="ghost"
+                  aria-label={tr("移除频道")}
+                  className="mr-auto text-destructive"
+                >
+                  <Trash2 />
+                </Button>
+              </Confirm>
+            )}
+
+            <Button type="button" disabled={busy} variant="secondary" onClick={() => setOpen(false)}>
+              {tr("取消")}
+            </Button>
+            <Button type="submit" disabled={busy} loading={pending === "save"}>
+              {tr("保存")}
+            </Button>
+          </div>
+        </form>
+      </SheetContent>
+    </Sheet>
   );
 }
 

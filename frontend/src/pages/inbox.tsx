@@ -133,7 +133,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
   const current = active ? (detail?.id === active ? detail : undefined) : selected;
   return (
     <div className="wrap">
-      <h1 className="flex justify-between gap-3">
+      <h1 className="flex items-baseline justify-between gap-3">
         {heading}
         {rows && (
           <span className="page-count">
@@ -352,7 +352,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
           const record = open && current ? current : item;
           return (
             <Fragment key={item.id ?? [item.scope, item.mid, item.sender].join(":")}>
-              {(!i || label !== day(rows[i - 1].sent)) && <h2 className="mt-7 mb-1 text-base">{label}</h2>}
+              {(!i || label !== day(rows[i - 1].sent)) && <h2 className="section-label">{label}</h2>}
               <article
                 ref={open ? expanded : undefined}
                 className={cn("record scroll-mt-3", open && "expanded")}

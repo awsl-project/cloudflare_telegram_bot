@@ -137,14 +137,14 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
   const { busy, run } = useTask();
   const discord = platform === "discord";
   const features = Object.values(groupFeatures[platform]);
-  const name = groupName(group, tr);
+  const name = discord ? nickname || group.title || id.split(":")[1] : groupName(group, tr);
   const enabled = bot ? enabledFeatures(bot, group) : [];
   return (
     <div
       className={
         bot
           ? "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3 has-[form]:grid-cols-1"
-          : "grid items-center gap-4 py-5 lg:grid-cols-[minmax(230px,1.15fr)_2fr]"
+          : "grid items-center gap-3 pt-3 sm:grid-cols-[minmax(0,1fr)_1.2fr]"
       }
     >
       <div className="flex min-w-0 items-center gap-3">
@@ -196,7 +196,7 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
             </form>
           ) : (
             <button
-              className="flex min-h-8 max-w-full items-center gap-2 text-left font-semibold hover:text-primary"
+              className="flex min-h-9 max-w-full items-center gap-2 text-left font-semibold hover:text-primary"
               aria-label={tr("编辑昵称 ") + name}
               onClick={() => setEditing(true)}
             >
@@ -207,15 +207,7 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
             </button>
           )}
           <p className="mt-1 text-xs break-all text-muted-foreground">
-            {discord ? (
-              <>
-                {group.serverName || tr("服务器")} {id.split(":")[0]}
-                <br />
-                {tr("频道")} {id.split(":")[1]}
-              </>
-            ) : (
-              id
-            )}
+            {discord ? "# " + id.split(":")[1] : id}
           </p>
         </div>
       </div>
@@ -264,6 +256,12 @@ export function Groups({
   const assigned = summary.groups.filter((g) =>
     bot ? g.bots?.includes(bot.id) : belongsToDiscord(g, discordBot),
   );
+  const sections = new Map<string, Group[]>();
+  for (const group of assigned) {
+    const server = bot ? "" : group.id.split(":")[0];
+    if (!sections.has(server)) sections.set(server, []);
+    sections.get(server)!.push(group);
+  }
   const enabled = bot ? assigned.filter((g) => enabledFeatures(bot, g).length).length : assigned.length;
   const { busy, run } = useTask();
   return (
@@ -304,29 +302,42 @@ export function Groups({
           </Button>
         )}
       </div>
-      <div className="setting-group">
-        {!assigned.length && (
-          <Empty icon={bot ? UsersRound : Hash} text={bot ? tr("还没有配置群组") : tr("还没有配置频道")} />
-        )}
-        {assigned.map((g) => (
-          <div key={g.id}>
-            <GroupRow group={g} refresh={refresh} bot={bot} />
-            {!bot && (
-              <div className="flex flex-wrap items-start gap-x-3 pb-3">
-                <GroupEditor discordBot={discordBot} group={g} summary={summary} refresh={refresh} />
-                {g.flags[3] && (
-                  <details className="min-w-0 flex-1 open:basis-full">
-                    <summary className="flex min-h-9 w-fit cursor-pointer items-center gap-1 px-2 text-sm font-medium text-primary max-sm:min-h-11">
-                      {tr("手动管理")}
-                    </summary>
-                    <DiscordActions bot={discordBot} id={g.id} />
-                  </details>
+      {!assigned.length && (
+        <Empty icon={bot ? UsersRound : Hash} text={bot ? tr("还没有配置群组") : tr("还没有配置频道")} />
+      )}
+      {Array.from(sections, ([server, groups]) => (
+        <section key={server}>
+          {server && (
+            <h2 className="section-label flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="break-all text-base text-foreground">
+                {groups[0].serverName || tr("服务器")}
+              </span>
+              <span className="text-xs font-normal tabular-nums">{server}</span>
+              <span className="ml-auto font-normal">{tr("{0} 个频道", groups.length)}</span>
+            </h2>
+          )}
+          <div className="setting-group">
+            {groups.map((g) => (
+              <div key={g.id}>
+                <GroupRow group={g} refresh={refresh} bot={bot} />
+                {!bot && (
+                  <div className="flex flex-wrap items-start gap-x-3 pb-1.5 sm:pl-8">
+                    <GroupEditor discordBot={discordBot} group={g} summary={summary} refresh={refresh} />
+                    {g.flags[3] && (
+                      <details className="min-w-0 flex-1 open:basis-full">
+                        <summary className="flex min-h-9 w-fit cursor-pointer items-center gap-1 px-2 text-sm font-medium text-primary max-sm:min-h-11">
+                          {tr("手动管理")}
+                        </summary>
+                        <DiscordActions bot={discordBot} id={g.id} />
+                      </details>
+                    )}
+                  </div>
                 )}
               </div>
-            )}
+            ))}
           </div>
-        ))}
-      </div>
+        </section>
+      ))}
     </div>
   );
 }

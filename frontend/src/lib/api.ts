@@ -103,7 +103,7 @@ async function request<T>(
   if (path.startsWith("commands?") && r.status === 400)
     throw new Error(tr("请检查命令名称、HTTPS 地址和 JSONPath 格式。"));
   if (path.startsWith("commands?") && r.status === 409) throw new Error(tr("命令列表已更新，请刷新后重试。"));
-  if (path.startsWith("bots/") && r.status === 409)
+  if ((path.startsWith("bots/") || path.startsWith("discord/prompt?")) && r.status === 409)
     throw new Error(tr("其他页面已更新设置，请刷新后再编辑。"));
   if (path.startsWith("bots/") && r.status === 400) throw new Error(tr("请检查规则、数值范围和消息文案。"));
   if (path === "verification/timeout" && !r.ok)

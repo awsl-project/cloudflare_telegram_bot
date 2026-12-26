@@ -12,7 +12,13 @@ export function Language({ compact = false }: { compact?: boolean }) {
           : "flex flex-wrap items-center gap-3 py-3"
       }
     >
-      <Globe className={compact ? "size-[18px] shrink-0 text-muted-foreground" : "size-5 shrink-0 text-primary"} />
+      {compact ? (
+        <Globe className="size-[18px] shrink-0 text-muted-foreground" />
+      ) : (
+        <span className="app-icon size-[30px] rounded-lg bg-blue-500">
+          <Globe />
+        </span>
+      )}
       {compact ? (
         <>
           <span className="truncate">{locale === "zh-CN" ? "简体中文" : "English"}</span>

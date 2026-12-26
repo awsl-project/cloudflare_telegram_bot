@@ -32,7 +32,7 @@ function Activity({ activity }: { activity: Summary["activity"] }) {
   const peak = Math.max(...series.map((x) => x.total));
   const step = Math.max(1, Math.ceil(peak / 4));
   return (
-    <section className="border-y py-6">
+    <section className="panel py-5">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <h2>{tr("消息趋势")}</h2>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -68,7 +68,7 @@ function Activity({ activity }: { activity: Summary["activity"] }) {
               >
                 <span
                   className={cn(
-                    "w-[56%] max-w-6 rounded-[4px] transition-colors",
+                    "w-[60%] max-w-6 rounded-t-[5px] rounded-b-[2px] transition-colors",
                     hover === i ? "bg-primary" : total ? "bg-primary/80" : "bg-border",
                   )}
                   style={{ height: Math.max(1.5, (total / (4 * step)) * 100) + "%" }}
@@ -153,10 +153,10 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
       <section className="metrics">
         {metrics.map(([label, v, Icon, color, route, period]) => (
           <a key={label} href={"/" + route} className="group grid row-span-2 grid-rows-subgrid gap-y-1">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
               <Icon className={color} size={17} />
               {label}
-              <ArrowUpRight className="size-3.5 opacity-0 group-hover:opacity-100" />
+              <ArrowUpRight className="ml-auto hidden size-3.5 opacity-60 group-hover:opacity-100 lg:block" />
             </div>
             <div className="flex flex-wrap items-baseline gap-x-2">
               <b className="text-3xl font-bold tracking-tight tabular-nums lg:text-[36px]">
@@ -168,7 +168,7 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
         ))}
       </section>
       <Activity activity={s.activity} />
-      <section className="pt-6">
+      <section className="panel mt-5 py-4">
         <div className="mb-2 flex items-center justify-between">
           <h2>{tr("最近待审")}</h2>
           <Button asChild variant="ghost" size="sm" className="text-primary">

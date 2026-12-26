@@ -7,7 +7,7 @@ export function ReviewIdentity({ item }: { item: Item }) {
   const { discord, group } = messageSource(item);
   const { actor } = item;
   return (
-    <span className="my-1 flex flex-wrap items-baseline gap-x-4 gap-y-0.5 text-[13px] text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+    <span className="my-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
       <span>
         {discord ? tr("频道") : tr("群")} ID <bdi>{group}</bdi>
       </span>

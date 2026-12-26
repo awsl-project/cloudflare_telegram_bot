@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export function Select({ className, ...props }: ComponentProps<"select">) {
@@ -9,7 +9,7 @@ export function Select({ className, ...props }: ComponentProps<"select">) {
         className="control block cursor-pointer appearance-none truncate pr-10 disabled:opacity-45 forced-colors:appearance-auto"
         {...props}
       />
-      <ChevronDown
+      <ChevronsUpDown
         aria-hidden
         className="pointer-events-none absolute inset-y-0 right-3 my-auto size-4 text-muted-foreground forced-colors:hidden"
       />

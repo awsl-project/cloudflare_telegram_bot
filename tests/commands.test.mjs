@@ -216,3 +216,42 @@ test("callback paths stay with the bot when reordered and require the matching i
     for (const token of tokens) assert.equal(await post(path(token), secret(token)), 200);
     assert.deepEqual(delivered, tokens);
 });
+
+test("confirmed Telegram reset keeps the enabled default menu and clears only this bot's known overrides", async (t) => {
+    const env = fixture({ DB: database(t), TELEGRAM_BOT_TOKENS: "1:test,2:test" });
+    env.config.groups = ["1", "2"].map(id => ({ platform: "telegram", id: "-" + id, bots: [id], flags: [] }));
+    await admin.request("/setup", { method: "POST" }, env);
+    const calls = [];
+    let failing;
+    t.mock.method(Telegram.prototype, "callApi", async function (method, args) {
+        assert.ok(this.token.startsWith("1:"));
+        calls.push({ method, ...args });
+        if (failing === method) throw Error("unavailable");
+        return true;
+    });
+    const old = await (await admin.request("/commands?bot=1", {}, env)).json();
+    const cmd = { command: "weather", enabled: true, description: "Weather", url: "https://example.org/", reply: "text", method: "GET" };
+    await admin.request("/commands?bot=1", { method: "PUT", body: JSON.stringify({
+        version: old.version, commands: [cmd, { ...cmd, command: "old", enabled: false }],
+    }) }, env);
+    assert.deepEqual(calls.map(c => c.method), ["setMyCommands"]);
+    const sync = async () => {
+        calls.length = 0;
+        return (await admin.request("/commands/sync?bot=1&reset=1", { method: "POST" }, env)).json();
+    };
+    assert.equal((await sync()).synced, true);
+    assert.equal(calls[0].method, "setMyCommands");
+    assert.deepEqual(calls[0].commands.map(c => c.command), ["start", "weather"]);
+    const cleared = calls.slice(1);
+    assert.ok(cleared.every(c => c.method === "deleteMyCommands"));
+    assert.ok(cleared.every(c => !c.scope.chat_id || c.scope.chat_id === -1));
+    for (const type of ["default", "all_group_chats", "all_private_chats", "all_chat_administrators", "chat", "chat_administrators"]) {
+        assert.deepEqual(cleared.filter(c => c.scope.type === type).map(c => c.language_code),
+            type === "default" ? ["zh", "en"] : ["", "zh", "en"]);
+    }
+    failing = "setMyCommands";
+    assert.equal((await sync()).synced, false);
+    assert.equal(calls.length, 1);
+    failing = "deleteMyCommands";
+    assert.equal((await sync()).synced, false);
+});

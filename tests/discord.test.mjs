@@ -310,3 +310,46 @@ test("Discord bots isolate menus, history, sync cursors and management on the sa
         assert.equal(rows[0].state === "deleted", key === otherKey);
     }
 });
+
+test("stale global Discord commands are disabled until a confirmed reset after guild replacement", async (t) => {
+    const env = fixture({ DB: database(t), DISCORD_BOT_TOKEN: "fixture", DISCORD_APPLICATION_ID: app,
+        DISCORD_CHANNELS: pair, DISCORD_ASK_CHANNELS: pair });
+    const disabledGuild = "110000000000000008";
+    env.config.groups.push({ platform: "discord", discordBot: bot, id: disabledGuild + ":" + channel, flags: [false, true, false, false] });
+    env.config.groups.push({ platform: "discord", discordBot: otherKey, id: pair, flags: [true, false, true, false] });
+    await admin.request("/setup", { method: "POST" }, env);
+    const { module: { respond } } = await runnerImport("./src/discord/commands.ts");
+    const command = { command: "weather", enabled: true, description: "Weather", url: "https://example.org/", reply: "text", method: "GET" };
+    env.DB.prepare("INSERT INTO discord_commands VALUES(?,?)").bind(bot, JSON.stringify({
+        commands: [command, { ...command, command: "off", enabled: false }], version: "v1",
+    })).run();
+    const base = "/api/v10/applications/" + app;
+    const writes = [];
+    let failGuild = false;
+    t.mock.method(globalThis, "fetch", async (url, init) => {
+        const endpoint = new URL(url);
+        assert.equal(endpoint.hostname, "discord.com");
+        const body = JSON.parse(init.body);
+        if (init.method === "PATCH") {
+            writes.push(body.content);
+            return Response.json({});
+        }
+        assert.equal(init.method, "PUT");
+        writes.push([endpoint.pathname, body.map(c => c.name)]);
+        if (failGuild) return Response.json({ message: "Forbidden", code: 50013 }, { status: 403 });
+        return Response.json([]);
+    });
+    for (const name of ["mo", "se"]) {
+        await respond(env, { type: 2, application_id: app, guild_id: guild, channel_id: channel,
+            token: "fixture", locale: "en-US", data: { type: 1, name } });
+    }
+    assert.deepEqual(writes.splice(0), ["This command is disabled.", "This command is disabled."]);
+    const sync = () => admin.request("/discord/sync?bot=" + bot + "&reset=1", { method: "POST" }, env);
+    const current = [base + "/guilds/" + guild + "/commands", ["ping", "weather", "ask"]];
+    failGuild = true;
+    assert.equal((await sync()).status, 502);
+    assert.deepEqual(writes.splice(0), [current]);
+    failGuild = false;
+    assert.equal((await sync()).status, 200);
+    assert.deepEqual(writes, [current, [base + "/guilds/" + disabledGuild + "/commands", []], [base + "/commands", []]]);
+});

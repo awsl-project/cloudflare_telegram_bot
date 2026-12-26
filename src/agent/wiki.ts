@@ -1,4 +1,5 @@
 import { syncTimes } from "../sync";
+import { discordServerKey } from "../../shared/groups";
 import type { Library, Settings } from "../../shared/admin";
 import type { Bindings } from "../type";
 
@@ -31,7 +32,7 @@ export async function publicRepo(env: Bindings, repo: string) {
 
 export function librariesFor(config: Settings, scope: string) {
     const discord = scope.startsWith("discord:");
-    const key = discord ? scope.slice(0, scope.lastIndexOf(":")) : "telegram:" + scope.split(":")[1];
+    const key = discord ? discordServerKey(scope) : "telegram:" + scope.split(":")[1];
     return config.libraries.filter(({ groups }) =>
         groups === "all" || groups.includes(key) || (discord && groups.includes(scope)),
     );

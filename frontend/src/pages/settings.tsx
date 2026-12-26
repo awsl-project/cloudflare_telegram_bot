@@ -381,12 +381,12 @@ export function Settings({
             <Language />
           </div>
           <ServiceLinks summary={s} />
-          <h2 className="mt-7 mb-2 px-1">{tr("消息保留")}</h2>
+          <h2 className="section-label">{tr("消息保留")}</h2>
           <div className="setting-group numeric-group">{numeric(0, 2)}</div>
-          <p className="mt-4 text-sm text-muted-foreground">
+          <p className="footnote">
             {tr("每 15 分钟清理一次。缩短保留范围会清除超限记录。")}
           </p>
-          <h2 className="mt-7 mb-2 px-1">{tr("审核推送")}</h2>
+          <h2 className="section-label">{tr("审核推送")}</h2>
           <div className="setting-group space-y-5 divide-y-0 py-5">
             {field("pushTitle", tr("待审通知标题"))}
             {field("pushBody", tr("通知正文"), 2)}

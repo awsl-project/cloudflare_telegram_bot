@@ -21,6 +21,7 @@ const blank: Command = {
 };
 
 type Props = {
+  discord: boolean;
   commands: Command[];
   index: number;
   busy: boolean;
@@ -66,7 +67,7 @@ function Picker<T extends string>({
   );
 }
 
-export function CommandEditor({ commands, index, busy, save, close }: Props) {
+export function CommandEditor({ discord, commands, index, busy, save, close }: Props) {
   const [draft, setDraft] = useState(commands[index] ?? blank);
   const [headers, setHeaders] = useState(JSON.stringify(draft.headers, null, 2) ?? "");
   const [body, setBody] = useState(JSON.stringify(draft.body, null, 2) ?? "");
@@ -103,9 +104,9 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
         if (!open && !busy) close();
       }}
     >
-      <SheetContent className="w-full gap-0 pt-[env(safe-area-inset-top)] max-sm:rounded-none sm:max-w-[470px]">
-        <SheetHeader className="border-b px-5 py-4 pr-14">
-          <SheetTitle className="text-xl">{index < 0 ? tr("新增命令") : tr("编辑命令")}</SheetTitle>
+      <SheetContent side="editor" showCloseButton={false}>
+        <SheetHeader className="items-center px-6 pt-5 pb-0 text-center">
+          <SheetTitle className="text-[17px]">{index < 0 ? tr("新增命令") : tr("编辑命令")}</SheetTitle>
           <SheetDescription>{tr("只填写可信的公开 HTTPS 地址，请勿在地址中放入密钥。")}</SheetDescription>
         </SheetHeader>
         <form
@@ -115,42 +116,44 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
             submit();
           }}
         >
-          <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 text-[15px] [&_input:not([type=checkbox])]:mt-2">
-            <label className="block">
-              {tr("命令名称")}
-              <Input
-                required
-                maxLength={32}
-                pattern={commandName.source}
-                placeholder="weather"
-                value={draft.command}
-                onChange={(e) =>
-                  setDraft({ ...draft, command: e.target.value.replace(/^\//, "").toLowerCase() })
-                }
-              />
-            </label>
-            <label className="block">
-              {tr("菜单描述")}
-              <Input
-                required
-                maxLength={256}
-                placeholder={tr("查询天气")}
-                value={draft.description}
-                onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-              />
-            </label>
-            <label className="block">
-              {tr("Webhook 地址")}
-              <Input
-                type="url"
-                required
-                maxLength={2048}
-                placeholder="https://example.com/api"
-                value={draft.url}
-                onChange={(e) => setDraft({ ...draft, url: e.target.value })}
-              />
-            </label>
-            <div className="divide-y border-y">
+          <div className="sheet-body space-y-4 text-[15px]" inert={busy}>
+            <div className="setting-group">
+              <label className="sheet-field">
+                {tr("命令名称")}
+                <Input
+                  required
+                  maxLength={32}
+                  pattern={commandName.source}
+                  placeholder="weather"
+                  value={draft.command}
+                  onChange={(e) =>
+                    setDraft({ ...draft, command: e.target.value.replace(/^\//, "").toLowerCase() })
+                  }
+                />
+              </label>
+              <label className="sheet-field">
+                {tr("菜单描述")}
+                <Input
+                  required
+                  maxLength={256}
+                  placeholder={tr("查询天气")}
+                  value={draft.description}
+                  onChange={(e) => setDraft({ ...draft, description: e.target.value })}
+                />
+              </label>
+              <label className="sheet-field">
+                {tr("Webhook 地址")}
+                <Input
+                  type="url"
+                  required
+                  maxLength={2048}
+                  placeholder="https://example.com/api"
+                  value={draft.url}
+                  onChange={(e) => setDraft({ ...draft, url: e.target.value })}
+                />
+              </label>
+            </div>
+            <div className="setting-group">
               <Picker
                 label={tr("请求方法")}
                 value={draft.method}
@@ -164,11 +167,11 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                 onChange={(reply) => setDraft({ ...draft, reply })}
               />
             </div>
-            <label className="block">
+            <label className="panel block py-4">
               JSONPath <span className="text-muted-foreground">{tr("（可选）")}</span>
               <Input
                 maxLength={256}
-                className="font-mono"
+                className="mt-2 font-mono"
                 placeholder="$.data[0].url"
                 value={draft.path}
                 onChange={(e) => setDraft({ ...draft, path: e.target.value.trim() })}
@@ -177,7 +180,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                 {tr("留空使用原文，$ 读取 JSON 根值。图片需返回 HTTPS 链接。")}
               </span>
             </label>
-            <details open={!!draft.headers || !!draft.body} className="border-y py-1">
+            <details open={!!draft.headers || !!draft.body} className="panel py-2">
               <summary className="cursor-pointer font-medium">{tr("自定义请求")}</summary>
               <p className="mt-2 text-xs leading-5 text-muted-foreground">
                 {tr("内容对管理员可见。请勿填写密钥、Cookie 或其他凭据。")}
@@ -212,7 +215,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                 </label>
               )}
             </details>
-            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
+            <label className="panel flex min-h-14 cursor-pointer items-center justify-between gap-4">
               <input
                 type="checkbox"
                 className="switch order-last"
@@ -222,7 +225,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
               />
               {tr("向 Webhook 传递命令参数（args）")}
             </label>
-            <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
+            <label className="panel flex min-h-14 cursor-pointer items-center justify-between gap-4">
               <input
                 type="checkbox"
                 className="switch order-last"
@@ -233,7 +236,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
               {tr("启用命令")}
             </label>
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-1 border-t p-3 max-sm:[&_button]:px-3 sm:gap-2 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+          <div className="sheet-actions max-sm:[&_button]:px-3">
             {index >= 0 && (
               <Confirm
                 title={tr("删除 /{0}？", commands[index].command)}
@@ -242,17 +245,23 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                 action={tr("删除")}
                 onConfirm={() => save(commands.filter((_, i) => i !== index))}
               >
-                <Button type="button" variant="ghost" className="mr-auto text-destructive" disabled={busy}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="mr-auto text-destructive"
+                  aria-label={tr("删除")}
+                  disabled={busy}
+                >
                   <Trash2 />
-                  {tr("删除")}
                 </Button>
               </Confirm>
             )}
-            <Button type="button" disabled={busy} variant="outline" onClick={() => close()}>
+            <Button type="button" disabled={busy} variant="secondary" onClick={() => close()}>
               {tr("取消")}
             </Button>
             <Button loading={busy} type="submit">
-              {busy ? tr("保存中…") : tr("保存并同步")}
+              {busy ? tr("保存中…") : discord ? tr("保存") : tr("保存并同步")}
             </Button>
           </div>
         </form>

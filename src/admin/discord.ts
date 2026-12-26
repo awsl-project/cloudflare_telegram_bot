@@ -1,7 +1,9 @@
 import { DiscordAPIError } from "@discordjs/rest";
 import { Routes } from "discord-api-types/v10";
 import { Hono } from "hono";
-import { discordId, discordMessageKey } from "../../shared/groups";
+import { textLimits } from "../../shared/admin";
+import { discordId, discordMessageKey, libraryKey } from "../../shared/groups";
+import { saveDiscordPrompt } from "../discord/prompts";
 import { askConflict, catalog } from "../commands/catalog";
 import { saveConfig } from "../config";
 import { enableServer, servers } from "../discord/servers";
@@ -11,6 +13,21 @@ import { discordChannels } from "../groups";
 import type { HonoCustomType } from "../type";
 
 export const discordAdmin = new Hono<HonoCustomType>();
+
+discordAdmin.put("/prompt", async (c) => {
+    const app = c.env.config.discord.find((a) => a.key === c.req.query("bot"));
+    if (!app) return c.notFound();
+    const input = await c.req.json<{ guild: string; instructions: string; version: string }>().catch(() => null);
+    if (!input || typeof input.guild !== "string" || !discordId.test(input.guild) ||
+        typeof input.instructions !== "string" || input.instructions.length > textLimits.instructions ||
+        typeof input.version !== "string") return c.text("Invalid server prompt", 400);
+    const server = app.key + ":" + input.guild;
+    if (!c.env.config.groups.some((g) => g.platform === "discord" && libraryKey(g) === server))
+        return c.notFound();
+    if (!await saveDiscordPrompt(c.env.DB, server, input.instructions, input.version))
+        return c.text("Server prompt changed", 409);
+    return c.json({ ok: true });
+});
 
 discordAdmin.get("/servers", async (c) => {
     const app = c.env.config.discord.find((a) => a.key === c.req.query("bot"));

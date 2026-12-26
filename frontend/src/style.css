@@ -25,18 +25,18 @@
   :root {
     color-scheme: light;
     --background: #fff;
-    --sidebar: #ebedf3;
+    --sidebar: #e9eaf0;
     --foreground: #1d1d1f;
     --subtle: #62626a;
-    --primary: #0066d6;
+    --primary: #0064d2;
     --segment: #fff;
     --glass: #ffffffd9;
-    --canvas: #f3f4f8;
+    --canvas: #f2f2f7;
     --panel: white;
     --on-primary: #fff;
     --destructive: #cf292e;
-    --input: #76768017;
-    --border: #e7e7eb;
+    --input: #76768014;
+    --border: #3c3c431f;
     --muted: #f1f2f6;
     --selected: #fff;
     --raised: 0 1px 5px #23234813, 0 0 0 0.5px #0001;
@@ -44,18 +44,18 @@
   .dark {
     color-scheme: dark;
     --background: #19191c;
-    --sidebar: #202023;
+    --sidebar: #19191c;
     --foreground: #f5f5f7;
     --subtle: #aaaab4;
     --primary: #54aaff;
     --segment: #58585d;
     --glass: #2c2c30e8;
-    --canvas: #171719;
-    --panel: #252528;
+    --canvas: #101012;
+    --panel: #1c1c1e;
     --on-primary: #071a2e;
     --destructive: #ff6961;
     --input: #a1a1ae24;
-    --border: #343439;
+    --border: #54545870;
     --muted: #2c2c31;
     --selected: #ffffff1c;
     --raised: 0 1px 6px #0002, 0 0 0 0.5px #ffffff30;
@@ -78,7 +78,7 @@
   input {
     -webkit-tap-highlight-color: transparent;
   }
-  :is(a, button, summary, input, textarea, [tabindex]):focus-visible {
+  :is(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
@@ -91,7 +91,7 @@
     stroke-width: 1.75;
   }
   h1 {
-    @apply text-[32px] leading-[1.17] font-bold tracking-[-.03em] sm:text-[36px];
+    @apply text-[29px] leading-[1.17] font-bold tracking-[-.03em] sm:text-[34px];
   }
   h2 {
     @apply text-[18px] font-semibold tracking-tight;
@@ -109,16 +109,17 @@
 @layer components {
   .sidebar {
     background: var(--sidebar);
+    border-right: 1px solid var(--border);
     padding-inline: 13px;
     padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
   }
   .nav-link {
-    @apply flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] text-foreground transition-[background-color] hover:bg-foreground/5;
+    @apply flex h-11 items-center gap-3 rounded-[11px] px-3 text-[15px] text-foreground transition-[background-color] hover:bg-foreground/5;
   }
   .app-icon {
     @apply grid size-6 shrink-0 place-items-center rounded-[7px] text-white;
     background-image: linear-gradient(#fff3, transparent 80%);
-    box-shadow: inset 0 0 0 0.5px #0001;
+    box-shadow: inset 0 1px 0 #fff4, inset 0 0 0 0.5px #0002, 0 1px 2px #0001;
   }
   .app-icon svg {
     @apply size-4 stroke-2;
@@ -165,7 +166,7 @@
     inset: 0 0 -10px;
     z-index: -1;
     pointer-events: none;
-    background: color-mix(in srgb, var(--background) 74%, transparent);
+    background: color-mix(in srgb, var(--canvas) 82%, transparent);
     backdrop-filter: blur(18px) saturate(150%);
     mask-image: linear-gradient(black 55%, transparent);
   }
@@ -218,7 +219,7 @@
     inset: auto 0 0;
     height: calc(94px + env(safe-area-inset-bottom));
     pointer-events: none;
-    background: linear-gradient(transparent, var(--background) 96%);
+    background: linear-gradient(transparent, var(--canvas) 96%);
     @apply lg:hidden;
   }
   .tab-bar > * {
@@ -255,13 +256,53 @@
     --bottom: env(safe-area-inset-bottom);
     padding-top: var(--top);
     scroll-padding-block: var(--top) var(--bottom);
-  }
-  .preferences {
     background: var(--canvas);
+    overscroll-behavior: contain;
+  }
+  .panel, .setting-group {
+    @apply min-w-0 rounded-[18px] px-4 sm:px-5;
+    background: var(--panel);
+    box-shadow: 0 1px 2px #00000006, 0 0 0 .5px #00000006;
   }
   .setting-group {
-    @apply divide-y rounded-2xl px-4 sm:px-5;
-    background: var(--panel);
+    @apply divide-y;
+  }
+  .section-label {
+    @apply mt-6 mb-2 px-3 text-sm font-semibold text-muted-foreground;
+  }
+  .footnote {
+    @apply mt-2 px-3 text-[13px] leading-5 text-muted-foreground;
+  }
+  .sheet-body {
+    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6;
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  .sheet-actions {
+    @apply flex shrink-0 flex-wrap items-center justify-end gap-2 border-t px-4 py-3 sm:px-6 sm:py-4;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+    background: var(--glass);
+  }
+  .sheet-title {
+    @apply flex shrink-0 items-center justify-center gap-2 px-14 py-5 text-center text-[17px] font-semibold;
+  }
+  .sheet-title svg {
+    @apply size-5;
+  }
+  .sheet-field {
+    @apply block min-w-0 py-3 text-[13px] font-medium text-muted-foreground;
+  }
+  .sheet-field .control {
+    @apply mt-1 block h-8 rounded-lg bg-transparent px-0 py-0 text-base text-foreground focus:border-transparent focus:ring-0;
+  }
+  .sheet-field:focus-within {
+    @apply text-primary;
+    box-shadow: 0 1.5px var(--primary);
+  }
+  .choice {
+    @apply grid size-[22px] shrink-0 place-items-center rounded-full border-[1.5px] border-foreground/25 text-transparent peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-disabled:opacity-50;
+  }
+  .choice svg {
+    @apply size-3.5 stroke-[3];
   }
   .field-row {
     @apply grid grid-cols-1 items-center gap-x-4 gap-y-2 py-3 text-sm font-medium sm:grid-cols-[10rem_minmax(0,1fr)];
@@ -275,13 +316,13 @@
     padding-bottom: calc(42px + var(--bottom));
   }
   .manage {
-    @apply max-w-[1060px];
+    @apply max-w-[990px];
   }
   .lead {
     @apply mt-2 mb-6 max-w-prose text-[15px] leading-6 text-muted-foreground;
   }
   .page-count {
-    @apply self-center text-xl font-medium tracking-normal text-muted-foreground tabular-nums;
+    @apply self-center text-base font-medium tracking-normal text-muted-foreground tabular-nums;
   }
   .numeric-group {
     @apply grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3;
@@ -302,16 +343,22 @@
     @apply col-span-2 col-start-2 row-start-1 grid grid-cols-subgrid items-center sm:row-span-2;
   }
   .metrics {
-    @apply grid grid-cols-2 gap-6 py-7 sm:grid-cols-4 sm:py-9;
+    @apply grid grid-cols-2 my-5 gap-3 sm:grid-cols-4 sm:gap-4;
   }
   .metrics a {
-    @apply min-w-0 transition-colors hover:text-primary;
+    @apply min-w-0 rounded-[18px] bg-[var(--panel)] p-4 transition-[color,background-color] hover:text-primary active:bg-primary/10 sm:p-5;
   }
   .record {
-    @apply border-b py-4 text-[15px] last:border-b-0;
+    @apply border-b bg-[var(--panel)] px-4 py-4 text-[15px] sm:px-5;
+  }
+  .record:not(.record + .record) {
+    @apply rounded-t-[18px];
+  }
+  .record:not(:has(+ .record)) {
+    @apply rounded-b-[18px] border-b-0;
   }
   .record.expanded {
-    @apply -mx-5 my-2 rounded-2xl border-0 bg-primary/5 px-5;
+    @apply relative z-[1] rounded-2xl ring-2 ring-primary/35;
   }
   .record-actions {
     @apply mt-4 flex flex-wrap justify-end gap-1 border-t pt-3;
@@ -324,7 +371,7 @@
   }
   .control,
   .editor {
-    @apply w-full min-w-0 rounded-xl border border-transparent bg-input px-3 py-2 text-base font-normal leading-6 transition-[background-color,box-shadow] placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/15 md:text-[15px];
+    @apply w-full min-w-0 rounded-[11px] border border-transparent bg-input px-3 py-2 text-base font-normal leading-6 transition-[background-color,box-shadow] placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-[3px] focus:ring-primary/15 md:text-[15px];
   }
   .control[aria-invalid="true"] {
     @apply border-destructive ring-destructive/15;
@@ -392,7 +439,7 @@
     @apply mt-1 block text-sm leading-[1.55] text-muted-foreground;
   }
   .switch {
-    @apply h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-foreground/20 p-0.5 transition-colors checked:bg-[#248a3d] dark:checked:bg-[#30d158];
+    @apply h-7 w-12 shrink-0 cursor-pointer appearance-none rounded-full bg-foreground/20 p-0.5 transition-colors checked:bg-[#2caf52] dark:checked:bg-[#30d158];
   }
   .switch::before {
     content: "";
@@ -414,15 +461,14 @@
   .wrap {
     padding-inline: 20px;
   }
-  .record.expanded {
-    margin-inline: -12px;
-    padding: 15px 12px;
+  .record {
+    padding: 14px 12px;
   }
   .record-actions button {
     padding-inline: 9px;
   }
   .action-menu [role="menuitemradio"],
-  .control,
+  .control:not(.sheet-field .control),
   summary {
     min-height: 44px;
   }
@@ -491,7 +537,7 @@
 }
 @layer components {
   .bot-row {
-    @apply flex min-h-[58px] items-center gap-3 py-3.5 hover:text-primary;
+    @apply flex min-h-[56px] items-center gap-3 py-3 transition-colors hover:text-primary;
   }
   .bot-row:active, .nav-link:active, .tab-bar a:active {
     background: color-mix(in srgb, var(--primary) 9%, transparent);

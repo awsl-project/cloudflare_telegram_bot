@@ -77,7 +77,7 @@ export function Devices({ summary: s, refresh }: Props) {
       </section>
       {enabled && s.bots.length > 0 && (
         <>
-          <h2 className="mt-7 mb-2">{tr("本机接收提醒的 Bot")}</h2>
+          <h2 className="section-label">{tr("本机接收提醒的 Bot")}</h2>
           <section className="setting-group">
             {s.bots.map((bot) => (
               <label key={bot.id} className="flex min-h-14 items-center justify-between gap-2">
@@ -101,7 +101,7 @@ export function Devices({ summary: s, refresh }: Props) {
           </section>
         </>
       )}
-      <h2 className="mt-9 mb-3">
+      <h2 className="section-label">
         {tr("已订阅设备")} <span className="ml-1 text-muted-foreground">{s.devices.length}</span>
       </h2>
       <div className="setting-group">

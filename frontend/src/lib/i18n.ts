@@ -134,6 +134,10 @@ const english: Record<string, string> = {
   "知识库已移除": "Library removed",
   "原频道授权": "Existing channel access",
   "资料来源": "Source",
+  "每 15 分钟同步，首次读取最近 100 条消息。": "Syncs every 15 minutes, starting with the latest 100 messages.",
+  "上下文仅在本频道共享。开启聊天记录后，回答会参考同步的消息。": "Context stays in this channel. When history is on, answers can use synced messages.",
+  "允许删除本频道消息，或从整个服务器移出、封禁成员。": "Allows deleting messages in this channel and kicking or banning members across the server.",
+  "不填写文档公开地址时，仅检索 GitHub Issues。": "Leave the public docs URL blank to search GitHub Issues only.",
   "编辑知识库": "Edit library",
   "搜索知识库或仓库": "Search libraries or repositories",
   "没有匹配的知识库": "No matching libraries",
@@ -242,7 +246,6 @@ const english: Record<string, string> = {
   文档目录: "Docs directory",
   留空使用仓库根目录: "Leave blank for the repository root",
   文档公开地址: "Public docs URL",
-  "留空仅检索 Issues": "Leave blank to search issues only",
   可用范围: "Access",
   暂无已配置的群组: "No groups configured",
   移除知识库: "Remove library",
@@ -272,7 +275,7 @@ const english: Record<string, string> = {
   "{0} 个服务器 · {1} 个频道": "Servers: {0} · Channels: {1}",
   "{0} 个频道已启用": "Enabled in {0} channels",
   "每个频道独立设置命令、聊天记录、AI 问答和手动管理。": "Configure commands, history, AI answers and manual actions per channel.",
-  "请先为至少一个频道开启斜杠命令。": "Enable slash commands in at least one channel first.",
+  "请先添加至少一个频道。": "Add a channel first.",
   复制地址: "Copy URL",
   回调地址已复制: "Endpoint URL copied",
   请手动复制回调地址: "Please copy the endpoint URL manually",
@@ -319,8 +322,6 @@ const english: Record<string, string> = {
   "确认对服务器 {0} 的成员 {1} 执行此操作？影响整个服务器。": "Apply this to member {1} in server {0}? This affects the entire server.",
   "操作成功": "Action completed",
   "操作失败，请核对目标 ID、频道设置和机器人权限。": "Check the target ID, channel settings and bot permissions.",
-  "同一个 Bot 在同一频道内共享 /ask 上下文。开启聊天记录后，问答也会参考每 15 分钟同步的消息，首次同步最近 100 条。手动管理允许管理员删除消息、踢人或封禁成员。":
-    "Each bot shares one /ask conversation per channel. With history enabled, answers also use chat synced every 15 minutes, starting with the latest 100 messages. Manual actions let admins delete messages, kick or ban members.",
   "保存后，将以下地址填入 Discord 开发者后台的 Interactions Endpoint URL。":
     "After saving, set Interactions Endpoint URL in the Discord Developer Portal to the address below.",
   "同步失败，请检查 Discord 应用、机器人权限和频道设置。":
@@ -380,8 +381,13 @@ const english: Record<string, string> = {
     "Saved, but the Telegram menu failed to sync. Try again.",
   命令管理: "Commands",
   "同步 Discord 斜杠命令？": "Sync Discord commands?",
-  "将覆盖此应用在已配置服务器上的全部服务器级命令，包括其他同应用命令。全局命令不受影响。":
-    "This replaces all server commands for this app on configured servers. Global commands are unchanged.",
+  "将覆盖本应用在所有已配置服务器的命令，停用命令的服务器会清空菜单。随后清空该应用的全局命令，影响所有服务器和私信。":
+    "Replace this app’s menus on all configured servers, clearing menus where commands are off. Then clear all global commands for this app, affecting every server and direct messages.",
+  "同步 Telegram 菜单？": "Sync the Telegram menu?",
+  "将用 /start 和已启用命令替换默认菜单，并清理当前 Bot 的私聊、群聊、管理员和已配置群的通用及中英文菜单覆盖。其他语言和成员专属菜单保留。":
+    "Replace the default menu with /start and enabled commands. Clear general, Chinese and English overrides for private chats, groups, admins and configured groups. Other languages and member-specific menus remain.",
+  "菜单未完全同步，请检查机器人权限并重试。": "Menu sync incomplete. Check bot permissions and retry.",
+  自定义: "Custom",
   确认同步: "Sync now",
   "已同步 Discord 命令": "Discord commands synced",
   "同步 Discord": "Sync Discord",
@@ -607,6 +613,11 @@ const english: Record<string, string> = {
   审核与答疑模型: "AI model",
   在系统设置中修改: "Change in Settings",
   答疑提示词: "Answer instructions",
+  中性助手: "Neutral assistant",
+  "每个服务器单独设置 /ask 提示词，同一服务器的各频道独立保留上下文。":
+    "Set /ask instructions for each server. Each channel keeps its own conversation.",
+  "留空使用中性助手。修改后本服务器的各频道会开始新会话，已同步的聊天记录保留。":
+    "Leave blank for a neutral assistant. Changes start a new conversation in each channel on this server. Synced messages are kept.",
   分类提示词: "Classification instructions",
   "分类只读取当前消息。答疑可参考同一话题的历史，使用成员显示名，按平台 ID 区分同名成员。":
     "Classification uses only the current message. Replies use display names and distinguish members by platform ID.",

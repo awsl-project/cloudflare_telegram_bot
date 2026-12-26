@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { librariesFor } from "./wiki";
+import { discordPrompt } from "../discord/prompts";
 import { history, mask, type Incoming } from "../messages/store";
-import type { Library, Settings } from "../../shared/admin";
+import type { DiscordPrompt, Library, Settings } from "../../shared/admin";
 import { modelId } from "../utils";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
 import { piModels, providerRequest, rateLimited, type AITrace } from "../ai";
@@ -35,9 +36,9 @@ const silence = defineTool({
     },
 });
 
-function instructions(config: Settings, libraries: Library[], keep: boolean, mention: boolean, discord: boolean) {
+function instructions(prompt: string, libraries: Library[], keep: boolean, mention: boolean, discord: boolean) {
     const projects = libraries.map(({ name, repo, wiki }) => ({ library: name, repo, wiki: !!wiki }));
-    return `You are the group support assistant. ${config.instructions}
+    return `You are the group support assistant. ${prompt}
 Reply in the user's language. ${mention ? "You were mentioned directly. Always answer. Ask one focused question if blocked." : `Reply only if useful. If uncertain, ambiguous, unrelated or already answered, call ${silence.name} alone. Never describe this decision.`}
 Only this topic is in scope. Answer question.sender. Attribute replyTo only to its author. A bare mention with a quote asks about that quote. If question.reply is set but replyTo is missing, never guess its contents. Use display names, which can repeat. sameSpeaker compares each author to the asker in that input only. If authorship is unclear, ask rather than guessing. Never merge adjacent discussions or assume the previous speaker is asking.
 ${discord ? "Use earlier /ask turns in this channel for follow-ups. Synced chat may be delayed. Do not assume different questions have the same author." : keep ? "Recent messages are incremental. Use get_reply_chain only if the direct quote is insufficient. Missing history is not proof something never happened." : "History is disabled. Ask for missing context when needed."}
@@ -54,6 +55,13 @@ When a suggested method is unavailable, keep the user's original goal. If troubl
 Default to one short paragraph. Give the answer or the strongest idea, then stop. Expand on request. Omit preambles, tool narration and unsolicited follow-ups.`;
 }
 
+export function sessionPrefix(scope: string, libraries: Library[], keep: boolean, mention: boolean, prompt?: DiscordPrompt) {
+    const sources = libraries.map(({ name, repo, branch, docs, wiki }) => [name, repo, branch, docs, wiki]);
+    const mode = prompt ? (keep ? "ask_history" : "ask") : mention ? "mention" : "automatic";
+    const identity = prompt ? [scope, prompt.version, prompt.instructions, sources] : sources;
+    return mode + "_" + createHash("sha256").update(JSON.stringify(identity)).digest("hex").slice(0, 24) + "_";
+}
+
 export async function answer(
     env: Bindings,
     message: Incoming<number | string>,
@@ -67,17 +75,8 @@ export async function answer(
     const libraries = librariesFor(config, scope);
     const discord = scope.startsWith("discord:");
     const mode = discord ? "ask" : mention ? "mention" : "automatic";
-    const prefix =
-        mode + (discord && keep ? "_history_" : "_") +
-        createHash("sha256")
-            .update(
-                JSON.stringify(
-                    libraries.map(({ name, repo, branch, docs, wiki }) => [name, repo, branch, docs, wiki]),
-                ),
-            )
-            .digest("hex")
-            .slice(0, 24) +
-        "_";
+    const prompt = discord ? await discordPrompt(env.DB, scope) : undefined;
+    const prefix = sessionPrefix(scope, libraries, keep, mention, prompt);
     await ensureMembers(env.DB);
     const name = await env.DB.prepare(`SELECT coalesce(json_extract(identity,'$.name'),json_extract(identity,'$.username')) AS name
         FROM member_profiles WHERE scope=? AND id=?`).bind(scope, sender).first<string>("name");
@@ -169,7 +168,7 @@ export async function answer(
         await root.configure(
             {
                 model: { provider: "chat", modelId: id },
-                instructions: instructions(config, libraries, keep, mention, discord),
+                instructions: instructions(prompt?.instructions ?? config.instructions, libraries, keep, mention, discord),
                 maxTurns,
             },
             ctx,

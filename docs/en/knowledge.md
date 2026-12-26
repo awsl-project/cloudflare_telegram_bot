@@ -28,6 +28,12 @@ In the Telegram bot’s **Default rules** or a group’s **Features**, enable me
 
 Customize `instructions` for responses and `classification` for deciding what counts as a question. Moderation and automatic replies share one classification when both apply. Suspected ads take priority. Model requests grow with message volume. See [data use and retention](moderation.md).
 
+## Discord server instructions
+
+Open **My Bots → Discord bot → Answer instructions** and select a server. Each app stores independent instructions per server. Leave the field blank for a neutral identity. Library grants are separate. Changing the instructions starts a new conversation per channel and retains synced messages in D1. Telegram keeps its existing bot rules and group overrides.
+
+To preserve legacy shared instructions, verify the intended server before upgrading. Bind `discord:<application ID>:<server ID>` as the first parameter of the [one-time migration](../../src/migrations/discord-prompt.sql). It copies nonempty instructions only to an explicitly assigned server and skips existing or reset prompts. Deployment does not run this migration automatically.
+
 ## Quotes and sources
 
 With history enabled, the assistant receives a direct quote separately from the question, even when the original falls outside the latest 20 messages. The model receives platform display names and a flag indicating whether the authors match. The platform IDs used for that comparison stay internal. The lookup excludes deleted or pruned messages and messages from other topics.

@@ -5,13 +5,13 @@ import type { Catalog } from "../../shared/commands";
 import { askConflict, catalog, replaceCatalog, validate } from "./catalog";
 import { botToken } from "../profiles";
 import { discordChannels } from "../groups";
-import { syncMenu } from "./telegram";
+import { resetMenu, syncMenu } from "./telegram";
 
 export const commands = new Hono<HonoCustomType>();
 
 commands.use("*", async (c, next) => {
     const id = c.req.query("bot") ?? "";
-    if (botToken(c.env, id) || (isDiscordBot(id) && discordChannels(c.env, id).some((g) => g.commands))) return next();
+    if (botToken(c.env, id) || (isDiscordBot(id) && discordChannels(c.env, id).length)) return next();
     return c.text("Unknown bot", 404);
 });
 
@@ -38,5 +38,6 @@ commands.put("/", async (c) => {
 commands.post("/sync", async (c) => {
     const token = botToken(c.env, c.req.query("bot")!);
     if (!token) return c.notFound();
-    return c.json({ synced: await syncMenu(c.env, token) });
+    const sync = c.req.query("reset") === "1" ? resetMenu : syncMenu;
+    return c.json({ synced: await sync(c.env, token) });
 });

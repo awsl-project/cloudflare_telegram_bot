@@ -53,6 +53,8 @@ Any member who can run a command can trigger the request. Use a trusted public s
 
 ## Saving and syncing
 
-Telegram saves the catalog in D1 and updates the menu immediately. `/start` lists enabled commands. Removing all custom commands leaves only `/start` on the menu. `/ping` still works. Discord requires an enabled command channel and a [manual server sync](bots.md).
+Telegram saves the catalog in D1 and updates the menu immediately. `/start` lists enabled commands. Removing all custom commands leaves only `/start` on the menu. `/ping` still works. Discord supports [manual server sync](bots.md) after a channel is configured.
+
+Confirming a manual sync adds `&reset=1`. Discord replaces menus for configured servers and then clears all global commands for the application. Telegram updates the default menu and removes general, Chinese and English overrides for private chats, groups, administrators and groups configured for this bot. Other languages, individual members and unconfigured chats retain their specific overrides. A failure may leave some scopes updated. Check permissions and retry. Ordinary saves, initialization and requests without this parameter skip the additional cleanup.
 
 For automation, read `GET /api/commands?bot=<id>` and PUT the current `version` and **complete** `commands` array to the same URL. Use a numeric Telegram bot ID or a key from `services.discordBots[].key` in `GET /api/summary`. Discord bot keys have the form `discord:<application ID>`. A 409 means the catalog changed. Reload before editing. If Telegram returns `synced: false`, the save succeeded. Retry with **Sync menu** or `POST /api/commands/sync?bot=<id>`. For Discord, use `POST /api/discord/sync?bot=<id>`. See [API authentication](development.md).

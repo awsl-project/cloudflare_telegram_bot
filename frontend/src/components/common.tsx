@@ -128,8 +128,8 @@ export function Status({ value }: { value?: string }) {
 }
 export function Empty({ text, icon: Icon = Inbox }: { text: string; icon?: LucideIcon }) {
   return (
-    <div className="grid place-items-center gap-3 py-14 text-sm text-muted-foreground">
-      <Icon className="size-8 opacity-60" strokeWidth={1.35} />
+    <div className="grid justify-items-center gap-3 px-4 py-12 text-center text-sm text-pretty text-muted-foreground">
+      <Icon className="size-11 rounded-2xl bg-foreground/5 p-2 text-muted-foreground" strokeWidth={1.35} />
       {text}
     </div>
   );

@@ -65,7 +65,7 @@ export function App() {
   const page: Page = Object.hasOwn(pages, key) ? (key as Page) : "overview";
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#19191c" : "#ffffff");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#101012" : "#f2f2f7");
   }, [dark]);
   useEffect(() => {
     document.title = (summary ? pages[page][0] : tr("群组管理")) + " · Bot Console";
@@ -199,9 +199,7 @@ export function App() {
             >
               <Brand className="gap-2 [&>img]:size-7 @max-[140px]:[&>span]:hidden" />
             </a>
-            {!collapsed && ["reviews", "messages", "verification"].includes(page) && (
-              <span className="hidden truncate text-sm font-semibold lg:block">{pages[page][0]}</span>
-            )}
+
           </div>
           <div ref={setTools} className="flex items-center gap-1 empty:hidden sm:gap-2" />
           <IconButton label={tr("刷新")} icon={RefreshCw} busy={loading} onClick={() => refresh(true)} />
@@ -240,10 +238,7 @@ export function App() {
           </SheetContent>
         </Sheet>
         <main
-          className={cn(
-            "workspace min-h-0 flex-1 overflow-auto",
-            ["settings", "bots", "devices", "libraries"].includes(page) && "preferences",
-          )}
+          className="workspace min-h-0 flex-1 overflow-auto"
         >
           {!summary.ready || (page === "settings" && id === "database") ? (
             <DatabaseSettings summary={summary} loading={loading} setup={setup} />

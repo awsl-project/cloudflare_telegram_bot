@@ -1,4 +1,4 @@
-import { Routes, type APIApplicationCommandInteraction as Interaction } from "discord-api-types/v10";
+import { Routes, type APIApplicationCommandInteraction as Interaction, type RESTPostAPIApplicationCommandsJSONBody } from "discord-api-types/v10";
 import { discordMessageKey } from "../../shared/groups";
 import { mask, topicKey } from "../messages/store";
 import { discord } from "./rest";
@@ -10,19 +10,19 @@ import { discordChannels } from "../groups";
 
 export type { Interaction };
 
-export async function syncDiscord(env: Bindings, bot: string) {
+export async function syncDiscord(env: Bindings, bot: string, reset = false) {
     const app = env.config.discord.find((app) => app.key === bot);
     if (!app?.id) return false;
     const channels = discordChannels(env, bot);
     const guilds = new Set(
         channels
-            .filter((c) => c.commands)
+            .filter((c) => reset || c.commands)
             .map((c) => c.id.split(":")[0]),
     );
     if (!guilds.size) return false;
     const { commands } = await catalog(env, bot);
     if (channels.some((c) => c.commands && c.ask) && askConflict(commands)) return false;
-    const menu = [
+    const menu: RESTPostAPIApplicationCommandsJSONBody[] = [
         {
             name: "ping",
             description: "Check bot status",
@@ -36,7 +36,7 @@ export async function syncDiscord(env: Bindings, bot: string) {
                 options: c.passArgs
                     ? [
                           {
-                              type: 3,
+                              type: 3 as const,
                               name: "args",
                               description: "Command arguments",
                               description_localizations: { "zh-CN": "命令参数", "zh-TW": "命令參數" },
@@ -47,15 +47,17 @@ export async function syncDiscord(env: Bindings, bot: string) {
     ];
     const rest = discord(app.token);
     for (const guild of guilds) {
-        const ask = channels.some((c) => c.commands && c.ask && c.id.startsWith(guild + ":"));
-        const body = ask ? [...menu, {
+        const enabled = channels.filter((c) => c.commands && c.id.startsWith(guild + ":"));
+        const body = enabled.length ? [...menu] : [];
+        if (enabled.some((c) => c.ask)) body.push({
             name: "ask",
             description: "Ask a question using this channel's knowledge base",
             description_localizations: { "zh-CN": "向此频道的知识库提问" },
             options: [{ type: 3, name: "question", description: "Question", required: true, max_length: 2000 }],
-        }] : menu;
+        });
         await rest.put(Routes.applicationGuildCommands(app.id, guild), { body });
     }
+    if (reset) await rest.put(Routes.applicationCommands(app.id), { body: [] });
     return true;
 }
 

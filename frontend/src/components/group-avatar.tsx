@@ -68,7 +68,7 @@ export function GroupAvatar({ group, size = 28 }: { group: string; size?: number
   return (
     <svg
       aria-hidden="true"
-      className="shrink-0 rounded-full"
+      className="shrink-0 rounded-full outline-1 -outline-offset-1 outline-black/5 dark:outline-white/10"
       width={size}
       height={size}
       viewBox="0 0 64 64"

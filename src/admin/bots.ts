@@ -139,7 +139,7 @@ bots.get("/status", async (c) => {
 });
 
 bots.post("/discord/sync", async (c) => {
-    const synced = await syncDiscord(c.env, c.req.query("bot") ?? "").catch(() => false);
+    const synced = await syncDiscord(c.env, c.req.query("bot") ?? "", c.req.query("reset") === "1").catch(() => false);
     return c.json({ synced }, synced ? 200 : 502);
 });
 

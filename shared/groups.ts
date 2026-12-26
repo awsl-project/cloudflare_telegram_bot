@@ -31,8 +31,9 @@ export const isDiscordBot = (key: string) => /^discord:[0-9]{16,20}$/.test(key);
 export const groupKey = ({ platform, id, discordBot }: Group) => (discordBot ?? platform) + ":" + id;
 export const belongsToDiscord = (g: Group, key: string) =>
   g.platform === "discord" && g.discordBot === key;
+export const discordServerKey = (scope: string) => scope.slice(0, scope.lastIndexOf(":"));
 export const libraryKey = (g: Group) =>
-  g.platform === "discord" ? g.discordBot + ":" + g.id.split(":")[0] : groupKey(g);
+  g.platform === "discord" ? discordServerKey(groupKey(g)) : groupKey(g);
 
 export function libraryTargets(groups: Group[], translate: (s: string) => string) {
   const result = new Map<string, { key: string; name: string; group: Group; count: number }>();

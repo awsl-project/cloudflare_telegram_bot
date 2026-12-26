@@ -8,6 +8,7 @@ import {
   RefreshCw,
   type LucideIcon,
   KeyRound,
+  MessageSquareText,
   Plus,
   ChevronLeft,
   ChevronRight,
@@ -17,7 +18,13 @@ import {
   UsersRound,
 } from "lucide-react";
 import { toast } from "sonner";
-import { enabledFeatures, type BotProfile, type Summary } from "../../../shared/admin";
+import {
+  enabledFeatures,
+  textLimits,
+  type BotProfile,
+  type DiscordPrompt,
+  type Summary,
+} from "../../../shared/admin";
 import {
   belongsToDiscord,
   discordCommandsEnabled,
@@ -30,6 +37,7 @@ import { api } from "@/lib/api";
 import { Empty, Loading, useTask } from "@/components/common";
 import { GroupAvatar } from "@/components/group-avatar";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Groups } from "./groups";
 import { Connection, Settings } from "./settings";
 
@@ -112,6 +120,90 @@ function Grants({ bot, summary, refresh }: Pick<Props, "summary" | "refresh"> & 
   );
 }
 
+function ServerPrompt({
+  server,
+  summary,
+  refresh,
+}: Pick<Props, "summary" | "refresh"> & {
+  server: ReturnType<typeof libraryTargets>[number];
+}) {
+  const current = summary.discordPrompts?.[server.key];
+  const [draft, setDraft] = useState<DiscordPrompt>();
+  const { busy, run } = useTask();
+  const fallback = tr("中性助手");
+  return (
+    <Sheet
+      open={!!draft}
+      onOpenChange={(open) => {
+        if (!busy) setDraft(open ? (current ?? { instructions: "", version: "" }) : undefined);
+      }}
+    >
+      <SheetTrigger asChild>
+        <button className="bot-row w-full text-left">
+          <GroupAvatar group={server.key} size={36} />
+          <span className="min-w-0 flex-1">
+            <b className="block truncate">{server.name}</b>
+            <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+              <span className="break-all">{server.group.id.split(":")[0]}</span>
+              <span>{tr("{0} 个频道", server.count)}</span>
+            </span>
+          </span>
+          <span className="text-sm text-muted-foreground">
+            {current?.instructions ? tr("自定义") : fallback}
+          </span>
+          <ChevronRight />
+        </button>
+      </SheetTrigger>
+      {draft && (
+        <SheetContent side="editor" showCloseButton={false} aria-describedby={undefined}>
+          <SheetTitle className="sheet-title">
+            <span className="truncate">{server.name} · /ask</span>
+          </SheetTitle>
+          <div className="sheet-body pt-0">
+            <label className="panel block py-4 text-sm font-medium">
+              {tr("答疑提示词")}
+              <textarea
+                className="editor"
+                rows={7}
+                maxLength={textLimits.instructions}
+                placeholder={fallback}
+                value={draft.instructions}
+                disabled={busy}
+                onChange={(e) => setDraft({ ...draft, instructions: e.target.value })}
+              />
+            </label>
+            <p className="footnote">
+              {tr("留空使用中性助手。修改后本服务器的各频道会开始新会话，已同步的聊天记录保留。")}
+            </p>
+          </div>
+          <div className="sheet-actions">
+            <Button variant="secondary" disabled={busy} onClick={() => setDraft(undefined)}>
+              {tr("取消")}
+            </Button>
+            <Button
+              loading={busy}
+              disabled={draft.instructions.trim() === (current?.instructions ?? "")}
+              onClick={() =>
+                run(async () => {
+                  await api("discord/prompt?bot=" + server.group.discordBot, "PUT", {
+                    guild: server.group.id.split(":")[0],
+                    ...draft,
+                  });
+                  await refresh();
+                  setDraft(undefined);
+                  toast.success(tr("设置已保存"));
+                })
+              }
+            >
+              {tr("保存")}
+            </Button>
+          </div>
+        </SheetContent>
+      )}
+    </Sheet>
+  );
+}
+
 export function Bots({ summary, id, section, chat, refresh, tools, version }: Props) {
   const { bots, groups } = summary;
   const { discordBots } = summary.services;
@@ -129,7 +221,7 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
             <a key={bot.id} className="bot-row" href={"/bots/" + bot.id}>
               <GroupAvatar group={bot.id} size={44} />
               <span className="min-w-0 flex-1">
-                <b className="block truncate">{bot.name}</b>
+                <b className="block truncate font-semibold">{bot.name}</b>
                 <span className="block truncate text-sm text-muted-foreground">
                   Telegram · {bot.username ? "@" + bot.username : "ID " + bot.id}
                 </span>
@@ -199,14 +291,14 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
         {section === "groups" ? (
           <Groups discordBot={id} summary={summary} refresh={refresh} />
         ) : section === "commands" ? (
-          commands ? (
+          channels.length ? (
             <Suspense fallback={<Loading />}>
               <Commands key={version} id={id} />
             </Suspense>
           ) : (
             <>
               <h1>{tr("命令管理")}</h1>
-              <p className="lead">{tr("请先为至少一个频道开启斜杠命令。")}</p>
+              <p className="lead">{tr("请先添加至少一个频道。")}</p>
               <Button asChild>
                 <a href={"/bots/" + id + "/groups"}>{tr("管理频道")}</a>
               </Button>
@@ -214,6 +306,17 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
           )
         ) : section === "status" ? (
           <DiscordConnection bot={id} />
+        ) : section === "prompts" ? (
+          <>
+            <h1>{tr("答疑提示词")}</h1>
+            <p className="lead">{tr("每个服务器单独设置 /ask 提示词，同一服务器的各频道独立保留上下文。")}</p>
+            <div className="setting-group">
+              {servers.map((server) => (
+                <ServerPrompt key={server.key} server={server} summary={summary} refresh={refresh} />
+              ))}
+              {!servers.length && <Empty icon={Hash} text={tr("还没有配置频道")} />}
+            </div>
+          </>
         ) : section === "libraries" ? (
           <>
             <h1>{tr("知识库")}</h1>
@@ -265,7 +368,10 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
               ],
               [
                 tr("AI 问答 /ask"),
-                [["libraries", tr("知识库"), BookOpen, "bg-orange-500", libraries.length + tr(" 个库")]],
+                [
+                  ["prompts", tr("答疑提示词"), MessageSquareText, "bg-teal-500", ""],
+                  ["libraries", tr("知识库"), BookOpen, "bg-orange-500", libraries.length + tr(" 个库")],
+                ],
               ],
               [tr("运行"), [["status", tr("连接状态"), Radio, "bg-indigo-500", "Interactions"]]],
             ]}
@@ -363,7 +469,7 @@ function BotHome({
 }) {
   return (
     <>
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4 px-1 py-2">
         <GroupAvatar group={id} size={68} />
         <div className="min-w-0">
           <h1 className="truncate">{name}</h1>
@@ -372,7 +478,7 @@ function BotHome({
       </div>
       {entries.map(([title, rows]) => (
         <section key={title}>
-          <h2 className="mt-7 mb-2 px-3 text-sm text-muted-foreground">{title}</h2>
+          <h2 className="section-label">{title}</h2>
           <div className="setting-group">
             {rows.map(([path, label, Icon, color, note]) => (
               <a key={path} className="bot-row" href={"/bots/" + id + "/" + path}>

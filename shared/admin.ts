@@ -33,6 +33,8 @@ export const textLimits = {
 export type Settings = Record<keyof typeof settingLimits, number> &
   Record<keyof typeof textLimits, string> & { libraries: Library[] };
 
+export type DiscordPrompt = { instructions: string; version: string };
+
 export type Summary = {
   ready: boolean;
   database: "empty" | "migration" | "ready";
@@ -48,6 +50,7 @@ export type Summary = {
   };
   pushKey?: string;
   bots: BotProfile[];
+  discordPrompts: Record<string, DiscordPrompt>;
   accessEmail?: string;
   stats: { pending: number; removed: number; total: number; verifying: number };
   activity: { hour: number; total: number }[];

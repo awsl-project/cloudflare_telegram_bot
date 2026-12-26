@@ -53,6 +53,8 @@
 
 ## 保存与同步
 
-Telegram 保存到 D1 后立即更新菜单。`/start` 列出已启用命令。删除所有自定义命令后菜单只保留 `/start`，仍能使用 `/ping`。Discord 需要先启用频道命令，再[手动同步服务器菜单](bots.md)。
+Telegram 保存到 D1 后立即更新菜单。`/start` 列出已启用命令。删除所有自定义命令后菜单只保留 `/start`，仍能使用 `/ping`。Discord 在配置频道后可[手动同步服务器菜单](bots.md)。
+
+控制台确认手动同步时会附加 `&reset=1`。Discord 会替换已配置的服务器菜单，然后清空该应用的全部全局命令。Telegram 先更新默认菜单，再移除通用、中文和英文的私聊、群聊、管理员及本 Bot 已配置群的菜单覆盖。其他语言、指定成员和未配置聊天的专属菜单保留。清理失败时可能已有部分范围更新，检查权限后可重试。普通保存、初始化和未带该参数的同步请求不执行额外清理。
 
 自动化管理时先读取 `GET /api/commands?bot=<id>`，再向同一地址 PUT 当前 `version` 和**完整的** `commands` 数组。ID 填 Telegram Bot 数字 ID 或 `GET /api/summary` 返回的 `services.discordBots[].key`。Discord Bot 的标识统一为 `discord:<应用 ID>`。返回 409 表示配置已变化，请重新读取。Telegram 返回 `synced: false` 表示保存成功但同步失败，可点击「同步菜单」或调用 `POST /api/commands/sync?bot=<id>`。Discord 使用 `POST /api/discord/sync?bot=<id>`。参见[接口认证](development.md)。

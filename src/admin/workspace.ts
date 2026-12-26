@@ -47,7 +47,7 @@ workspace.get("/summary", async (c) => {
         db.prepare(`SELECT sent/3600 AS hour,count(*) AS total FROM messages
             WHERE sent>unixepoch()-86400 AND body IS NOT NULL GROUP BY hour ORDER BY hour`),
         db.prepare("SELECT id,device,created,json_extract(data,'$.muted') AS muted FROM subscriptions ORDER BY created DESC"),
-        db.prepare("SELECT id,value FROM settings WHERE id IN (3,4)"),
+        db.prepare("SELECT id,value FROM settings WHERE id IN (3,4,10)"),
     ]);
     const stored = (id: number) => JSON.parse(String(names.results.find(row => row.id === id)?.value ?? "{}"));
     const aliases = stored(3);
@@ -61,6 +61,7 @@ workspace.get("/summary", async (c) => {
     return c.json({
         ...config,
         bots,
+        discordPrompts: stored(10),
         stats: stats.results[0],
         activity: activity.results,
         devices: devices.results.map(d => ({ ...d, muted: JSON.parse(String(d.muted ?? "{}")) })),

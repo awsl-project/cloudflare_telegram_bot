@@ -45,6 +45,6 @@ Each channel starts with only slash commands enabled.
 
 Discord has no content review. History sync never triggers models, commands or notifications. Turning it off stops fetching. [Retention settings](moderation.md) still apply.
 
-**Before replacing an existing bot**, inventory its commands and stop its old handler at cutover. Sync replaces the complete server command list for the application on each configured command server. Existing global commands remain. Remove obsolete global entries separately if needed.
+**Before replacing an existing bot**, inventory its commands and stop its old handler at cutover. Confirming sync in the console replaces this app’s commands on configured servers. Configured servers with no enabled command channels get an empty menu. After all server writes succeed, sync clears the app’s global commands across all servers and direct messages.
 
 [Configure custom commands](commands.md) · [Review messages](moderation.md)

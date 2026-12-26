@@ -42,43 +42,33 @@ export function Commands({ id }: { id: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>{tr("命令管理")}</h1>
         <div className="flex flex-wrap gap-2 max-sm:[&_button]:flex-1 max-sm:w-full">
-          {discord && (
-            <Confirm
-              title={tr("同步 Discord 斜杠命令？")}
-              description={tr(
-                "将覆盖此应用在已配置服务器上的全部服务器级命令，包括其他同应用命令。全局命令不受影响。",
-              )}
-              action={tr("确认同步")}
-              onConfirm={() =>
-                run(async () => {
-                  await api("discord/sync?bot=" + id, "POST");
-                  toast.success(tr("已同步 Discord 命令"));
-                })
-              }
-            >
-              <Button variant="outline" disabled={busy}>
-                <RefreshCw />
-                {tr("同步 Discord")}
-              </Button>
-            </Confirm>
-          )}
-          {!discord && (
-            <Button
-              variant="outline"
-              loading={pending === "sync"}
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  const { synced } = await api<{ synced: boolean }>("commands/sync?bot=" + id, "POST");
-                  if (!synced) throw new Error(tr("未能同步菜单，请检查机器人配置"));
-                  toast.success(tr("Telegram 菜单已同步"));
-                }, "sync")
-              }
-            >
+          <Confirm
+            danger
+            title={discord ? tr("同步 Discord 斜杠命令？") : tr("同步 Telegram 菜单？")}
+            description={
+              discord
+                ? tr(
+                    "将覆盖本应用在所有已配置服务器的命令，停用命令的服务器会清空菜单。随后清空该应用的全局命令，影响所有服务器和私信。",
+                  )
+                : tr(
+                    "将用 /start 和已启用命令替换默认菜单，并清理当前 Bot 的私聊、群聊、管理员和已配置群的通用及中英文菜单覆盖。其他语言和成员专属菜单保留。",
+                  )
+            }
+            action={tr("确认同步")}
+            onConfirm={() =>
+              run(async () => {
+                const path = discord ? "discord/sync" : "commands/sync";
+                const { synced } = await api<{ synced: boolean }>(path + "?bot=" + id + "&reset=1", "POST");
+                if (!synced) throw new Error(tr("菜单未完全同步，请检查机器人权限并重试。"));
+                toast.success(discord ? tr("已同步 Discord 命令") : tr("Telegram 菜单已同步"));
+              }, "sync")
+            }
+          >
+            <Button variant="outline" disabled={busy} loading={pending === "sync"}>
               <RefreshCw />
-              {tr("同步菜单")}
+              {discord ? tr("同步 Discord") : tr("同步菜单")}
             </Button>
-          )}
+          </Confirm>
           <Button disabled={busy || commands.length >= maxCommands} onClick={() => setIndex(-1)}>
             <Plus />
             {tr("新增命令")}
@@ -103,9 +93,9 @@ export function Commands({ id }: { id: string }) {
               key={c.command}
               onClick={() => setIndex(i)}
               disabled={busy}
-              className="group flex w-full items-center gap-3 py-4 text-left hover:text-primary sm:gap-4"
+              className="bot-row group w-full text-left sm:gap-4"
             >
-              <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+              <span className="app-icon size-9 rounded-[10px] bg-violet-500">
                 <Icon size={18} />
               </span>
               <span className="min-w-0 flex-1">
@@ -136,13 +126,14 @@ export function Commands({ id }: { id: string }) {
           );
         })}
       </div>
-      <p className="mt-6 text-sm text-muted-foreground">
+      <p className="footnote">
         {discord
           ? tr("保存后请手动同步 Discord 菜单。")
           : tr("系统保留 /start 和 /ping。保存后仅同步当前 Bot 的菜单。")}
       </p>
       {index !== null && (
         <CommandEditor
+          discord={discord}
           commands={commands}
           index={index}
           busy={busy}

@@ -39,7 +39,7 @@ function Option({
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
       />
-      <span className="grid size-5 shrink-0 place-items-center rounded-full border border-muted-foreground text-transparent peer-checked:border-primary peer-checked:bg-primary peer-checked:text-primary-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-disabled:opacity-50">
+      <span className="choice">
         <Check size={14} strokeWidth={3} />
       </span>
       <span className="min-w-0 text-sm font-medium break-words peer-disabled:text-muted-foreground">

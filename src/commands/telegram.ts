@@ -2,7 +2,7 @@ import { chinese } from "../language";
 import { Telegram, type Telegraf } from "telegraf";
 import { commandName, type Catalog } from "../../shared/commands";
 import type { Bindings } from "../type";
-import { botId } from "../profiles";
+import { botId, telegramGroups } from "../profiles";
 import { catalog } from "./catalog";
 import { invoke } from "./webhook";
 
@@ -18,6 +18,28 @@ function registry({ commands }: Catalog, zh=true) {
 export async function syncMenu(env: Bindings, token: string, current?: Catalog) {
     const { entries } = registry(current ?? (await catalog(env, botId(token))));
     return new Telegram(token).setMyCommands(entries).catch(() => false);
+}
+
+export async function resetMenu(env: Bindings, token: string) {
+    if (!await syncMenu(env, token)) return false;
+    const client = new Telegram(token);
+    const scopes = [
+        { type: "default" },
+        { type: "all_private_chats" },
+        { type: "all_group_chats" },
+        { type: "all_chat_administrators" },
+        ...telegramGroups(env, botId(token)).flatMap(({ id }) => [
+            { type: "chat", chat_id: Number(id) },
+            { type: "chat_administrators", chat_id: Number(id) },
+        ] as const),
+    ] as const;
+    for (const scope of scopes) {
+        for (const language_code of ["", "zh", "en"]) {
+            if (scope.type === "default" && !language_code) continue;
+            if (!await client.deleteMyCommands({ scope, language_code }).catch(() => false)) return false;
+        }
+    }
+    return true;
 }
 
 export function registerCommands(bot: Telegraf, env: Bindings) {
