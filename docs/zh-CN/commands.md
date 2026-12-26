@@ -55,7 +55,7 @@
 
 Telegram 保存到 D1 后立即更新菜单。`/start` 列出已启用命令。删除所有自定义命令后菜单只保留 `/start`，仍能使用 `/ping`。Discord 保存后[每个 Bot 手动同步一次](bots.md)，无需逐个服务器操作。没有配置频道也可以同步私聊菜单。
 
-控制台确认手动同步时会附加 `&reset=1`。Discord 先逐一替换并核对所有已配置服务器的菜单，任一服务器失败则保留原全局菜单。全部成功后，将全局菜单替换成 `/ping` 和已启用的自定义命令（不含 `/ask`），范围限定为[与 Bot 的私聊](https://docs.discord.com/developers/interactions/application-commands#interaction-contexts)（`contexts: [1]`）。系统回读命令名、类型和私聊范围后才提示成功。旧全局命令不再出现在服务器。调用 API 时省略 `reset=1` 只会同步已启用命令的服务器。
+控制台确认同步时附加 `&reset=1`。Discord 将 `/ping` 和已启用的自定义命令发布到[服务器和 Bot 私聊](https://docs.discord.com/developers/interactions/application-commands#interaction-contexts)（`contexts: [0, 1]`）。`/ask` 仅限服务器（`[0]`），启用了 AI 问答的频道才能调用内置答疑。Worker 先回读全局命令的名称、类型和范围，再清空已配置服务器的独立菜单并逐一验证。未配置服务器的独立菜单保持原样。API 请求省略 `reset=1` 时仅更新全局命令，不清理服务器菜单。
 
 Telegram 先更新默认菜单，再移除通用、中文和英文的私聊、群聊、管理员及本 Bot 已配置群的菜单覆盖。其他语言、指定成员和未配置聊天的专属菜单保留。清理失败时可能已有部分范围更新，检查权限后可重试。普通保存、初始化和未带该参数的同步请求不执行额外清理。
 

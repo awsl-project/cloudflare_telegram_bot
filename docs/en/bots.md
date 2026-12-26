@@ -45,6 +45,8 @@ Each channel starts with only slash commands enabled.
 
 Discord has no content review. History sync never triggers models, commands or notifications. Turning it off stops fetching. [Retention settings](moderation.md) still apply.
 
-**Before replacing an existing bot**, inventory its commands and stop its old handler at cutover. Confirming sync in the console replaces this app’s commands on configured servers. Configured servers with no enabled command channels get an empty menu. After verifying the server menus, sync replaces the global list with commands restricted to direct messages with the bot. Anyone who can DM the bot can run `/ping` and enabled custom commands except `/ask`. Check the webhooks before syncing. AI answers remain limited to enabled server channels.
+Private text channels work too. Grant the bot View Channel and Send Messages there, then select the server again or add the channel individually. Global commands may appear in channels that are disabled. The Worker still checks channel settings before execution.
+
+**Before replacing an existing bot**, inventory its commands and stop the old handler at cutover. Confirming sync publishes one global menu for every server where the app is installed and clears old menus on configured servers. Anyone who can DM the bot can run `/ping` and enabled custom commands except `/ask`. Check webhook permissions before syncing.
 
 [Configure custom commands](commands.md) · [Review messages](moderation.md)

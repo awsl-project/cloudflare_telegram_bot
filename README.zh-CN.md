@@ -26,7 +26,7 @@ flowchart LR
 ## 快速开始
 
 1. 用 Node.js 26 和 pnpm 安装依赖，按[部署指南](docs/zh-CN/deploy.md)绑定 D1 和 `AGENT`，运行 `pnpm run deploy`。设置 `ENCRYPTION_KEY` 和 `ADMIN_SECRET`，登录控制台并初始化。
-2. 在「我的 Bot」[添加机器人](docs/zh-CN/bots.md)。Telegram 点击「初始化机器人」。Discord 填写交互回调地址，启用测试频道的斜杠命令并同步菜单。一次同步会[替换已配置服务器和 Bot 私聊的菜单](docs/zh-CN/commands.md)。
+2. 在「我的 Bot」[添加机器人](docs/zh-CN/bots.md)。Telegram 点击「初始化机器人」。Discord 填写交互回调地址，启用测试频道的斜杠命令并同步菜单。一次同步会[发布全局菜单并移除服务器的重复命令](docs/zh-CN/commands.md)。
 3. 在 Bot 私聊或已启用的 Discord 频道发送 `/ping`，收到 `pong` 即可。此时无需配置 AI。
 
 需要答疑时，在「系统设置」配置模型，再到「共享知识库」[分配资料](docs/zh-CN/knowledge.md)。Telegram 可开启 @ 答疑和[消息审核](docs/zh-CN/moderation.md)，Discord 在频道内使用 `/ask`。

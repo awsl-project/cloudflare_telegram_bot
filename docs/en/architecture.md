@@ -27,7 +27,7 @@ flowchart TD
 ```
 
 - **Telegram** sends updates to a [webhook](../../src/telegram.ts) for each bot. The Worker checks the path and a separate secret header, then routes messages by chat and topic. Commands run directly. Group rules determine which messages go to the agent for review, mention replies or automatic answers. Suspected spam enters the review queue and can trigger Web Push notifications.
-- **Discord** apps share the [interaction endpoint](../../src/discord/interactions.ts) at `/webhook/discord`. The Worker selects a public key by application ID, verifies the Ed25519 signature, checks the server and channel or the bot DM context, acknowledges the interaction and posts the result via REST. Only server channels can use AI via `/ask`. Bot DMs use a separate global command menu. Ordinary messages and mentions trigger neither replies nor content review.
+- **Discord** apps share the [interaction endpoint](../../src/discord/interactions.ts) at `/webhook/discord`. The Worker selects a public key by application ID, verifies the Ed25519 signature, checks the server and channel or the bot DM context, acknowledges the interaction and posts the result via REST. Only server channels can use AI via `/ask`. Servers and bot DMs share one global command list with per-command contexts. Ordinary messages and mentions trigger neither replies nor content review.
 - **The console** connects the [React frontend](../../frontend/src) to the [admin API](../../src/admin) using an admin secret or Cloudflare Access. Each bot has its own [commands](../../src/commands). The model cannot invoke custom webhooks or perform admin actions.
 
 ## What communities share

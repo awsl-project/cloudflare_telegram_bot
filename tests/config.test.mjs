@@ -325,39 +325,3 @@ test("libraries can be unassigned or granted to a Telegram group and a Discord s
     assert.equal((await change(legacy.DISCORD_CHANNELS, { remove: "yes" })).status, 200);
     assert.equal((await change(server + ":" + other, { remove: "yes" })).status, 409);
 });
-
-test("one-time Discord migration includes permitted locked channels without turning on private history", async t => {
-    const { module: { migrateGlobal } } = await runnerImport("./src/migrations/discord-global.ts");
-    const { DB, load, legacy } = await workspace(t);
-    const env = await load();
-    const app = env.config.discord[0];
-    const [server, channel] = legacy.DISCORD_CHANNELS.split(":");
-    const menu = await (await admin.request("/commands?bot=" + app.key, {}, env)).json();
-    const job = { bot: app.key, guilds: [server], revision: env.revision, version: menu.version, state: "pending", expires: Date.now()/1000+600 };
-    DB.prepare("INSERT INTO settings VALUES(11,?)").bind(JSON.stringify(job)).run();
-    const registered = new Map();
-    const api = t.mock.method(globalThis, "fetch", async (url, init) => {
-        const path = new URL(url).pathname;
-        if (path.endsWith("/users/@me/guilds")) return Response.json([{ id: server, name: "Test", permissions: "68608" }]);
-        if (path.endsWith("/members/" + app.id)) return Response.json({ user: { id: app.id }, roles: [] });
-        if (path.endsWith("/channels")) return Response.json([
-            { type: 0, id: channel, name: "general" },
-            { type: 0, id: "123000000000000002", name: "private", permission_overwrites: [
-                { id: server, deny: "1024", allow: "0", type: 0 },
-                { id: app.id, allow: "1024", deny: "0", type: 1 },
-            ] },
-        ]);
-        if (init.method === "PUT") registered.set(path, JSON.parse(init.body).map(c => ({ ...c, type: 1 })));
-        return Response.json(registered.get(path));
-    });
-    await migrateGlobal(env);
-    const result = JSON.parse(DB.prepare("SELECT value FROM settings WHERE id=11").first("value"));
-    assert.equal(result.state, "verified");
-    assert.equal(result.results[0].enabled, 1);
-    const after = (await load()).config;
-    assert.deepEqual(after.groups.find(g => g.title === "private").flags, [true,false,true,false]);
-    assert.deepEqual(after.groups.filter(g => g.platform === "telegram"),env.config.groups.filter(g => g.platform === "telegram"));
-    const count = api.mock.callCount();
-    await migrateGlobal(env);
-    assert.equal(api.mock.callCount(), count);
-});

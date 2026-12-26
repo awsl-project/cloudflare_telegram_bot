@@ -340,12 +340,14 @@ test("confirmed Discord sync verifies global scopes before removing duplicate gu
     const writes = [];
     const registered = new Map();
     let failGuild = false;
+    let duplicate = false;
     let stale = false;
     t.mock.method(globalThis, "fetch", async (url, init) => {
         const endpoint = new URL(url);
         assert.equal(endpoint.hostname, "discord.com");
         if (init.method === "GET") {
             const rows = registered.get(endpoint.pathname);
+            if (duplicate && endpoint.pathname.includes("/guilds/")) return Response.json([{ type: 1, name: "mo" }]);
             if (stale && endpoint.pathname === base + "/commands") return Response.json(rows.map(c => ({ ...c, contexts: [1] })));
             return Response.json(rows);
         }
@@ -376,6 +378,10 @@ test("confirmed Discord sync verifies global scopes before removing duplicate gu
     assert.equal((await sync()).status, 502);
     assert.deepEqual(writes.splice(0), [global, current]);
     failGuild = false;
+    duplicate = true;
+    assert.equal((await sync()).status, 502);
+    assert.deepEqual(writes.splice(0), [global, current]);
+    duplicate = false;
     assert.equal((await sync()).status, 200);
     assert.deepEqual(writes.splice(0), [global, current, [base + "/guilds/" + disabledGuild + "/commands", []]]);
     assert.deepEqual(registered.get(global[0]).map(c => c.contexts), [[0, 1], [0, 1], [0]]);

@@ -41,7 +41,7 @@ function permissions(base: bigint, guild: string, member: APIGuildMember, rules:
     return base;
 }
 
-export async function enableServer(config: Configuration, app: DiscordApp, id: string, report?: { locked: number; enabled: number; missingView: number; missingSend: number }) {
+export async function enableServer(config: Configuration, app: DiscordApp, id: string) {
     const server = (await servers(app)).find((g) => g.id === id);
     if (!server) return;
     const rest = discord(app.token);
@@ -59,13 +59,6 @@ export async function enableServer(config: Configuration, app: DiscordApp, id: s
         if ((channel.guild_id && channel.guild_id !== id) || !discordId.test(channel.id))
             throw new Error("Unexpected Discord channel");
         const allowed = permissions(BigInt(server.permissions), id, member, channel.permission_overwrites ?? []);
-        if (report) {
-            const locked = channel.permission_overwrites?.some((r) => r.id === id && (BigInt(r.deny) & P.ViewChannel));
-            if (locked) report.locked++;
-            if (!(allowed & P.ViewChannel)) report.missingView++;
-            else if (!(allowed & P.SendMessages)) report.missingSend++;
-            else if (locked) report.enabled++;
-        }
         if ((allowed & required) !== required) continue;
         const key = id + ":" + channel.id;
         const group = groups.get(key);
