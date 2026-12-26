@@ -6,6 +6,7 @@ import { api, date, memberLabel, states, type Summary } from "@/lib/api";
 import { locale, tr } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Empty, Loading } from "@/components/common";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
@@ -155,10 +156,9 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
         )}
       </h1>
       <p className="lead">{tr("按记录时间倒序显示，最多保留 30 天。点击成员姓名查看该群内的时间线。")}</p>
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2">
-        <select
+      <div className="grid grid-cols-[1fr_auto] items-center gap-2 min-[380px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <Select
           aria-label={tr("群组与频道")}
-          className="control h-10 min-w-0"
           value={filters.group}
           onChange={(e) => change({ ...filters, group: e.target.value, scope: "" })}
         >
@@ -168,10 +168,10 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
               {groupName(g, tr)}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
+          className="max-[380px]:col-span-full"
           aria-label={tr("事件类型")}
-          className="control h-10 min-w-0"
           value={filters.event}
           onChange={(e) => change({ ...filters, event: e.target.value })}
         >
@@ -181,10 +181,11 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
               {tr(v)}
             </option>
           ))}
-        </select>
+        </Select>
         <Button
           variant={advanced ? "secondary" : "ghost"}
           size="icon"
+          className="max-[380px]:col-start-2 max-[380px]:row-start-1"
           aria-label={tr("筛选")}
           aria-expanded={advanced}
           onClick={() => setAdvanced(!advanced)}
@@ -193,7 +194,7 @@ export function Audit({ summary, version }: { summary: Summary; version: number 
         </Button>
       </div>
       {advanced && (
-        <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="mt-3 grid items-end gap-3 min-[380px]:grid-cols-2 md:grid-cols-4">
           {(["sender", "mid", "since", "until"] as const).map((key, i) => (
             <label key={key} className="min-w-0 text-xs text-muted-foreground">
               {tr(["成员姓名或 ID", "消息 ID", "开始日期", "结束日期"][i])}

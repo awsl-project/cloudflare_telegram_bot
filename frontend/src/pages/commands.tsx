@@ -40,7 +40,7 @@ export function Commands({ id }: { id: string }) {
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>{tr("命令管理")}</h1>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 max-sm:[&_button]:flex-1 max-sm:w-full">
           {discord && (
             <Confirm
               title={tr("同步 Discord 斜杠命令？")}

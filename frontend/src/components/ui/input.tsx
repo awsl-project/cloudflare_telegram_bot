@@ -7,7 +7,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
       type={type}
       data-slot="input"
       className={cn(
-        "control h-10 disabled:opacity-45",
+        "control disabled:opacity-45",
         className
       )}
       {...props}

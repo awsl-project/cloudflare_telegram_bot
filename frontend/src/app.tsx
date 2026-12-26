@@ -1,18 +1,16 @@
 import { Language } from "@/components/language";
 import { version as appVersion } from "../../package.json";
 import { tr, useLanguage } from "@/lib/i18n";
-import { Service } from "@/pages/configuration";
+import { DatabaseSettings, Service } from "@/pages/configuration";
 import { GroupAvatar } from "@/components/group-avatar";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import {
-  ArrowRight,
   ArrowUpRight,
   Bell,
   Menu,
   BookOpen,
   Bot,
-  Database,
   History,
   LayoutDashboard,
   LogOut,
@@ -273,17 +271,8 @@ export function App() {
             ["settings", "bots", "devices", "libraries"].includes(page) && "preferences",
           )}
         >
-          {!summary.ready ? (
-            <div className="wrap max-w-xl pt-[12vh] text-center">
-              <Database className="mx-auto mb-6 size-12 text-primary" />
-              <h1>{tr("准备工作区")}</h1>
-              <p className="my-5 text-muted-foreground">
-                {tr("首次使用需要在 D1 创建数据表，已有记录会保留。完成后请到「我的 Bot」添加机器人。")}
-              </p>
-              <Button disabled={loading} onClick={setup}>
-                {tr("准备数据库")} <ArrowRight />
-              </Button>
-            </div>
+          {!summary.ready || (page === "settings" && id === "database") ? (
+            <DatabaseSettings summary={summary} loading={loading} setup={setup} />
           ) : page === "overview" ? (
             <Overview summary={summary} version={version} />
           ) : page === "audit" ? (

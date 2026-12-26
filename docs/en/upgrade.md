@@ -6,7 +6,7 @@
 
 1. Record the running Worker version and a [D1 recovery point](https://developers.cloudflare.com/d1/reference/time-travel/). Keep the current `wrangler.toml`, original Worker secrets, D1 binding and Durable Object migration history. Compare your configuration with the [template](../../wrangler.toml.template). **Never overwrite an existing TOML with the template.**
 2. Install from the lockfile. Run `pnpm run check`, `pnpm test` and `pnpm run build`. Update the CI copy of TOML before deploying through Actions. Use `pnpm run deploy` for manual deployment.
-3. Open the console, check bot identities, channel assignments and retained messages. Check the Telegram connection, test `/ping` and verify a direct link such as `/bots`. API clients now use `/api/*` in place of `/admin/*`. Old page bookmarks such as `/#bots` still open. Key-based sessions may require a fresh sign-in.
+3. Open the console. If prompted, select **Migrate**. No action is needed if **Settings → Database** shows **Initialized**. Check bot identities, channel assignments and retained messages. Check the Telegram connection, test `/ping` and verify a direct link such as `/bots`. API clients now use `/api/*` in place of `/admin/*`. Old page bookmarks such as `/#bots` still open. Key-based sessions may require a fresh sign-in.
 
 ## First upgrade from environment-based configuration
 

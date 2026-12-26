@@ -6,7 +6,7 @@
 
 1. 记录当前 Worker 版本和 [D1 恢复点](https://developers.cloudflare.com/d1/reference/time-travel/)。保留现有 `wrangler.toml`、Worker 密钥、D1 绑定和 Durable Object 迁移历史。对照[模板](../../wrangler.toml.template)检查差异。**不要用模板覆盖已有 TOML。**
 2. 按锁文件安装依赖。执行 `pnpm run check`、`pnpm test` 和 `pnpm run build`。通过 Actions 部署时先更新 CI 的 TOML，手动部署使用 `pnpm run deploy`。
-3. 打开控制台，核对机器人身份、群组归属和历史消息。检查 Telegram 连接，测试 `/ping` 和 `/bots` 等页面直达链接。自行调用接口的客户端请将 `/admin/*` 改为 `/api/*`。旧的 `/#bots` 书签仍能打开。管理密钥登录可能需要重新认证。
+3. 打开控制台，若提示「迁移」，点击后等待完成。「系统设置 → 数据库」显示「已初始化」时无需操作。核对机器人身份、群组归属和历史消息。检查 Telegram 连接，测试 `/ping` 和 `/bots` 等页面直达链接。自行调用接口的客户端请将 `/admin/*` 改为 `/api/*`。旧的 `/#bots` 书签仍能打开。管理密钥登录可能需要重新认证。
 
 ## 首次从环境变量迁移
 

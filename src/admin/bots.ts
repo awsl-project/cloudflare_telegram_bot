@@ -5,7 +5,7 @@ import { Hono } from "hono";
 import type { Bindings, HonoCustomType } from "../type";
 import { Telegram } from "telegraf";
 import { getTelegramTokens, webhookPath, webhookSecret } from "../utils";
-import { setup } from "../database";
+import { databaseStatus, setup } from "../database";
 import { botToken, migrateBots, profile, resolveScope, telegramGroups, validateRules } from "../profiles";
 import { effectiveRules, type Overrides, type BotStatus } from "../../shared/admin";
 import { settings } from "../settings";
@@ -44,6 +44,7 @@ bots.post("/verification/timeout", async (c) => {
 });
 
 bots.post("/setup", async (c) => {
+    if (await databaseStatus(c.env.DB) === "ready") return c.json({ ok: true });
     await setup(c.env.DB);
     await migrateBots(c.env);
     return c.json({ ok: true });

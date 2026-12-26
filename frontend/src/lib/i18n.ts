@@ -124,10 +124,15 @@ const english: Record<string, string> = {
   打开菜单: "Open menu",
   更多: "More",
   后台导航: "Console navigation",
-  准备工作区: "Set up workspace",
-  "首次使用需要在 D1 创建数据表，已有记录会保留。完成后请到「我的 Bot」添加机器人。":
-    "Create the D1 tables to get started. Existing data will be preserved. Then add a bot in My bots.",
-  准备数据库: "Prepare database",
+  数据库: "Database",
+  初始化: "Initialize",
+  已初始化: "Initialized",
+  迁移: "Migrate",
+  "D1 数据表已就绪，无需迁移。": "D1 tables are up to date. No migration is needed.",
+  "检测到旧版数据库。迁移将补齐缺少的数据表和字段，保留已有记录。":
+    "An older database was found. Migration adds missing tables and columns and keeps existing records.",
+  "首次使用需要在 D1 创建数据表。完成后请到「我的 Bot」添加机器人。":
+    "Create the D1 tables to get started. Then add a bot in My bots.",
   命令名重复或已被系统保留: "This name is already in use or reserved",
   "请检查请求头和请求体的 JSON 格式": "Check the JSON in the headers and body",
   新增命令: "Add command",
@@ -351,7 +356,7 @@ const english: Record<string, string> = {
   输出强度: "Output effort",
   推理强度: "Reasoning effort",
   模型默认: "Model default",
-  "推理强度选 none 后可设置采样温度。": "Select none for reasoning effort to set the temperature.",
+  "选择 none 后可设置采样温度。": "Select none to set the temperature.",
   分类输出格式: "Classification output",
   "JSON Schema（严格）": "JSON Schema (strict)",
   "JSON（兼容）": "JSON (compatible)",

@@ -127,7 +127,7 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
               </button>
               {open === i && (
                 <div className="space-y-5 pb-5">
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid items-end gap-4 sm:grid-cols-2">
                     {field("name", tr("名称"), tr("例如，部署指南"))}
                     {field("repo", tr("GitHub 仓库"), "owner/repository")}
                     {field("branch", tr("分支"), "main")}

@@ -250,9 +250,9 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
         <Groups summary={summary} bot={owner} refresh={refresh} />
       ) : section === "rules" || group ? (
         <>
-          <h1 className="break-all">{group ? groupName(group, tr) : tr("默认规则")}</h1>
+          <h1 className="[overflow-wrap:anywhere]">{group ? groupName(group, tr) : tr("默认规则")}</h1>
           {group && (
-            <p className="mt-2 break-all text-sm text-muted-foreground">
+            <p className="mt-2 [overflow-wrap:anywhere] text-sm text-muted-foreground">
               {owner.name} {tr("· 群 ID")} {group.id}
             </p>
           )}
@@ -279,8 +279,10 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
                     <span className={"app-icon size-[30px] rounded-lg " + color}>
                       <Icon />
                     </span>
-                    <span className="flex-1">{label}</span>
-                    <span className="max-w-[44%] text-right text-sm text-muted-foreground">{note}</span>
+                    <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                      {label}
+                      {note && <span className="text-sm text-muted-foreground">{note}</span>}
+                    </span>
                     <ChevronRight />
                   </a>
                 ))}

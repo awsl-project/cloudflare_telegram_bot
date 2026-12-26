@@ -240,6 +240,12 @@
     @apply divide-y rounded-2xl px-4 sm:px-5;
     background: var(--panel);
   }
+  .field-row {
+    @apply grid grid-cols-1 items-center gap-x-4 gap-y-2 py-3 text-sm font-medium sm:grid-cols-[10rem_minmax(0,1fr)];
+  }
+  .field-row > p {
+    @apply min-w-0 border-x border-transparent px-3 font-normal leading-5 [overflow-wrap:anywhere] sm:col-start-2;
+  }
   .wrap {
     @apply mx-auto w-full max-w-[1160px] pt-3;
     padding-inline: clamp(32px, 6vw, 104px);
@@ -254,8 +260,14 @@
   .page-count {
     @apply self-center text-xl font-medium tracking-normal text-muted-foreground tabular-nums;
   }
+  .numeric-group {
+    @apply grid grid-cols-[minmax(0,1fr)_auto_auto] gap-x-3;
+  }
+  .numeric-group > * {
+    @apply col-span-full;
+  }
   .setting-row.numeric {
-    @apply grid grid-cols-[1fr_auto] gap-x-3 gap-y-1;
+    @apply grid grid-cols-subgrid gap-x-3 gap-y-1;
   }
   .numeric > span:first-child {
     display: contents;
@@ -264,7 +276,7 @@
     @apply col-span-full row-start-2 mt-0 sm:col-span-1;
   }
   .numeric > span:last-child {
-    @apply col-start-2 row-start-1 sm:row-span-2;
+    @apply col-span-2 col-start-2 row-start-1 grid grid-cols-subgrid items-center sm:row-span-2;
   }
   .metrics {
     @apply grid grid-cols-2 gap-6 py-7 sm:grid-cols-4 sm:py-9;
@@ -283,6 +295,9 @@
   }
   .record-actions button {
     @apply gap-1.5 px-3 text-sm max-[380px]:[&_svg]:hidden;
+  }
+  .control {
+    @apply h-10;
   }
   .control,
   .editor {

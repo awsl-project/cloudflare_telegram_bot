@@ -41,6 +41,26 @@ async function workspace(t) {
     return { DB, base, legacy, first, load, summary, put };
 }
 
+test("workspace distinguishes first setup, pending migrations and an up-to-date database", async (t) => {
+    const DB = database(t);
+    const env = await runtime({ DB, ENCRYPTION_KEY: "ab".repeat(32), ADMIN_SECRET: "admin" });
+    const summary = async () => (await admin.request("/summary", {}, env)).json();
+    const setup = async () => assert.equal((await admin.request("/setup", { method: "POST" }, env)).status, 200);
+    assert.equal((await summary()).database, "empty");
+    await setup();
+    assert.equal((await summary()).database, "ready");
+    DB.prepare("INSERT INTO messages(scope,mid,body) VALUES('1:-2',1,'sample')").run();
+    DB.prepare("ALTER TABLE reviews DROP COLUMN rescored_kind").run();
+    assert.equal((await summary()).database, "migration");
+    await setup();
+    DB.prepare("DROP TABLE subscriptions").run();
+    assert.equal((await summary()).database, "migration");
+    await setup();
+    await setup();
+    assert.equal((await summary()).ready, true);
+    assert.equal(DB.prepare("SELECT body FROM messages").first("body"), "sample");
+});
+
 test("encrypted migration imports once, fails closed and does not return keys", async (t) => {
     const { DB, base, legacy, first, summary, put, load } = await workspace(t);
     const raw = () => DB.prepare("SELECT * FROM console_config").first();

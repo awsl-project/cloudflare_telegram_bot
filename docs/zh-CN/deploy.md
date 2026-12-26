@@ -43,7 +43,7 @@ pnpm exec wrangler secret put ADMIN_SECRET
 | `CF_ACCESS_TEAM_DOMAIN`、`CF_ACCESS_AUD` | 可选，成对写入 `[vars]` | Access 团队域名和应用受众标识 |
 | 平台 Token、AI 地址、模型、API 密钥、可选 GitHub Token 和推送联系方式 | 控制台 | 保存在 D1，机器人名称、规则和群组分配也由 D1 管理 |
 
-打开部署地址并登录，按提示点击「准备数据库」，然后[接入机器人](bots.md)。无需在 TOML 中填写 Telegram 回调域名。
+打开部署地址并登录，按提示点击「初始化」，然后[接入机器人](bots.md)。无需在 TOML 中填写 Telegram 回调域名。
 
 ## 3. 可选的 Cloudflare Access
 

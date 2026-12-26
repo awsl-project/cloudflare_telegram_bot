@@ -152,13 +152,13 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
       </a>
       <section className="metrics">
         {metrics.map(([label, v, Icon, color, route, period]) => (
-          <a key={label} href={"/" + route} className="group">
+          <a key={label} href={"/" + route} className="group grid row-span-2 grid-rows-subgrid gap-y-1">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Icon className={color} size={17} />
               {label}
               <ArrowUpRight className="size-3.5 opacity-0 group-hover:opacity-100" />
             </div>
-            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+            <div className="flex flex-wrap items-baseline gap-x-2">
               <b className="text-3xl font-bold tracking-tight tabular-nums lg:text-[36px]">
                 {v.toLocaleString()}
               </b>

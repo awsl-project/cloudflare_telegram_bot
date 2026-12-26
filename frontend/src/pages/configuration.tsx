@@ -1,7 +1,7 @@
 import { navigate } from "@/lib/navigation";
 import { tr } from "@/lib/i18n";
-import { useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Cpu, Bell, GitBranch, Plus } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Cpu, Database, Bell, GitBranch, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { BotProfile, Group, Summary } from "../../../shared/admin";
 import { efforts, protocols, supportsTemperature, type Protocol } from "../../../shared/ai";
@@ -9,19 +9,47 @@ import { groupFeatures } from "../../../shared/groups";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Confirm, useTask } from "@/components/common";
 
 type Props = { summary: Summary; refresh: () => Promise<void> };
-function Field({ label, ...props }: React.ComponentProps<"input"> & { label: string }) {
+
+type FieldProps = {
+  label: string;
+  hint?: string;
+  error?: string;
+} & (
+  | Omit<React.ComponentProps<"input">, "children">
+  | (React.ComponentProps<"select"> & { children: ReactNode })
+);
+
+function Field({ label, hint, error, ...props }: FieldProps) {
+  const id = useId();
+  const description = error || hint;
+  const attrs = {
+    id,
+    "aria-describedby": description ? id + "-hint" : undefined,
+    "aria-invalid": !!error,
+  };
   return (
-    <label className="grid items-center gap-2 py-3 text-sm font-medium sm:grid-cols-[10rem_1fr]">
-      {label}
-      <Input
-        autoComplete={props.type === "password" ? "new-password" : "off"}
-        spellCheck={false}
-        {...props}
-      />
-    </label>
+    <div className="field-row">
+      <label htmlFor={id}>{label}</label>
+      {"children" in props ? (
+        <Select {...props} {...attrs} />
+      ) : (
+        <Input
+          autoComplete={props.type === "password" ? "new-password" : "off"}
+          spellCheck={false}
+          {...props}
+          {...attrs}
+        />
+      )}
+      {description && (
+        <p id={id + "-hint"} className={error ? "text-destructive" : "text-muted-foreground"}>
+          {description}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -76,6 +104,7 @@ const services = () =>
     ["ai", tr("AI 服务"), Cpu, "bg-indigo-500"],
     ["github", tr("GitHub 凭据"), GitBranch, "bg-zinc-600"],
     ["push", tr("推送服务"), Bell, "bg-red-500"],
+    ["database", tr("数据库"), Database, "bg-teal-500"],
   ] as const;
 
 export function ServiceLinks({ summary: s }: Pick<Props, "summary">) {
@@ -83,6 +112,7 @@ export function ServiceLinks({ summary: s }: Pick<Props, "summary">) {
     ai: s.model,
     github: s.services.github ? tr("已配置") : tr("未配置"),
     push: s.pushKey ? tr("已开启") : tr("未开启"),
+    database: tr("已初始化"),
   };
   return (
     <div className="setting-group">
@@ -111,54 +141,114 @@ function AIFields({ summary }: { summary: Summary }) {
   const levels = efforts(protocol, id);
   const fixed = levels.length === 1;
   const value = fixed ? levels[0] : levels.includes(effort) ? effort : "";
-  const label = "grid items-center gap-2 py-3 text-sm font-medium sm:grid-cols-[10rem_1fr]";
+  const temperature = supportsTemperature(protocol, id, value);
   return (
     <>
-      <label className={label}>
-        {tr("API 协议")}
-        <select name="protocol" className="control" value={protocol} onChange={(e) => {
+      <Field
+        name="protocol"
+        label={tr("API 协议")}
+        value={protocol}
+        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => {
           setProtocol(e.target.value as Protocol);
           setEffort("");
-        }}>
-          {Object.entries(protocols).map(([key, item]) => (
-            <option key={key} value={key}>{item.label}</option>
-          ))}
-        </select>
-      </label>
-      <Field name="url" type="url" label={tr("服务地址")} defaultValue={s.url} required />
-      <p className="break-all pb-2 text-sm text-muted-foreground sm:ml-[10.5rem]">
-        {tr("请求路径")} · {protocols[protocol].path}
-      </p>
-      <Field name="model" label={tr("模型")} value={model} required maxLength={160}
-        onChange={(e) => { setModel(e.target.value); setEffort(""); }} />
-      {protocol === "chat" && id === "gpt-6.1-terra" && (
-        <p className="text-sm text-destructive">{tr("GPT-6.1 Terra 的工具调用需要 Responses API")}</p>
-      )}
-      <label className={label}>
-        {tr("分类输出格式")}
-        <select name="classificationFormat" className="control" defaultValue={s.classificationFormat ?? "json"}>
-          <option value="json_schema">{tr("JSON Schema（严格）")}</option>
-          <option value="json">{tr("JSON（兼容）")}</option>
-        </select>
-      </label>
-      <label className={label}>
-        {protocol === "messages" ? tr("输出强度") : tr("推理强度")}
-        <select name="effort" className="control" value={value} onChange={(e) => setEffort(e.target.value)}>
-          {!fixed && <option value="">{tr("模型默认")}</option>}
-          {levels.map(level => <option key={level} value={level}>{level}</option>)}
-        </select>
-      </label>
-      {supportsTemperature(protocol, id, value) ? (
-        <Field key={protocol} name="temperature" type="number" label={tr("采样温度")} min={0} max={2}
-          step="any" defaultValue={protocol === s.protocol ? s.temperature : undefined} placeholder={tr("模型默认")} />
-      ) : protocol !== "messages" && (
-        <p className="pb-2 text-sm text-muted-foreground sm:ml-[10.5rem]">
-          {tr("推理强度选 none 后可设置采样温度。")}
-        </p>
+        }}
+      >
+        {Object.entries(protocols).map(([key, item]) => (
+          <option key={key} value={key}>{item.label}</option>
+        ))}
+      </Field>
+      <Field
+        name="url"
+        type="url"
+        label={tr("服务地址")}
+        defaultValue={s.url}
+        hint={tr("请求路径") + " · " + protocols[protocol].path}
+        required
+      />
+      <Field
+        name="model"
+        label={tr("模型")}
+        value={model}
+        required
+        maxLength={160}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+          setModel(e.target.value);
+          setEffort("");
+        }}
+        error={protocol === "chat" && id === "gpt-6.1-terra" ? tr("GPT-6.1 Terra 的工具调用需要 Responses API") : undefined}
+      />
+      <Field
+        name="classificationFormat"
+        label={tr("分类输出格式")}
+        defaultValue={s.classificationFormat ?? "json"}
+      >
+        <option value="json_schema">{tr("JSON Schema（严格）")}</option>
+        <option value="json">{tr("JSON（兼容）")}</option>
+      </Field>
+      <Field
+        name="effort"
+        label={protocol === "messages" ? tr("输出强度") : tr("推理强度")}
+        value={value}
+        onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setEffort(e.target.value)}
+        hint={!temperature && protocol !== "messages" ? tr("选择 none 后可设置采样温度。") : undefined}
+      >
+        {!fixed && <option value="">{tr("模型默认")}</option>}
+        {levels.map(level => <option key={level} value={level}>{level}</option>)}
+      </Field>
+      {temperature && (
+        <Field
+          key={protocol}
+          name="temperature"
+          type="number"
+          label={tr("采样温度")}
+          min={0}
+          max={2}
+          step="any"
+          defaultValue={protocol === s.protocol ? s.temperature : undefined}
+          placeholder={tr("模型默认")}
+        />
       )}
       <Field name="key" type="password" label="API Key"
         placeholder={s.ai ? tr("留空保留现有密钥") : tr("输入密钥")} required={!s.ai} />
     </>
+  );
+}
+
+function SettingsLink() {
+  return (
+    <a className="mb-3 inline-flex min-h-11 items-center text-primary" href="/settings">
+      <ChevronLeft size={19} />
+      {tr("系统设置")}
+    </a>
+  );
+}
+
+export function DatabaseSettings({
+  summary, loading, setup,
+}: { summary: Summary; loading: boolean; setup: () => Promise<void> }) {
+  const migration = summary.database === "migration";
+  return (
+    <div className="wrap manage">
+      {summary.ready && <SettingsLink />}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1>{tr("数据库")}</h1>
+        <Button
+          disabled={summary.ready || loading}
+          onClick={setup}
+          variant={summary.ready ? "secondary" : "default"}
+          className="disabled:text-muted-foreground disabled:opacity-100"
+        >
+          {summary.ready ? tr("已初始化") : migration ? tr("迁移") : tr("初始化")}
+        </Button>
+      </div>
+      <p className="lead">
+        {summary.ready
+          ? tr("D1 数据表已就绪，无需迁移。")
+          : migration
+            ? tr("检测到旧版数据库。迁移将补齐缺少的数据表和字段，保留已有记录。")
+            : tr("首次使用需要在 D1 创建数据表。完成后请到「我的 Bot」添加机器人。")}
+      </p>
+    </div>
   );
 }
 
@@ -168,10 +258,7 @@ export function Service({ section, ...props }: Props & { section: string }) {
   const entry = services().find(([id]) => id === section);
   return (
     <div className="wrap manage">
-      <a className="mb-3 inline-flex min-h-11 items-center text-primary" href="/settings">
-        <ChevronLeft size={19} />
-        {tr("系统设置")}
-      </a>
+      <SettingsLink />
       {entry && (
         <>
           <h1>{entry[1]}</h1>
@@ -260,8 +347,8 @@ export function BotEditor({
         }}
       >
         {existing && (
-          <div className="setting-row text-sm">
-            Bot ID <span className="text-muted-foreground">{existing.id}</span>
+          <div className="field-row">
+            Bot ID <p className="text-muted-foreground">{existing.id}</p>
           </div>
         )}
         <Field

@@ -84,10 +84,11 @@ export function useWorkspace() {
     if (summary) void refresh();
   }, [page]);
   async function setup() {
+    if (!summary || summary.ready || loading) return;
     setLoading(true);
     try {
       await api("setup", "POST");
-      navigate("/bots");
+      if (summary.database === "empty") navigate("/bots");
       await refresh();
     } catch (e) {
       toast.error((e as Error).message);

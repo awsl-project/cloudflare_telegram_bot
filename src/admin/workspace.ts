@@ -1,3 +1,4 @@
+import { databaseStatus } from "../database";
 import { groupKey } from "../../shared/groups";
 import { syncWiki } from "../agent/wiki";
 import { groups, syncGroupTitles } from "../groups";
@@ -13,11 +14,11 @@ export const workspace = new Hono<HonoCustomType>();
 
 workspace.get("/summary", async (c) => {
     const db = c.env.DB;
-    const ready = !!(await db.prepare(
-        "SELECT count(*) FROM sqlite_master WHERE name IN ('subscriptions','audit_events') HAVING count(*)=2",
-    ).first());
+    const database = await databaseStatus(db);
+    const ready = database === "ready";
     const config = {
         ready,
+        database,
         groups: groups(c.env),
         model: modelId(c.env),
         services: {

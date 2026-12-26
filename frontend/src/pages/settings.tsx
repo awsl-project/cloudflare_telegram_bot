@@ -218,7 +218,7 @@ export function Settings({
             {inheritance(k)}
           </span>
         </span>
-        <span className="flex items-center gap-3 text-sm">
+        <span className="text-sm">
           <Input
             className="w-28 text-right font-medium text-primary tabular-nums sm:w-24"
             aria-label={t}
@@ -342,7 +342,7 @@ export function Settings({
               </p>
             </Tabs.Content>
             <Tabs.Content value={sections[1]}>
-              <section className="setting-group">
+              <section className="setting-group numeric-group">
                 <div className="setting-row">
                   <div>
                     <h3>{tr("审核与答疑模型")}</h3>
@@ -407,7 +407,7 @@ export function Settings({
           </div>
           <ServiceLinks summary={s} />
           <h2 className="mt-7 mb-2 px-1">{tr("消息保留")}</h2>
-          <div className="setting-group">{numeric(0, 2)}</div>
+          <div className="setting-group numeric-group">{numeric(0, 2)}</div>
           <p className="mt-4 text-sm text-muted-foreground">
             {tr("每 15 分钟清理一次。缩短保留范围会清除超限记录。")}
           </p>

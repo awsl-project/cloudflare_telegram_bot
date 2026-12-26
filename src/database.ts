@@ -7,6 +7,28 @@ import { topicKey } from "./messages/store";
 import { settings } from "./settings";
 import { initVerification } from "./verification";
 
+const migrations = [
+    ["reviews", "user_id", "INTEGER"],
+    ["reviews", "confidence", "REAL"],
+    ["reviews", "rescored_kind", "TEXT"],
+    ["messages", "deleted_at", "INTEGER"],
+];
+
+export async function databaseStatus(db: D1Database) {
+    const tables = ["settings", "messages", "reviews", "subscriptions", "verifications", "audit_events"];
+    const columns = [...migrations, ["reviews", "actor"]];
+    const checks = columns.map(([table, column]) =>
+        `EXISTS (SELECT 1 FROM pragma_table_info('${table}') WHERE name='${column}')`
+    );
+    return db.prepare(`SELECT CASE
+        WHEN count(*)=0 THEN 'empty'
+        WHEN count(*)=${tables.length} AND ${checks.join(" AND ")} THEN 'ready'
+        ELSE 'migration' END AS status
+        FROM sqlite_master WHERE type='table' AND name IN (${tables.map(() => "?").join(",")})`)
+        .bind(...tables)
+        .first<string>("status");
+}
+
 export async function ensureActorColumn(db: D1Database) {
     const exists = () => db.prepare("SELECT 1 FROM pragma_table_info('reviews') WHERE name='actor'").first();
     if (await exists()) return;
@@ -42,12 +64,6 @@ export async function setup(db: D1Database) {
     ];
     await db.batch(sql.map((s) => db.prepare(s)));
     await ensureActorColumn(db);
-    const migrations = [
-        ["reviews", "user_id", "INTEGER"],
-        ["reviews", "confidence", "REAL"],
-        ["reviews", "rescored_kind", "TEXT"],
-        ["messages", "deleted_at", "INTEGER"],
-    ];
     for (const [table, column, type] of migrations) {
         const exists = await db
             .prepare(`SELECT 1 FROM pragma_table_info('${table}') WHERE name=?`)

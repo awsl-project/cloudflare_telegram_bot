@@ -35,6 +35,7 @@ export type Settings = Record<keyof typeof settingLimits, number> &
 
 export type Summary = {
   ready: boolean;
+  database: "empty" | "migration" | "ready";
   groups: Group[];
   model: string;
   services: import("./ai").AIOptions & {
