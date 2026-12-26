@@ -13,6 +13,7 @@ import {
   BookOpen,
   Bot,
   Database,
+  History,
   LayoutDashboard,
   LogOut,
   Settings as SettingsIcon,
@@ -34,6 +35,7 @@ import { Sheet, SheetContent, SheetTrigger, SheetTitle } from "@/components/ui/s
 import { IconButton, Loading, Brand } from "@/components/common";
 import { Bots } from "@/pages/bots";
 import { Overview } from "@/pages/overview";
+import { Audit } from "@/pages/audit";
 import { Inbox } from "@/pages/inbox";
 import { Devices } from "@/pages/devices";
 import { Settings } from "@/pages/settings";
@@ -45,6 +47,7 @@ export function App() {
     reviews: [tr("消息审核"), InboxIcon, "bg-blue-500"],
     messages: [tr("群聊记录"), MessagesSquare, "bg-green-500"],
     verification: [tr("入群验证"), UserRoundCheck, "bg-orange-500"],
+    audit: [tr("审计日志"), History, "bg-teal-600"],
     bots: [tr("我的 Bot"), Bot, "bg-indigo-500"],
     libraries: [tr("共享知识库"), BookOpen, "bg-orange-500"],
     devices: [tr("推送通知"), Bell, "bg-red-500"],
@@ -283,6 +286,8 @@ export function App() {
             </div>
           ) : page === "overview" ? (
             <Overview summary={summary} version={version} />
+          ) : page === "audit" ? (
+            <Audit summary={summary} version={version} />
           ) : page === "bots" ? (
             <Bots
               key={route}

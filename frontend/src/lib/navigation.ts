@@ -1,4 +1,4 @@
-const pagePath = /^\/(overview|bots|reviews|messages|verification|libraries|settings|devices)(\/|$)/;
+const pagePath = /^\/(overview|bots|reviews|messages|audit|verification|libraries|settings|devices)(\/|$)/;
 
 if (location.pathname === "/" && pagePath.test("/" + location.hash.slice(1))) {
   history.replaceState(null, "", "/" + location.hash.slice(1));

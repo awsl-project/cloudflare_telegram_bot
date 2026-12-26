@@ -2,7 +2,13 @@
 
 # Moderation, notifications and privacy
 
+## Audit log
+
+Open **Audit log** (`/audit`) to filter by group, event, member alias, message ID or local date range. Select a member alias to view that member’s timeline for the same bot and group. Open a row for the event details and recorded time. Membership events identify the actor when available. Missing historical events cannot be reconstructed.
+
 ## Review a message
+
+**Priority reviews** lists pending items with at least 90% confidence or multiple pending items from the same sender in that group. An administrator still confirms each action. In **Chat history**, expand a retained Telegram message from the last 48 hours and choose **Reclassify**. Confirming sends it to the configured model. Suspected ads and scams enter review even below the automatic threshold.
 
 Enable **Ad review** for one test group or channel after [configuring the model](knowledge.md). Telegram checks new or edited member text and captions, including commands and mentions. The classifier sees the current message and must cite evidence for an ad decision. A failed model request can skip a review or automatic reply.
 

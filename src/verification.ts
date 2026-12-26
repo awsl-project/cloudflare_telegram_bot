@@ -9,7 +9,7 @@ async function verifying(env: Bindings, telegram: Telegram) {
     return new Set(telegramGroups(env,bot.id).filter(g => effectiveRules(bot, g.id).switches.verify).map(g => g.id));
 }
 
-type Status = "joining" | "pending" | "verifying" | "verified" | "retry" | "retry_muted" | "cancelled";
+type Status = "joining" | "pending" | "verifying" | "verified" | "retry" | "retry_muted" | "cancelled" | "expired";
 
 export async function initVerification(db: D1Database) {
     await db.prepare(`CREATE TABLE IF NOT EXISTS verifications (

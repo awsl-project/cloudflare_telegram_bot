@@ -5,6 +5,7 @@
 /reviews/* / 200
 /messages / 200
 /verification / 200
+/audit / 200
 /libraries / 200
 /settings / 200
 /settings/* / 200

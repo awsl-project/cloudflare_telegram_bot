@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { Telegram } from "telegraf";
+import { runnerImport } from "vite";
+import { database, fixture } from "./d1.mjs";
+
+const {
+    module: { admin },
+} = await runnerImport("./src/admin/routes.ts");
+const {
+    module: { setup },
+} = await runnerImport("./src/database.ts");
+
+async function consoleFixture(t) {
+    const DB = database(t);
+    await setup(DB);
+    const env = fixture({
+        DB,
+        ADMIN_SECRET: "test",
+        TELEGRAM_BOT_TOKENS: "1:test",
+        CONTEXT_CHAT_IDS: "-2",
+        MODERATION_CHAT_IDS: "-2",
+        VERIFY_CHAT_IDS: "-2",
+    });
+    const get = async (path) => (await admin.request("/" + path, {}, env)).json();
+    const post = (path, data) => admin.request("/" + path, { method: "POST", body: JSON.stringify(data) }, env);
+    return { DB, get, post };
+}
+
+test("audit filters combine group, alias, time, event, message and exclusive cursor", async (t) => {
+    const { DB, get } = await consoleFixture(t);
+    for (const [scope, mid, occurred] of [
+        ["1:-2", 8, 100],
+        ["1:-2", 8, 101],
+        ["1:-3", 8, 100],
+        ["1:-2", 9, 100],
+    ]) {
+        DB.prepare(
+            "INSERT INTO audit_events(scope,mid,sender,event,occurred,detail) VALUES(?,?,'U-a','ai',?,'{}')",
+        )
+            .bind(scope, mid, occurred)
+            .run();
+    }
+    const path = "audit?group=telegram:-2&sender=U-a&event=ai&mid=8&since=100";
+    assert.deepEqual(
+        (await get(path + "&until=101")).map((r) => r.id),
+        [1],
+    );
+    assert.deepEqual(
+        (await get(path + "&before=2")).map((r) => r.id),
+        [1],
+    );
+    assert.deepEqual(await get(path + "&scope=2:-2"), []);
+});
+
+test("manual classification rejects stale revisions and queues a flagged message only once", async (t) => {
+    const { DB, get, post } = await consoleFixture(t);
+    const m = { scope: "1:-2", mid: 7, rev: 2, enqueue: true };
+    DB.prepare(
+        "INSERT INTO messages(scope,mid,rev,sender,body,sent) VALUES('1:-2',7,2,'Chat-ab','sale',unixepoch())",
+    ).run();
+    t.mock.method(globalThis, "fetch", async () =>
+        Response.json({
+            choices: [
+                {
+                    message: {
+                        content: JSON.stringify({
+                            kind: "ad",
+                            reason: "sale",
+                            evidence: "sale",
+                            confidence: 0.81,
+                        }),
+                    },
+                },
+            ],
+        }),
+    );
+    assert.equal((await post("messages/classify", { ...m, rev: 1 })).status, 409);
+    assert.equal((await (await post("messages/classify", m)).json()).queued, true);
+    assert.equal((await post("messages/classify", m)).status, 409);
+    assert.equal((await get("audit?event=ai&mid=7"))[1].detail.manual, true);
+    assert.deepEqual(await get("list/reviews?state=priority"), []);
+    DB.prepare(
+        `INSERT INTO reviews(id,scope,mid,rev,sender,confidence,created) VALUES
+        ('a','1:-2',8,2,'Chat-ab',0.8,unixepoch()), ('b','1:-3',9,2,'Chat-ab',0.8,unixepoch()),
+        ('c','1:-2',10,2,'Chat-cd',0.9,unixepoch())`,
+    ).run();
+    assert.deepEqual(
+        (await get("list/reviews?state=priority")).map((r) => r.mid),
+        [8, 7, 10],
+    );
+    assert.deepEqual(
+        (await get("list/reviews?state=pending")).map((r) => r.mid),
+        [8, 7, 10, 9],
+    );
+});
+
+test("timeout requires a matching overdue challenge and a still muted member, and only removes temporarily", async (t) => {
+    const { DB, get, post } = await consoleFixture(t);
+    DB.prepare("INSERT INTO verifications VALUES(1,-2,3,1,1,'private','pending',7,unixepoch())").run();
+    let muted = false,
+        bans = 0;
+    t.mock.method(Telegram.prototype, "callApi", async (method, args) => {
+        if (method === "getChatMember")
+            return {
+                user: { id: 3 },
+                status: muted ? "restricted" : "member",
+                until_date: 0,
+                is_member: true,
+                can_send_messages: false,
+            };
+        assert.equal(method, "banChatMember");
+        assert.ok(args.until_date > Date.now() / 1000 + 240 && args.until_date <= Date.now() / 1000 + 300);
+        bans++;
+        return true;
+    });
+    const remove = (mid = 7) => post("verification/timeout", { scope: "1:-2", user: 3, mid });
+    DB.prepare("UPDATE verifications SET updated_at=unixepoch()-301").run();
+    assert.equal((await remove()).status, 409);
+    muted = true;
+    assert.equal((await remove(6)).status, 409);
+    DB.prepare("UPDATE verifications SET updated_at=unixepoch()").run();
+    assert.equal((await remove()).status, 409);
+    DB.prepare("UPDATE verifications SET updated_at=unixepoch()-301").run();
+    assert.equal((await get("list/verification?state=overdue")).length, 1);
+    assert.equal((await remove()).status, 200);
+    assert.equal((await remove()).status, 409);
+    assert.equal(bans, 1);
+    assert.equal((await get("audit"))[0].detail.result, "timeout_removed");
+});

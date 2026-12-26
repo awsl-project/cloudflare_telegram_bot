@@ -68,6 +68,9 @@ export type Item = {
   sent: number;
   reason?: string;
   risk?: string;
+  rev?: number;
+  repeats?: number;
+  overdue?: number;
   confidence?: number | null;
   rescored_kind?: "ad" | "scam" | "question" | "other" | null;
   context?: Item[];

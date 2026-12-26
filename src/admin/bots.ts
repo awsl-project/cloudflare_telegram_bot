@@ -6,13 +6,43 @@ import type { Bindings, HonoCustomType } from "../type";
 import { Telegram } from "telegraf";
 import { getTelegramTokens, webhookPath, webhookSecret } from "../utils";
 import { setup } from "../database";
-import { botToken, migrateBots, profile, telegramGroups, validateRules } from "../profiles";
+import { botToken, migrateBots, profile, resolveScope, telegramGroups, validateRules } from "../profiles";
 import { effectiveRules, type Overrides, type BotStatus } from "../../shared/admin";
 import { settings } from "../settings";
 import { syncMenu } from "../commands/telegram";
-import { releaseDisabledGroups, verificationStatus } from "../verification";
+import { audit } from "../audit";
+import { sender } from "../messages/store";
+import { isMuted, releaseDisabledGroups, verificationStatus, Verification } from "../verification";
 
 export const bots = new Hono<HonoCustomType>();
+
+bots.post("/verification/timeout", async (c) => {
+    const input = await c.req.json<{ scope: string; user: number; mid: number }>().catch(() => null);
+    if (typeof input?.scope !== "string" || !/^\d+:-\d+$/.test(input.scope) ||
+        !Number.isSafeInteger(input.user) || input.user <= 0 || !Number.isSafeInteger(input.mid) || input.mid <= 0)
+        return c.text("Invalid verification", 400);
+    const { scope, user, mid } = input;
+    const access = await resolveScope(c.env, scope);
+    if (!access?.verify) return c.text("Verification disabled", 403);
+    const api = new Telegram(access.token);
+    const chat = Number(access.chat);
+    const member = await api.getChatMember(chat, user).catch(() => null);
+    if (!member) return c.text("Member unavailable", 502);
+    if (member.user.id !== user || member.user.is_bot || !isMuted(member))
+        return c.text("Member changed", 409);
+    const db = c.env.DB;
+    const row = await db.prepare(`
+        UPDATE verifications SET status='verifying',updated_at=unixepoch()
+        WHERE bot_id=? AND chat_id=? AND user_id=? AND message_id=?
+        AND status='pending' AND updated_at<=unixepoch()-300 RETURNING challenge
+    `).bind(Number(access.bot), chat, user, mid).first<{ challenge: string }>();
+    if (!row) return c.text("Verification changed", 409);
+    const removed = await api.banChatMember(chat, user, Math.floor(Date.now()/1000)+300).catch(() => false);
+    await new Verification(db, api, chat, user).transition(row.challenge, "verifying", removed ? "expired" : "pending");
+    await audit(db, { scope, sender: sender(c.env, scope, user), mid }, "verification",
+        { result: removed ? "timeout_removed" : "timeout_failed" });
+    return removed ? c.json({ ok: true }) : c.text("Removal failed", 502);
+});
 
 bots.post("/setup", async (c) => {
     await setup(c.env.DB);

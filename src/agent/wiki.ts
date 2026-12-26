@@ -126,7 +126,7 @@ export async function readWiki(db: D1Database, libraries: Library[], path: strin
     return { text, url: lib.wiki + encoded(path) };
 }
 
-export async function searchWiki(db: D1Database, libraries: Library[], query: string) {
+export async function searchWiki(db: D1Database, libraries: Library[], query: string, question = query) {
     const sources = new Map(libraries.filter((lib) => lib.wiki).map((lib) => [source(lib), lib]));
     if (!sources.size) return [];
     const terms = [
@@ -142,9 +142,10 @@ export async function searchWiki(db: D1Database, libraries: Library[], query: st
         .prepare(
             `SELECT source,path,body FROM wiki_docs WHERE source IN (SELECT value FROM json_each(?)) ORDER BY
         (SELECT sum(4*(instr(lower(wiki_docs.path),value)>0)+2*(instr(lower(substr(body,1,160)),value)>0)+
-        (instr(lower(body),value)>0)) FROM json_each(?)) DESC, path LIMIT 5`,
+        (instr(lower(body),value)>0)) FROM json_each(?)) DESC,
+        (substr(body,1,500) GLOB '*[一-鿿]*') = ? DESC, path LIMIT 5`,
         )
-        .bind(JSON.stringify([...sources.keys()]), JSON.stringify(terms))
+        .bind(JSON.stringify([...sources.keys()]), JSON.stringify(terms), Number(/[一-鿿]/u.test(question)))
         .all<Page>();
     return rows.results.map(({ source, path, body }) => {
         const lib = sources.get(source)!;

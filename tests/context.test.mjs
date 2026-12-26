@@ -170,6 +170,10 @@ test("settings merge old values and Wiki sync follows added, edited and removed 
         ["three", "one"],
     );
     assert.equal(pages[1].title, "Page 2");
+    env.DB.prepare("UPDATE wiki_docs SET body=CASE path WHEN 'one' THEN 'Setup 设置' ELSE 'Setup guide' END").run();
+    const first = async question => (await searchWiki(env.DB, config.libraries, "setup", question))[0].path;
+    assert.equal(await first("How do I set this up?"), "three");
+    assert.equal(await first("怎么设置？"), "one");
 });
 
 test("membership audit keeps distinct ban and unban events without storing identities", async (t) => {

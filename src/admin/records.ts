@@ -9,22 +9,25 @@ import type { HonoCustomType } from "../type";
 export const records = new Hono<HonoCustomType>();
 
 records.get("/list/:kind", async (c) => {
+    const kind = c.req.param("kind");
+    const state = c.req.query("state");
+    const priority = kind === "reviews" && (state === "pending" || state === "priority");
     const queries: Record<string, string> = {
         reviews: `SELECT id,scope,title,mid,sender,risk,user_id,actor,(SELECT topic FROM messages m WHERE m.scope=reviews.scope AND m.mid=reviews.mid) AS topic,confidence,rescored_kind,created AS sent,
+            ${priority ? "count(*) OVER (PARTITION BY scope,sender) AS repeats," : ""}
             CASE WHEN created>unixepoch()-86400 THEN body END AS body,
             CASE WHEN created>unixepoch()-86400 THEN reason END AS reason,
-            CASE WHEN status='pending' AND created<=unixepoch()-86400 THEN 'expired' ELSE status END AS state FROM reviews`,
-        messages: `SELECT m.scope,m.mid,m.title,m.sender,m.body,m.sent,m.reply,m.topic, CASE WHEN m.deleted_at IS NOT NULL THEN 'deleted' END AS state,
+            CASE WHEN status='pending' AND created<=unixepoch()-86400 THEN 'expired' ELSE status END AS state FROM reviews
+            ${priority ? "WHERE status='pending' AND created>unixepoch()-86400" : ""}`,
+        messages: `SELECT m.scope,m.mid,m.title,m.sender,m.body,m.sent,m.rev,m.reply,m.topic, CASE WHEN m.deleted_at IS NOT NULL THEN 'deleted' END AS state,
             substr(parent.body,1,240) AS quote FROM messages m
             LEFT JOIN messages parent ON parent.scope=m.scope AND parent.mid=m.reply AND parent.topic IS m.topic
             WHERE m.body IS NOT NULL`,
         verification: `SELECT bot_id||':'||chat_id AS scope,chat_id AS title,user_id AS sender,status AS state,
-            updated_at AS sent, message_id AS mid FROM verifications`,
+            updated_at AS sent, message_id AS mid, status='pending' AND updated_at<=unixepoch()-300 AS overdue FROM verifications`,
     };
-    const kind = c.req.param("kind");
     if (!Object.hasOwn(queries, kind)) return c.notFound();
     if (kind === "reviews") await ensureActorColumn(c.env.DB);
-    const state = c.req.query("state");
     const term = (c.req.query("q") || "").slice(0, 100);
     const offset = Math.max(0, Number.parseInt(c.req.query("offset") || "0") || 0);
     let sql = `SELECT *, ${nicknameSql} AS nickname FROM (${queries[kind]}) WHERE 1`;
@@ -43,7 +46,10 @@ records.get("/list/:kind", async (c) => {
     const author = c.req.query("author");
     if (kind === "messages" && author === "bot") sql += " AND sender='Bot'";
     if (kind === "messages" && author === "human") sql += " AND sender!='Bot'";
-    if (state && kind !== "messages") {
+    const urgent = "(confidence>=0.9 OR repeats>1)";
+    if (priority && state === "priority") sql += " AND " + urgent;
+    else if (kind === "verification" && state === "overdue") sql += " AND overdue=1";
+    else if (state && kind !== "messages") {
         sql += " AND state=?";
         args.push(state);
     }
@@ -55,7 +61,8 @@ records.get("/list/:kind", async (c) => {
             "),lower(?))";
         args.push(term);
     }
-    const rows = await c.env.DB.prepare(sql + " ORDER BY sent DESC,mid DESC LIMIT 51 OFFSET ?")
+    const order = priority ? `coalesce(${urgent},0) DESC,repeats DESC,` : "";
+    const rows = await c.env.DB.prepare(sql + " ORDER BY " + order + "sent DESC,mid DESC,scope,sender LIMIT 51 OFFSET ?")
         .bind(...args, offset)
         .all<Omit<Item, "actor"> & StoredActor & { id: string; state: string }>();
     if (kind === "reviews") return c.json(await pendingActors(c.env, rows.results));
@@ -65,17 +72,21 @@ records.get("/list/:kind", async (c) => {
 records.get("/audit", async (c) => {
     const filters: string[] = [];
     const values: (string | number)[] = [];
-    const discord = c.req.query("scope")?.startsWith("discord:");
-    for (const key of ["scope", "sender", "event", "mid", "before"]) {
+    const discord = (c.req.query("scope") || c.req.query("group"))?.startsWith("discord:");
+    for (const key of ["scope", "sender", "event", "mid", "before", "group", "since", "until"]) {
         const value = c.req.query(key);
         if (value === undefined) continue;
-        if (key === "mid" && discord) {
+        if (key === "group") {
+            filters.push(groupKeySql + "=?");
+            values.push(value);
+        } else if (key === "mid" && (discord || value.startsWith("d") || discordId.test(value))) {
             const id = value.replace(/^d0*/, "");
             if (!discordId.test(id)) return c.text("Invalid filter", 400);
+            filters.push("mid=?");
             values.push(discordMessageKey(id));
-        } else if (key === "mid" || key === "before") {
+        } else if (key === "mid" || key === "before" || key === "since" || key === "until") {
             if (!Number.isSafeInteger(+value) || +value < 1) return c.text("Invalid filter", 400);
-            filters.push(key === "mid" ? "mid=?" : "id<?");
+            filters.push({ mid: "mid=?", before: "id<?", since: "occurred>=?", until: "occurred<?" }[key]);
             values.push(+value);
         } else {
             filters.push(key + "=?");

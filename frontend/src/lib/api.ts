@@ -75,6 +75,10 @@ export async function api<T = unknown>(
   if (path.startsWith("bots/") && r.status === 409)
     throw new Error(tr("其他页面已更新设置，请刷新后再编辑。"));
   if (path.startsWith("bots/") && r.status === 400) throw new Error(tr("请检查规则、数值范围和消息文案。"));
+  if (path === "verification/timeout" && !r.ok)
+    throw new Error(tr("无法移除，请刷新并检查验证状态及机器人权限。"));
+  if (path === "messages/classify" && r.status === 403)
+    throw new Error(tr("请先开启该群的广告审核。"));
   if (path.startsWith("reviews/") && r.status === 403)
     throw new Error(tr("无法确认发送者或没有操作权限，请核对群组与用户身份。"));
   if (!r.ok)

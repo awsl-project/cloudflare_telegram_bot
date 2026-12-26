@@ -21,6 +21,8 @@ Grant the bot permission to restrict members. When both welcome and verification
 
 D1 keeps the latest challenge per bot, group and member. Leaving or a manual restriction change invalidates the old challenge. There is no automatic unmute timer. When disabling verification, check outstanding mutes and run **Initialize bot** if needed. Resolve deleted prompts or failed permission changes manually. Keep exactly one `{user}` in each of the three welcome and verification messages.
 
+After five minutes, pending checks appear under **Verification → Overdue**. The member can still verify. Confirming **Remove overdue member** checks the current challenge and mute before removing them. They may rejoin after five minutes. Telegram may clear their messages.
+
 ## Discord
 
 Install the application with the `bot` and `applications.commands` scopes. Allow it to view channels, send messages and read history. Grant **Manage Messages** for approved removals. Enable **Message Content Intent** for history and moderation.

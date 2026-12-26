@@ -93,3 +93,12 @@ jobs:
             FROM bot_profiles"
           node_modules/.bin/wrangler d1 execute cloudflare-bot-console-db --remote --command "$sql" --json 2>/dev/null |
           jq -ec '.[0].results[0] | select(.valid == .profiles and .unassigned == 0) | {profiles,identified,valid,unassigned}'
+          sql="SELECT count(*) AS events24h,
+            count(*) FILTER (WHERE event='message') AS messages24h,
+            count(*) FILTER (WHERE event='ai' AND json_extract(detail,'$.result')='sent') AS replies24h,
+            count(*) FILTER (WHERE event='ai' AND json_extract(detail,'$.pushes')>0) AS notified24h,
+            (SELECT count(*) FROM subscriptions) AS subscriptions,
+            (SELECT count(*) FROM reviews WHERE status='pending' AND created>unixepoch()-86400) AS pendingReviews
+            FROM audit_events WHERE recorded>unixepoch()-86400 AND scope NOT LIKE 'discord:%'"
+          node_modules/.bin/wrangler d1 execute cloudflare-bot-console-db --remote --command "$sql" --json 2>/dev/null |
+          jq -ec '.[0].results[0] | {events24h,messages24h,replies24h,notified24h,subscriptions,pendingReviews} | select(all(type=="number"))'

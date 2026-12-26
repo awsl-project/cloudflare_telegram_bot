@@ -23,7 +23,7 @@ const excerpt = (i: Issue) => ({
 
 export function groupTools(
     env: Bindings,
-    { scope, topic }: Incoming,
+    { scope, topic, body }: Incoming,
     enabled: boolean,
     config: Settings,
     storage?: DurableObjectStorage,
@@ -105,7 +105,7 @@ export function groupTools(
                 "Find official Wiki guides by keywords. Returns matched excerpts and paths for read_wiki.",
             parameters: obj({ query: str() }),
             async execute({ query }) {
-                return output(await searchWiki(env.DB, libraries, query));
+                return output(await searchWiki(env.DB, libraries, query, body));
             },
         }),
         defineTool({

@@ -6,7 +6,7 @@
 
 In **Settings → AI service**, enter an OpenAI-compatible HTTPS base URL without `/v1`, a model ID and an API key. Changing the base URL requires re-entering the key. The model must support JSON output, streaming and tool calls.
 
-In the Telegram bot’s **Default rules** or a group’s **Features**, enable mentions for direct questions. Enable auto-reply to classify ordinary messages, including questions without a question mark. Commands are excluded from automatic replies. A direct mention bypasses the automatic cooldown. Replies follow the question language. Built-in notices use platform locale when available.
+In the Telegram bot’s **Default rules** or a group’s **Features**, enable mentions for direct questions. Enable auto-reply to classify ordinary messages, including questions without a question mark. Commands are excluded from automatic replies. A direct mention bypasses the automatic cooldown. Replies follow the question language. For equally relevant English and Chinese guides, search favors the language of the question. If only a different language is available, the assistant is instructed to translate the steps and label the source language. Built-in notices use platform locale when available.
 
 | Setting | Default | Effect |
 | --- | --- | --- |

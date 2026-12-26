@@ -7,13 +7,13 @@ import { Hono } from "hono";
 import type { HonoCustomType } from "../type";
 import { membership, remove, retryRemoval, selection, target, type Review } from "./moderation";
 import { history, mask, type Incoming } from "../messages/store";
-import { classify } from "../moderation";
+import { classify, report } from "../moderation";
 import { resolveScope, scopedSettings } from "../profiles";
 
 export const reviews = new Hono<HonoCustomType>();
 
 reviews.post("/messages/classify", async (c) => {
-    const input = await c.req.json<{ scope: string; mid: number; preview?: boolean }>().catch(() => null);
+    const input = await c.req.json<{ scope: string; mid: number; enqueue?: boolean; rev?: number; preview?: boolean }>().catch(() => null);
     if (
         typeof input?.scope !== "string" ||
         !/^\d+:-\d+$/.test(input.scope) ||
@@ -25,14 +25,26 @@ reviews.post("/messages/classify", async (c) => {
     const env = c.env;
     const access = await resolveScope(env, scope);
     if (!access?.moderate) return c.text("Moderation unavailable", 403);
-    const m = await env.DB.prepare("SELECT * FROM messages WHERE scope=? AND mid=? AND sender!='Bot'")
+    const m = await env.DB.prepare("SELECT * FROM messages WHERE scope=? AND mid=? AND sender!='Bot' AND deleted_at IS NULL")
         .bind(scope, mid)
         .first<Incoming>();
     if (!m?.body) return c.text("Message unavailable", 404);
+    if (input.enqueue === true && (input.rev !== m.rev || m.sent <= Date.now() / 1000 - 172800))
+        return c.text("Message changed or expired", 409);
     const config = await scopedSettings(env, access.owner, access.chat);
     const result = await classify(env, m.body, config, m.scope).catch(() => null);
     if (!result) return c.text("Classification unavailable", 502);
     const decision = { ...result, reason: mask(result.reason).slice(0, 240) };
+    if (input.enqueue === true) {
+        const flagged = result.kind === "ad" || result.kind === "scam";
+        const pushes = flagged ? await report(env, m, decision) : null;
+        const outcome = !flagged ? "not_flagged" : pushes === null ? "superseded" : "review_created";
+        await audit(env.DB, m, "ai", {
+            manual: true, kind: result.kind, confidence: result.confidence, result: outcome, pushes,
+        });
+        if (flagged && pushes === null) return c.text("Review changed", 409);
+        return c.json({ ...decision, queued: flagged });
+    }
     if (input.preview !== true || result.kind === "ad" || result.kind === "scam") return c.json(decision);
     if (!access.ai || !access.keep) return c.text("AI unavailable", 403);
     const { answer } = await import("../agent/session");

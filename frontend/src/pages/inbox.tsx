@@ -26,8 +26,8 @@ import { Detail } from "@/components/record-detail";
 import { Empty, Status, Loading } from "@/components/common";
 
 const tabs = {
-  reviews: ["pending", "deleted", "ignored", "mistake", "all"],
-  verification: ["all", "pending", "verified", "cancelled"],
+  reviews: ["pending", "priority", "deleted", "ignored", "mistake", "all"],
+  verification: ["all", "pending", "overdue", "expired", "verified", "cancelled"],
   messages: ["all", "human", "bot"],
 };
 function day(sent: number) {
@@ -51,10 +51,14 @@ type Props = {
   refresh: () => void;
 };
 export function Inbox({ groups, bots, tools, kind, title, version, id, initial, refresh }: Props) {
-  const labels = { ...states(), all: tr("全部"), human: tr("群成员"), bot: tr("机器人回复") } as Record<
-    string,
-    string
-  >;
+  const labels = {
+    ...states(),
+    priority: tr("优先审核"),
+    overdue: tr("已超时"),
+    all: tr("全部"),
+    human: tr("群成员"),
+    bot: tr("机器人回复"),
+  } as Record<string, string>;
   const [filter, setFilter] = useState(initial || tabs[kind][0]);
   const [bot, setBot] = useState("");
   const [group, setGroup] = useState("");
@@ -327,6 +331,11 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
           )}
         </div>
       )}
+      {kind === "reviews" && ["pending", "priority"].includes(filter) && (
+        <p className="mt-3 text-sm text-muted-foreground">
+          {tr("置信度达 90% 或同一成员在该群有多条待审消息时优先显示。")}
+        </p>
+      )}
       {error ? (
         <Empty text={error} />
       ) : !rows ? (
@@ -366,9 +375,20 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                           Discord
                         </span>
                       )}
-                      {record.state && (kind !== "reviews" || record.state !== filter) && (
-                        <Status value={record.state} />
+                      {item.repeats && ((item.confidence ?? 0) >= 0.9 || item.repeats > 1) ? (
+                        <span className="shrink-0 text-xs font-medium text-orange-700 dark:text-orange-300">
+                          {tr("优先")}
+                          {item.repeats > 1 && " × " + item.repeats}
+                        </span>
+                      ) : null}
+                      {!!item.overdue && (
+                        <span className="shrink-0 text-xs text-orange-600">{tr("已超时")}</span>
                       )}
+                      {record.state &&
+                        !item.overdue &&
+                        (kind !== "reviews" || (record.state !== filter && filter !== "priority")) && (
+                          <Status value={record.state} />
+                        )}
                       <time>{new Date(item.sent * 1000).toTimeString().slice(0, 5)}</time>
                       {
                         <ChevronRight

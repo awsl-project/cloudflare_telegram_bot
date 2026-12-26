@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { api, type Item, states, score, date } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { DeleteDialog } from "@/components/delete-dialog";
-import { useTask } from "@/components/common";
+import { Confirm, useTask } from "@/components/common";
 
 export function Detail({ item, onChange }: { item: Item; onChange: () => void }) {
   const { busy, run } = useTask();
@@ -96,6 +96,66 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
               : states()[item.state]}
         </p>
       )}
+      {item.overdue === 1 && item.mid && (
+        <Confirm
+          title={tr("移除超时成员？")}
+          action={tr("移出群组")}
+          danger
+          description={tr(
+            "{0} 在 {1} 等待验证已超过 5 分钟。移除后 5 分钟可重新加入，群内历史消息可能被清除。",
+            item.sender,
+            item.nickname || item.title,
+          )}
+          onConfirm={() =>
+            run(async () => {
+              await api("verification/timeout", "POST", {
+                scope: item.scope,
+                user: Number(item.sender),
+                mid: item.mid,
+              });
+              toast.success(tr("已移出群组"));
+              onChange();
+            })
+          }
+        >
+          <Button disabled={busy} variant="outline" className="mt-3 text-destructive">
+            {tr("移除超时成员")}
+          </Button>
+        </Confirm>
+      )}
+      {!discord &&
+        !item.id &&
+        !item.state &&
+        item.body &&
+        item.sender !== "Bot" &&
+        item.sent > Date.now() / 1000 - 172800 && (
+          <Confirm
+            title={tr("重新分类消息？")}
+            action={tr("重新分类")}
+            description={tr("将这条消息交给已配置的 AI 重新判断。疑似广告或诈骗将加入人工审核并触发通知。")}
+            onConfirm={() =>
+              run(async () => {
+                const result = await api<{ queued: boolean; confidence: number; reason: string }>(
+                  "messages/classify",
+                  "POST",
+                  { scope: item.scope, mid: item.mid, rev: item.rev, enqueue: true },
+                );
+                toast.success(
+                  (result.queued ? tr("已加入审核") : tr("未发现广告")) +
+                    " · " +
+                    Math.round(result.confidence * 100) +
+                    "%",
+                  { description: result.reason },
+                );
+                if (result.queued) onChange();
+              })
+            }
+          >
+            <Button disabled={busy} variant="outline">
+              {tr("重新分类")}
+            </Button>
+          </Confirm>
+        )}
       {item.risk && item.state === "pending" && (
         <footer className="record-actions text-foreground">
           <Button disabled={busy} variant="ghost" onClick={() => decide("mistake")}>
