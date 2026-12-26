@@ -54,9 +54,10 @@ export function updateSettings(current: Settings, patch: unknown, groups: string
         if (key === "libraries") {
             if (!Array.isArray(value)) throw new Error(key);
             next.libraries = value.map((item) => {
-                const lib = validateLibrary(item, groups);
-                if (item.id !== undefined && !current.libraries.some(l => l.id === item.id))
-                    throw new Error("Unknown library");
+                const previous = item.id && current.libraries.find((lib) => lib.id === item.id);
+                if (item.id !== undefined && !previous) throw new Error("Unknown library");
+                const existing = previous && Array.isArray(previous.groups) ? previous.groups : [];
+                const lib = validateLibrary(item, [...groups, ...existing]);
                 return { ...lib, id: item.id ?? crypto.randomUUID() };
             });
             if (new Set(next.libraries.map(lib => lib.id)).size !== value.length) throw new Error("id");
@@ -105,7 +106,7 @@ function validateLibrary(input: Library, groups: string[]): Library {
     }
     if (!next.name || !next.branch) throw new Error("library");
     if (next.groups !== "all") {
-        if (!Array.isArray(next.groups) || !next.groups.length || next.groups.some((key) => !groups.includes(key)))
+        if (!Array.isArray(next.groups) || next.groups.some((key) => !groups.includes(key)))
             throw new Error("groups");
         next.groups = [...new Set(next.groups)];
     }

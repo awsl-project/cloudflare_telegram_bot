@@ -1,7 +1,6 @@
 import { tr } from "@/lib/i18n";
 import { Language } from "@/components/language";
 import { ServiceLinks } from "./configuration";
-import { Libraries } from "@/components/libraries";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { RefreshCw, ShieldCheck, Radio, Cpu } from "lucide-react";
@@ -114,11 +113,9 @@ export function Settings({
   tools,
   summary: s,
   refresh,
-  libraries,
   bot,
   group,
 }: Props & {
-  libraries?: boolean;
   bot?: BotProfile;
   group?: string;
 }) {
@@ -264,15 +261,6 @@ export function Settings({
         return;
       }
     }
-    const names = new Set<string>();
-    if (libraries)
-      for (const lib of prefs.libraries) {
-        if (!lib.name.trim() || !lib.repo.trim() || !lib.branch.trim())
-          return void toast.error(tr("请填写知识库名称、仓库和分支"));
-        if (names.has(lib.name.trim())) return void toast.error(tr("知识库名称不能重复"));
-        if (!lib.groups.length) return void toast.error(tr("请为「{0}」选择至少一个群组", lib.name));
-        names.add(lib.name.trim());
-      }
     const { days, count } = s.settings;
     if ((prefs.days && (!days || prefs.days < days)) || (prefs.count && (!count || prefs.count < count)))
       return setConfirm(draft);
@@ -384,19 +372,6 @@ export function Settings({
               </div>
             </Tabs.Content>
           </Tabs.Root>
-        </>
-      ) : libraries ? (
-        <>
-          <h1>{tr("共享知识库")}</h1>
-          <p className="lead">
-            {tr("先配置知识库和可用群组，再到各 Bot 的「知识库」中授权。两项都满足才能检索。")}
-          </p>
-          <Libraries
-            libraries={values.libraries}
-            groups={s.groups}
-            dirty={dirty}
-            onChange={(libraries) => setDraft({ ...draft, libraries })}
-          />
         </>
       ) : (
         <>

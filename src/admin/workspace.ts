@@ -1,5 +1,5 @@
 import { databaseStatus } from "../database";
-import { groupKey } from "../../shared/groups";
+import { groupKey, libraryKey } from "../../shared/groups";
 import { syncWiki } from "../agent/wiki";
 import { groups, syncGroupTitles } from "../groups";
 import type { Settings } from "../../shared/admin";
@@ -56,7 +56,7 @@ workspace.get("/summary", async (c) => {
     for (const group of config.groups) {
         if (group.platform === "discord" && apps.size > 1) group.discordName = apps.get(group.discordBot!);
         group.nickname = aliases[groupKey(group)];
-        group.title = titles[groupKey(group)];
+        group.title = titles[groupKey(group)] ?? group.title;
     }
     return c.json({
         ...config,
@@ -95,7 +95,7 @@ workspace.post("/settings", async (c) => {
         const patch = await c.req.json();
         if (!patch || typeof patch !== "object" || Object.keys(patch).some(k => !["days", "count", "pushTitle", "pushBody", "libraries"].includes(k)))
             return c.text("Use bot settings for rule changes", 400);
-        next = updateSettings(current, patch, groups(c.env).map(groupKey));
+        next = updateSettings(current, patch, groups(c.env).map(libraryKey));
     } catch (error) {
         if (error instanceof Error && error.message === "Overlapping document directories")
             return c.text(error.message, 409);

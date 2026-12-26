@@ -242,7 +242,7 @@ test("one group can combine global and shared libraries without accessing other 
     const groups = ["telegram:-2", "telegram:-3", "telegram:-4"];
     const shared = { ...old, name: "Shared", repo: "org/shared", groups: groups.slice(0, 2) };
     const other = { ...old, name: "Other", repo: "org/other", groups: [groups[2]] };
-    for (const wrong of [[], null, ["telegram:-999"], "telegram:-2"]) {
+    for (const wrong of [null, ["telegram:-999"], "telegram:-2"]) {
         assert.throws(() => updateSettings(defaults, { libraries: [{ ...shared, groups: wrong }] }, groups));
     }
     const nested = { ...shared, repo: old.repo, docs: "docs/restricted" };

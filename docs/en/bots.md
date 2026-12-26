@@ -29,7 +29,8 @@ Add each Discord application under **My bots**. All applications share one endpo
 
 1. Create an application in the [Discord Developer Portal](https://discord.com/developers/applications). Install it in a test server with `bot` and `applications.commands`. Grant View Channel and Send Messages.
 2. Save the token in **My bots → Add Discord bot**. The console retrieves the application ID and verification key. Copy the displayed URL, such as `https://bot.example.org/webhook/discord`, into **Interactions Endpoint URL** in the portal and save. [Allow the path through Access](deploy.md) if applicable.
-3. Under **Channels**, enter the server ID and channel ID, then enable **Slash commands**. Check the endpoint and key under **Connection status**. Open **Commands**, sync the menu and test `/ping` in the channel.
+3. Under **Channels → Select server**, choose a server and confirm. This enables slash commands and `/ask` in current text and announcement channels where the bot can view and send messages. History sync is enabled where permitted. Notify members first. Select the server again to include new channels, or add individual channels manually.
+4. Check the endpoint and key under **Connection status**. Open **Commands**, sync the menu and test `/ping` in the channel.
 
 Each channel starts with only slash commands enabled.
 

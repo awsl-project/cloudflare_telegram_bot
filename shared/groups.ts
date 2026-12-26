@@ -24,12 +24,33 @@ export type Group = {
   bots?: string[];
   discordBot?: string;
   discordName?: string;
+  serverName?: string;
 };
 
 export const isDiscordBot = (key: string) => /^discord:[0-9]{16,20}$/.test(key);
 export const groupKey = ({ platform, id, discordBot }: Group) => (discordBot ?? platform) + ":" + id;
 export const belongsToDiscord = (g: Group, key: string) =>
   g.platform === "discord" && g.discordBot === key;
+export const libraryKey = (g: Group) =>
+  g.platform === "discord" ? g.discordBot + ":" + g.id.split(":")[0] : groupKey(g);
+
+export function libraryTargets(groups: Group[], translate: (s: string) => string) {
+  const result = new Map<string, { key: string; name: string; group: Group; count: number }>();
+  for (const group of groups) {
+    const key = libraryKey(group);
+    const target = result.get(key);
+    if (target) {
+      target.count++;
+      continue;
+    }
+    const name = group.platform === "telegram"
+      ? groupName(group, translate)
+      : group.serverName || translate("服务器") + " " + group.id.split(":")[0];
+    result.set(key, { key, name, group, count: 1 });
+  }
+  return Array.from(result.values());
+}
+
 export function groupName(g: Group, translate: (s: string) => string) {
   const name = g.nickname || g.title || translate(g.platform === "discord" ? "频道 " : "群聊 ") + g.id.slice(-6);
   return g.discordName ? g.discordName + " · " + name : name;

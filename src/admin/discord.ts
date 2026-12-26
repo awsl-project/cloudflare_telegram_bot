@@ -2,12 +2,39 @@ import { DiscordAPIError } from "@discordjs/rest";
 import { Routes } from "discord-api-types/v10";
 import { Hono } from "hono";
 import { discordId, discordMessageKey } from "../../shared/groups";
+import { askConflict, catalog } from "../commands/catalog";
+import { saveConfig } from "../config";
+import { enableServer, servers } from "../discord/servers";
 import { audit } from "../audit";
 import { discord } from "../discord/rest";
 import { discordChannels } from "../groups";
 import type { HonoCustomType } from "../type";
 
 export const discordAdmin = new Hono<HonoCustomType>();
+
+discordAdmin.get("/servers", async (c) => {
+    const app = c.env.config.discord.find((a) => a.key === c.req.query("bot"));
+    if (!app) return c.notFound();
+    const list = await servers(app).catch(() => null);
+    if (!list) return c.text("无法读取服务器，请检查 Bot 的连接状态。", 502);
+    return c.json(list.map(({ id, name }) => ({ id, name })));
+});
+
+discordAdmin.put("/servers", async (c) => {
+    const app = c.env.config.discord.find((a) => a.key === c.req.query("bot"));
+    if (!app) return c.notFound();
+    const input = await c.req.json<{ id: string; revision: string }>().catch(() => null);
+    if (!input || typeof input.id !== "string" || !discordId.test(input.id)) return c.text("请检查服务器和频道 ID", 400);
+    if (input.revision !== c.env.revision) return c.text("配置已更新，请刷新后重试", 409);
+    const conflict = askConflict((await catalog(c.env, app.key)).commands);
+    if (conflict) return c.text(conflict, 400);
+    const next = structuredClone(c.env.config);
+    const result = await enableServer(next, app, input.id).catch(() => null);
+    if (result === null) return c.text("无法读取频道，请检查 Bot 的服务器权限。", 502);
+    if (!result?.count) return c.text("没有可查看和发言的文字频道。", 400);
+    if (!(await saveConfig(c.env, next))) return c.text("配置已更新，请刷新后重试", 409);
+    return c.json(result);
+});
 
 discordAdmin.post("/manage", async (c) => {
     const input = await c.req.json<{ id: string; action: string; target: string }>().catch(() => null);

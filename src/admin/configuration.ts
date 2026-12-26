@@ -2,7 +2,7 @@ import { efforts, protocols, supportsTemperature, type Protocol } from "../../sh
 import { Hono } from "hono";
 import { Telegram } from "telegraf";
 import { generateVAPIDKeys } from "web-push";
-import { discordId, groupKey, isDiscordBot } from "../../shared/groups";
+import { discordId, groupKey, isDiscordBot, libraryKey } from "../../shared/groups";
 import { askConflict, catalog } from "../commands/catalog";
 import { endpoint } from "../commands/webhook";
 import { saveConfig } from "../config";
@@ -131,10 +131,11 @@ configuration.put("/config/:section", async (c) => {
                 return c.text("请先关闭群验证并处理待验证成员", 409);
             group.bots = group.bots?.filter((b) => b !== bot);
             if (!group.bots?.length) {
-                const key = groupKey(group);
+                const key = libraryKey(group);
+                const last = !next.groups.some((g) => g !== group && libraryKey(g) === key);
                 if (
                     (await settings(env.DB)).libraries.some(
-                        (l) => l.groups !== "all" && l.groups.includes(key),
+                        (l) => l.groups !== "all" && (l.groups.includes(groupKey(group)) || (last && l.groups.includes(key))),
                     )
                 )
                     return c.text("请先从共享知识库中移除此群组", 409);

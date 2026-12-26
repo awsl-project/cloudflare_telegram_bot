@@ -13,6 +13,70 @@ import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { api, type Summary } from "@/lib/api";
 
+function Servers({
+  bot,
+  revision,
+  refresh,
+}: {
+  bot: string;
+  revision: string;
+  refresh: () => Promise<void>;
+}) {
+  const [list, setList] = useState<{ id: string; name: string }[]>();
+  const { busy, pending, run } = useTask();
+  const url = "discord/servers?bot=" + bot;
+  return (
+    <>
+      <Button
+        variant="outline"
+        disabled={busy}
+        loading={pending === "load"}
+        aria-expanded={!!list}
+        onClick={() => (list ? setList(undefined) : run(async () => setList(await api(url)), "load"))}
+      >
+        {list ? tr("收起服务器") : tr("选择服务器")}
+      </Button>
+      {list && (
+        <div className="setting-group mt-3 basis-full">
+          {!list.length && <Empty text={tr("此 Bot 尚未加入服务器。")} />}
+          {list.map(({ id, name }) => (
+            <Confirm
+              key={id}
+              title={tr("启用「{0}」的全部文字频道？", name)}
+              description={tr(
+                "开启斜杠命令和 /ask，有历史权限的频道还会同步聊天记录。保留原有手动管理权限。",
+              )}
+              action={tr("启用")}
+              onConfirm={() =>
+                run(async () => {
+                  const result = await api<{ count: number; history: number }>(url, "PUT", { id, revision });
+                  await refresh();
+                  toast.success(
+                    tr(
+                      "已启用 {0} 个频道，其中 {1} 个同步历史。请到命令页同步菜单。",
+                      result.count,
+                      result.history,
+                    ),
+                  );
+                })
+              }
+            >
+              <button className="bot-row w-full text-left" disabled={busy}>
+                <GroupAvatar group={id} size={36} />
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate">{name}</b>
+                  <span className="text-sm text-muted-foreground">{id}</span>
+                </span>
+                <ChevronRight />
+              </button>
+            </Confirm>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 function DiscordActions({ id, bot }: { id: string; bot: string }) {
   const { busy, run } = useTask();
   const [action, setAction] = useState("delete");
@@ -145,7 +209,7 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
           <p className="mt-1 text-xs break-all text-muted-foreground">
             {discord ? (
               <>
-                {tr("服务器")} {id.split(":")[0]}
+                {group.serverName || tr("服务器")} {id.split(":")[0]}
                 <br />
                 {tr("频道")} {id.split(":")[1]}
               </>
@@ -218,6 +282,7 @@ export function Groups({
       </p>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-x-2">
         <GroupEditor discordBot={discordBot} summary={summary} refresh={refresh} bot={bot} />
+        {!bot && <Servers bot={discordBot} revision={summary.services.revision} refresh={refresh} />}
         {bot && !!assigned.length && (
           <Button
             variant="ghost"

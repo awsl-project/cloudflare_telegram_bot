@@ -18,7 +18,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { enabledFeatures, type BotProfile, type Summary } from "../../../shared/admin";
-import { belongsToDiscord, discordCommandsEnabled, groupName, groupKey } from "../../../shared/groups";
+import {
+  belongsToDiscord,
+  discordCommandsEnabled,
+  groupName,
+  groupKey,
+  libraryKey,
+  libraryTargets,
+} from "../../../shared/groups";
 import { api } from "@/lib/api";
 import { Empty, Loading, useTask } from "@/components/common";
 import { GroupAvatar } from "@/components/group-avatar";
@@ -41,6 +48,7 @@ type Props = {
 function Grants({ bot, summary, refresh }: Pick<Props, "summary" | "refresh"> & { bot: BotProfile }) {
   const { busy, run } = useTask();
   const libs = summary.settings.libraries;
+  const targets = libraryTargets(summary.groups, tr);
   const [changes, setChanges] = useState<string[]>();
   const selected = changes ?? bot.libraries;
   return (
@@ -59,9 +67,8 @@ function Grants({ bot, summary, refresh }: Pick<Props, "summary" | "refresh"> & 
                 {lib.groups === "all"
                   ? tr("全部群组")
                   : lib.groups
-                      .map((k) => summary.groups.find((g) => groupKey(g) === k))
-                      .map((g) => (g ? groupName(g, tr) : tr("未配置群组")))
-                      .join("、")}{" "}
+                      .map((key) => targets.find((target) => target.key === key)?.name || tr("原频道授权"))
+                      .join("、") || tr("未分配")}{" "}
                 · {lib.repo}
               </span>
             </span>
@@ -179,10 +186,12 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
     );
   if (discord) {
     const channels = groups.filter((g) => belongsToDiscord(g, id));
-    const servers = new Set(channels.map((g) => g.id.split(":")[0]));
+    const servers = libraryTargets(channels, tr);
     const commands = channels.filter(discordCommandsEnabled).length;
     const libraries = summary.settings.libraries.filter((lib) =>
-      channels.some((g) => lib.groups === "all" || lib.groups.includes(groupKey(g))),
+      channels.some(
+        (g) => lib.groups === "all" || lib.groups.includes(libraryKey(g)) || lib.groups.includes(groupKey(g)),
+      ),
     );
     return (
       <div className="wrap manage">
@@ -208,22 +217,24 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
         ) : section === "libraries" ? (
           <>
             <h1>{tr("知识库")}</h1>
-            <p className="lead">{tr("每个频道的 /ask 只使用分配给该频道的知识库和全局知识库。")}</p>
+            <p className="lead">{tr("知识库按服务器分配，问答上下文按频道隔离。")}</p>
             <div className="setting-group">
-              {channels.map((g) => (
-                <div key={g.id} className="setting-row">
+              {servers.map(({ key, name, count }) => (
+                <div key={key} className="setting-row">
                   <div className="min-w-0">
-                    <h3 className="break-words">{groupName(g, tr)}</h3>
+                    <h3 className="break-words">{name}</h3>
                     <p className="break-words">
                       {libraries
-                        .filter((lib) => lib.groups === "all" || lib.groups.includes(groupKey(g)))
-                        .map((lib) => lib.name)
-                        .join(", ") || tr("未配置")}
+                        .flatMap((lib) => {
+                          if (lib.groups === "all" || lib.groups.includes(key)) return [lib.name];
+                          return lib.groups.some((id) => id.startsWith(key + ":"))
+                            ? [lib.name + " · " + tr("原频道授权")]
+                            : [];
+                        })
+                        .join(", ") || tr("未分配")}
                     </p>
                   </div>
-                  <span className="text-sm text-muted-foreground">
-                    /ask · {g.flags[2] ? tr("已开启") : tr("未开启")}
-                  </span>
+                  <span className="shrink-0 text-sm text-muted-foreground">{tr("{0} 个频道", count)}</span>
                 </div>
               ))}
               {!channels.length && <Empty icon={Hash} text={tr("还没有配置频道")} />}
@@ -247,7 +258,7 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
                     tr("频道管理"),
                     Hash,
                     "bg-blue-500",
-                    tr("{0} 个服务器 · {1} 个频道", servers.size, channels.length),
+                    tr("{0} 个服务器 · {1} 个频道", servers.length, channels.length),
                   ],
                   ["commands", tr("命令"), SquareTerminal, "bg-purple-500", tr("{0} 个频道已启用", commands)],
                 ],

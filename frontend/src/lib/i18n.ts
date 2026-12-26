@@ -119,6 +119,34 @@ const english: Record<string, string> = {
   入群验证: "Verification",
   "我的 Bot": "My bots",
   共享知识库: "Knowledge bases",
+  启用: "Enable",
+  "选择服务器": "Select server",
+  "收起服务器": "Hide servers",
+  "此 Bot 尚未加入服务器。": "This bot has not joined any servers.",
+  "启用「{0}」的全部文字频道？": "Enable all text channels in {0}?",
+  "开启斜杠命令和 /ask，有历史权限的频道还会同步聊天记录。保留原有手动管理权限。": "Enable slash commands and /ask. Sync messages where history access is available. Keep existing manual moderation permissions.",
+  "已启用 {0} 个频道，其中 {1} 个同步历史。请到命令页同步菜单。": "Enabled {0} channels with history in {1}. Sync the menu under Commands.",
+  "无法读取服务器，请检查 Bot 的连接状态。": "Could not load servers. Check the bot connection.",
+  "无法读取频道，请检查 Bot 的服务器权限。": "Could not load channels. Check the bot permissions.",
+  "没有可查看和发言的文字频道。": "No text channels allow this bot to view and send messages.",
+  "未分配": "Unassigned",
+  "已分配 {0} 处": "{0} assignments",
+  "知识库已移除": "Library removed",
+  "原频道授权": "Existing channel access",
+  "资料来源": "Source",
+  "编辑知识库": "Edit library",
+  "搜索知识库或仓库": "Search libraries or repositories",
+  "没有匹配的知识库": "No matching libraries",
+  "每 {0} 天自动同步文档。": "Documents sync every {0} days.",
+  "选择知识库，编辑资料来源或分配给 Telegram 群和 Discord 服务器。": "Choose a library to edit its source or assign it to Telegram groups and Discord servers.",
+  "知识库按服务器分配，问答上下文按频道隔离。": "Libraries are shared by server. Conversations stay within each channel.",
+  "Telegram 群组": "Telegram groups",
+  "Discord 服务器": "Discord servers",
+  "所有群组和服务器": "All groups and servers",
+  "包括以后加入的群组和服务器。": "This includes future groups and servers.",
+  "可以先保存知识库，稍后再分配。": "You can save this library now and assign it later.",
+  "Telegram 还需在 Bot 的知识库页面授权。": "Telegram also requires access in the bot’s library settings.",
+  "将取消此知识库的全部授权，不会删除 GitHub 仓库。": "Removes all access to this library. The GitHub repository stays intact.",
   推送通知: "Notifications",
   系统设置: "Settings",
   群组管理: "Group management",
@@ -206,7 +234,6 @@ const english: Record<string, string> = {
   "添加公开 GitHub 仓库，供机器人检索文档和 Issues。":
     "Add a public GitHub repository to let bots search its docs and issues.",
   全局: "Global",
-  请选择群组: "Select groups",
   新知识库: "New library",
   名称: "Name",
   "例如，部署指南": "Deployment guide",
@@ -217,13 +244,8 @@ const english: Record<string, string> = {
   文档公开地址: "Public docs URL",
   "留空仅检索 Issues": "Leave blank to search issues only",
   可用范围: "Access",
-  指定群组: "Selected groups",
-  "所有当前和未来加入的群组都可使用。": "Available to all current and future groups.",
   暂无已配置的群组: "No groups configured",
   移除知识库: "Remove library",
-  "各群可以同时使用全局库和分配给它的知识库。每":
-    "Groups can use both global and assigned libraries. Automatic updates every ",
-  "天自动更新，保存后也可以手动同步文档。": " days. You can also sync manually after saving.",
   已删除消息并封禁用户: "Messages deleted and user banned",
   已删除消息: "Message deleted",
   已标记为误报: "Marked as a false positive",
@@ -251,7 +273,6 @@ const english: Record<string, string> = {
   "{0} 个频道已启用": "Enabled in {0} channels",
   "每个频道独立设置命令、聊天记录、AI 问答和手动管理。": "Configure commands, history, AI answers and manual actions per channel.",
   "请先为至少一个频道开启斜杠命令。": "Enable slash commands in at least one channel first.",
-  "每个频道的 /ask 只使用分配给该频道的知识库和全局知识库。": "/ask uses global libraries and those assigned to the current channel.",
   复制地址: "Copy URL",
   回调地址已复制: "Endpoint URL copied",
   请手动复制回调地址: "Please copy the endpoint URL manually",
@@ -304,8 +325,8 @@ const english: Record<string, string> = {
     "After saving, set Interactions Endpoint URL in the Discord Developer Portal to the address below.",
   "同步失败，请检查 Discord 应用、机器人权限和频道设置。":
     "Sync failed. Check the application, bot permissions and channel settings.",
-  "同一分支的文档目录不能重叠。共享同一知识库时，请在指定群组里多选。":
-    "Docs directories on the same branch cannot overlap. Assign multiple groups to a shared library instead.",
+  "同一分支的文档目录不能重叠。可在同一知识库中勾选多个群组或服务器。":
+    "Docs directories on the same branch cannot overlap. You can assign a library to multiple groups and servers.",
   "请检查群组范围、仓库、分支、文档路径、HTTPS 地址和必填文案。":
     "Check group access, repository, branch, docs paths, HTTPS URLs and required fields.",
   "文档同步失败，请检查仓库权限、分支和 GitHub 限流。":
@@ -573,7 +594,6 @@ const english: Record<string, string> = {
   "请在每条欢迎消息中保留一个 {user}": "Keep one {user} in each welcome message.",
   "请填写知识库名称、仓库和分支": "Enter a library name, repository and branch",
   知识库名称不能重复: "Library names must be unique",
-  "请为「{0}」选择至少一个群组": "Select at least one group for “{0}”",
   "未单独设置的选项跟随 Bot。修改只对本群生效。":
     "Unset options inherit bot defaults. Changes apply only to this group.",
   "已添加的群聊默认使用这些设置，群内可单独调整。":
@@ -600,8 +620,6 @@ const english: Record<string, string> = {
   验证成功提示: "Success message",
   非本人点击: "Wrong member",
   验证不可用: "Verification unavailable",
-  "先配置知识库和可用群组，再到各 Bot 的「知识库」中授权。两项都满足才能检索。":
-    "Configure libraries and groups here, then grant access for each bot. Both are required.",
   "控制台的共用设置。审核、答疑和入群规则在各 Bot 下管理。":
     "Shared settings. Manage reviews, answers and verification under each bot.",
   消息保留: "Message retention",

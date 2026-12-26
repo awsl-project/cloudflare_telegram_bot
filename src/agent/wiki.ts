@@ -30,8 +30,11 @@ export async function publicRepo(env: Bindings, repo: string) {
 }
 
 export function librariesFor(config: Settings, scope: string) {
-    const key = scope.startsWith("discord:") ? scope : "telegram:" + scope.split(":")[1];
-    return config.libraries.filter((lib) => lib.groups === "all" || lib.groups.includes(key));
+    const discord = scope.startsWith("discord:");
+    const key = discord ? scope.slice(0, scope.lastIndexOf(":")) : "telegram:" + scope.split(":")[1];
+    return config.libraries.filter(({ groups }) =>
+        groups === "all" || groups.includes(key) || (discord && groups.includes(scope)),
+    );
 }
 
 export async function syncWiki(env: Bindings, config: Settings, force = true) {

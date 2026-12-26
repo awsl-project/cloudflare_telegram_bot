@@ -35,6 +35,7 @@ import { Overview } from "@/pages/overview";
 import { Audit } from "@/pages/audit";
 import { Inbox } from "@/pages/inbox";
 import { Devices } from "@/pages/devices";
+import { Libraries } from "@/components/libraries";
 import { Settings } from "@/pages/settings";
 
 export function App() {
@@ -265,10 +266,11 @@ export function App() {
             <Devices summary={summary} refresh={afterSave} />
           ) : page === "settings" && id ? (
             <Service key={id} section={id} summary={summary} refresh={afterSave} />
-          ) : page === "settings" || page === "libraries" ? (
+          ) : page === "libraries" ? (
+            <Libraries summary={summary} refresh={afterSave} />
+          ) : page === "settings" ? (
             <Settings
               key={page}
-              libraries={page === "libraries"}
               tools={tools}
               summary={summary}
               refresh={afterSave}

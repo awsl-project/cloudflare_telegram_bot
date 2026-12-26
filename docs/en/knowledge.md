@@ -38,13 +38,12 @@ The assistant prioritizes the project named or linked in the question, then cons
 
 In AI audit event details, `modelCalls`, `toolCalls` and `totalTokens` count model responses, requested tool calls and provider-reported tokens for the Pi reply, excluding classification. Each reply has a six-round limit. The final round disables tool calls so the model can answer from existing evidence. An unanswered run can include `piFailure`.
 
-## Give a group access
+## Assign a library
 
-1. Under **Knowledge bases**, add a public GitHub repository and select **Global** or specific groups. Use a unique name. Enter the branch, documents folder and public documentation base URL. Leave the public URL blank to search issues only.
-2. Save and select **Sync documents**. Optionally configure a read-only GitHub token in Settings.
-3. Under **My bots → the Telegram bot → Knowledge bases**, grant that bot access and save. Test with an explicit mention in a selected group.
-
-![The deployment guide is restricted to two groups](../images/libraries-en.png)
+1. Under **Knowledge bases**, select **Add library**. Enter a unique name and public GitHub repository. The branch defaults to `main`. Leave the public URL blank to search issues only. You can save a library before assigning it.
+2. Open a library and choose Telegram groups or Discord servers under **Access**. Save your changes. **All groups and servers** includes future targets. Existing channel grants remain restricted until you select the corresponding server and save.
+3. Telegram also requires a grant under **My bots → the Telegram bot → Knowledge bases**. Discord channels on the same server share the selected bot’s libraries and keep separate conversations.
+4. If you entered a public documentation URL, select **Sync documents**. Optionally configure a read-only GitHub token in Settings.
 
 For example, a bot serving Support, Developers and Design can use the following library in the first two groups. Design cannot retrieve it. A global handbook with `"groups": "all"` can serve all three once granted to the bot. A global scope still requires a bot grant.
 

@@ -258,3 +258,70 @@ test("Discord migration is atomic and scopes old D1 data exactly once across con
     assert.equal(DB.prepare("SELECT json_extract(catalog,'$.version') AS v FROM discord_commands WHERE id=?")
         .bind(bot).first("v"), "original");
 });
+
+test("selecting a Discord server enables only permitted text channels for the chosen bot", async (t) => {
+    const { first, legacy, put, load, summary } = await workspace(t);
+    const [server, channel] = legacy.DISCORD_CHANNELS.split(":");
+    const bot = "discord:" + legacy.DISCORD_APPLICATION_ID;
+    const other = "120000000000000006";
+    const role = "120000000000000007";
+    const path = "discord/servers?bot=" + bot;
+    const overwrite = (id, deny, allow = 0, type = 0) => ({ id, deny: String(deny), allow: String(allow), type });
+    const text = { type: 0, guild_id: server, name: "general", id: channel };
+    const channels = [
+        text,
+        { ...text, id: "123000000000000001", type: 2 },
+        { ...text, id: "123000000000000002", permission_overwrites: [overwrite(server, 1024)] },
+        { ...text, id: "123000000000000003", permission_overwrites: [overwrite(role, 2048)] },
+        { ...text, id: "123000000000000004", type: 5, permission_overwrites: [overwrite(server, 65536)] },
+        { ...text, id: "123000000000000005", permission_overwrites: [overwrite(server, 1024), overwrite(role, 0, 1024)] },
+        { ...text, id: "123000000000000006", permission_overwrites: [overwrite(legacy.DISCORD_APPLICATION_ID, 1024, 0, 1)] },
+    ];
+    t.mock.method(globalThis, "fetch", async (url) => {
+        const path = new URL(url).pathname;
+        if (path.endsWith("/users/@me/guilds"))
+            return Response.json([{ id: server, name: "Example", permissions: String(1024 | 2048 | 65536) }]);
+        if (path.endsWith("/members/" + legacy.DISCORD_APPLICATION_ID))
+            return Response.json({ user: { id: legacy.DISCORD_APPLICATION_ID }, roles: [role] });
+        if (path.endsWith("/channels")) return Response.json(channels);
+        throw new Error("Unexpected request");
+    });
+    assert.deepEqual(await (await admin.request("/" + path, {}, first)).json(), [{ id: server, name: "Example" }]);
+    const revision = first.revision;
+    assert.equal((await put(path, { id: other, revision })).status, 400);
+    assert.equal((await put("discord/servers?bot=discord:" + other, { id: server, revision })).status, 404);
+    assert.deepEqual(await (await put(path, { id: server, revision })).json(), { count: 3, history: 2 });
+    assert.equal((await put(path, { id: server, revision })).status, 409);
+    assert.equal((await put(path, { id: server, revision: (await load()).revision })).status, 200);
+    const result = (await summary()).groups.filter((g) => g.platform === "discord");
+    assert.equal(result.length, 3);
+    assert.ok(result.every((g) => g.discordBot === bot && g.serverName === "Example" && !g.flags[3]));
+    assert.deepEqual(result.map((g) => g.id.split(":")[1].slice(-1)), ["0", "4", "5"]);
+    assert.deepEqual(result[1].flags, [true, false, true, false]);
+});
+
+test("libraries can be unassigned or granted to a Telegram group and a Discord server without crossing bots", async (t) => {
+    const { load, legacy, summary, put } = await workspace(t);
+    const { module: { librariesFor } } = await runnerImport("./src/agent/wiki.ts");
+    const [server, channel] = legacy.DISCORD_CHANNELS.split(":");
+    const bot = "discord:" + legacy.DISCORD_APPLICATION_ID;
+    const target = bot + ":" + server;
+    const save = async (lib) => admin.request("/settings", { method: "POST", body: JSON.stringify({ libraries: [lib] }) }, await load());
+    const lib = { name: "Docs", repo: "demo/docs", docs: "", wiki: "", branch: "main", groups: [] };
+    assert.equal((await save(lib)).status, 200);
+    const before = (await summary()).settings;
+    assert.equal(librariesFor(before, target + ":" + channel).length, 0);
+    const grant = (groups) => save({ ...before.libraries[0], groups });
+    assert.equal((await grant([target + ":" + channel])).status, 400);
+    assert.equal((await grant([target, "telegram:-22"])).status, 200);
+    const active = (await summary()).settings;
+    const other = "123000000000000088";
+    for (const scope of [target + ":" + channel, target + ":" + other, "10:-22"])
+        assert.equal(librariesFor(active, scope).length, 1);
+    for (const scope of ["discord:" + other + ":" + server + ":" + channel, bot + ":" + other + ":" + channel, "10:-23"])
+        assert.equal(librariesFor(active, scope).length, 0);
+    const change = async (id, patch) => put("config/group", { bot, id, revision: (await load()).revision, ...patch });
+    assert.equal((await change(server + ":" + other, { flags: "1010" })).status, 200);
+    assert.equal((await change(legacy.DISCORD_CHANNELS, { remove: "yes" })).status, 200);
+    assert.equal((await change(server + ":" + other, { remove: "yes" })).status, 409);
+});

@@ -85,7 +85,7 @@ async function request<T>(
     throw new Error(auth ? tr("管理密钥有误，请重试。") : tr("请重新登录"));
   }
   if (
-    (path.startsWith("config/") && [400, 409, 502].includes(r.status)) ||
+    ((path.startsWith("config/") || path.startsWith("discord/servers?")) && [400, 409, 502].includes(r.status)) ||
     (path.startsWith("commands?bot=discord") && r.status === 422)
   )
     throw new Error(tr((await r.text()).slice(0, 120)));
@@ -95,7 +95,7 @@ async function request<T>(
   if (endpoint === "discord/sync" && !r.ok)
     throw new Error(tr("同步失败，请检查 Discord 应用、机器人权限和频道设置。"));
   if (path === "settings" && r.status === 409)
-    throw new Error(tr("同一分支的文档目录不能重叠。共享同一知识库时，请在指定群组里多选。"));
+    throw new Error(tr("同一分支的文档目录不能重叠。可在同一知识库中勾选多个群组或服务器。"));
   if (path === "settings" && r.status === 400)
     throw new Error(tr("请检查群组范围、仓库、分支、文档路径、HTTPS 地址和必填文案。"));
   if (path === "wiki/sync" && r.status === 502)
