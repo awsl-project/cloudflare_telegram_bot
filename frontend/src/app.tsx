@@ -1,4 +1,5 @@
 import { Language } from "@/components/language";
+import { version as appVersion } from "../../package.json";
 import { tr, useLanguage } from "@/lib/i18n";
 import { Service } from "@/pages/configuration";
 import { GroupAvatar } from "@/components/group-avatar";
@@ -6,6 +7,7 @@ import { toast } from "sonner";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  ArrowUpRight,
   Bell,
   Menu,
   BookOpen,
@@ -152,7 +154,7 @@ export function App() {
           );
         })}
       </nav>
-      <footer className="shrink-0 border-t px-1 pt-4 pb-3">
+      <footer className="shrink-0 border-t px-1 pt-4 pb-1">
         <div className="flex items-center gap-2.5 px-1">
           <span
             aria-hidden="true"
@@ -185,6 +187,17 @@ export function App() {
               }
             }}
           />
+        </div>
+        <div className="flex items-center justify-between px-2 text-xs text-muted-foreground">
+          <a
+            href="https://github.com/awsl-project/cloudflare-bot-console"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-9 items-center gap-1 font-medium hover:text-primary max-sm:min-h-11"
+          >
+            GitHub <ArrowUpRight aria-hidden size={14} />
+          </a>
+          <span className="tabular-nums">v{appVersion}</span>
         </div>
       </footer>
     </div>
