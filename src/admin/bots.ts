@@ -35,7 +35,7 @@ async function initialize(env: Bindings, host: string, selected?: string) {
         ).first("hash");
         if (previous === fingerprint) return;
     }
-    if (host && !host.startsWith("localhost")) {
+    if (host !== "localhost") {
         for (const url of urls) {
             const probe = await fetch(url, {
                 method: "POST",

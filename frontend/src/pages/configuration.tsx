@@ -200,7 +200,7 @@ export function BotEditor({
           const result = await api<{ id?: string; state?: string }>(
             "config/" + (discord ? "discord" : "telegram"),
             "PUT",
-            { ...fields, id: existing?.id, revision },
+            { ...fields, id: existing?.id, version: bot?.version, revision },
           );
           if (result.state === "failed") toast.warning(tr("已保存，请重新检查连接"));
           return discord ? "bots/discord" : "bots/" + result.id + "/status";

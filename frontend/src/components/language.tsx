@@ -1,6 +1,5 @@
-import { tr } from "@/lib/i18n";
+import { tr, preference } from "@/lib/i18n";
 import { Languages } from "lucide-react";
-import { preference } from "@/lib/i18n";
 
 export function Language() {
   return (

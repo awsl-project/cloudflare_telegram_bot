@@ -24,8 +24,8 @@ export function telegramGroups(env: Bindings, id: string) {
     return groups(env).filter((g) => g.platform === "telegram" && g.bots?.includes(id));
 }
 
-function initial(env: Bindings, id: string, previous?: Settings): BotProfile {
-    const chats = telegramGroups(env,id);
+export function initialProfile(env: Bindings, id: string, previous?: Settings): BotProfile {
+    const chats = telegramGroups(env, id);
     const config = previous ?? defaults;
     const rules = Object.fromEntries(ruleKeys.map((key) => [key, config[key]])) as Pick<
         Settings,
@@ -74,7 +74,7 @@ export async function migrateBots(env: Bindings) {
     }
     for (const token of missing) {
         const id = botId(token);
-        const profile = initial(env, id, config);
+        const profile = initialProfile(env, id, config);
         const empty = JSON.stringify({ version: crypto.randomUUID(), commands: [] });
         tasks.push(
             db

@@ -82,11 +82,12 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
 
     const bot = newTelegramBot(env, "1:test");
     bot.botInfo = { id: 1, username: "demo_bot", is_bot: true, first_name: "Demo" };
-    const send = (text) =>
+    const send = (text,language_code) =>
         bot.handleUpdate({
             update_id: 1,
             message: {
                 chat: { id: 3, type: "private" },
+                from: { id: 3, is_bot: false, first_name: "Test",language_code },
                 text,
                 message_id: 1,
                 entities: [{ type: "bot_command", offset: 0, length: text.length }],
@@ -95,6 +96,10 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
     const hook = t.mock.method(globalThis, "fetch", async () => Response.json({ items: [{ text: "ok" }] }));
     await send("/start");
     assert.match(calls.at(-1).args.text, /\/news: News/);
+    await send("/start","en");
+    assert.match(calls.at(-1).args.text,/Welcome!.*\n\n\/start: Get started/);
+    await send("/start","zh-hans");
+    assert.match(calls.at(-1).args.text,/欢迎使用/);
     await send("/disabled");
     await send("/news@another_bot");
     assert.equal(hook.mock.callCount(), 0);

@@ -5,7 +5,7 @@ import { discordId, groupKey } from "../../shared/groups";
 import { endpoint } from "../commands/webhook";
 import { saveConfig } from "../config";
 import { discord } from "../discord/commands";
-import { botId, botToken, migrateBots } from "../profiles";
+import { botId, botToken, profile } from "../profiles";
 import { settings } from "../settings";
 import type { HonoCustomType } from "../type";
 
@@ -24,7 +24,7 @@ configuration.put("/config/:section", async (c) => {
     const next = structuredClone(env.config);
     const { id = "", token = "", name = "", bot = "" } = data;
     if (name.length > 64 || name !== name.trim()) return c.text("请检查名称", 400);
-    let telegram: { id: string; username: string; name: string } | undefined;
+    let telegram: { id: string; username: string; name: string; version?: string } | undefined;
 
     if (section === "ai") {
         const { url, model, key } = data;
@@ -61,7 +61,14 @@ configuration.put("/config/:section", async (c) => {
         if (!me?.username || String(me.id) !== key || !me.is_bot)
             return c.text("Telegram 无法验证此 Bot", 502);
         next.telegram = [...next.telegram.filter((t) => botId(t) !== key), token];
-        telegram = { id: key, username: me.username, name: name || me.first_name };
+        const current = id ? await profile(env, id) : undefined;
+        if (current && current.version !== data.version) return c.text("配置已更新，请刷新后重试", 409);
+        telegram = {
+            id: key,
+            username: me.username,
+            name: name || current?.name || me.first_name,
+            version: current?.version,
+        };
     } else if (section === "discord") {
         const { publicKey = "" } = data;
         if (publicKey && !/^[a-f0-9]{64}$/i.test(publicKey)) return c.text("请检查 Discord 公钥", 400);
@@ -122,15 +129,7 @@ configuration.put("/config/:section", async (c) => {
         }
     } else return c.notFound();
 
-    if (!(await saveConfig(env, next))) return c.text("配置已更新，请刷新后重试", 409);
-    if (telegram) {
-        await migrateBots({ ...env, config: next });
-        await env.DB.prepare(
-            `UPDATE bot_profiles SET profile=json_set(profile,'$.username',?,'$.name',?,'$.version',?) WHERE id=?`,
-        )
-            .bind(telegram.username, telegram.name, crypto.randomUUID(), telegram.id)
-            .run();
-    }
+    if (!(await saveConfig(env, next, telegram))) return c.text("配置已更新，请刷新后重试", 409);
     const reconnect = section === "discord" || (section === "group" && bot === "discord");
     const state = reconnect
         ? await env.DISCORD_GATEWAY?.getByName("bot")

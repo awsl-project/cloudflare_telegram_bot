@@ -1,4 +1,5 @@
 import { Telegram } from "telegraf";
+import { initialProfile } from "./profiles";
 import { webhookPath } from "./utils";
 import { Buffer } from "node:buffer";
 import { discordId, groupFeatures, type Group } from "../shared/groups";
@@ -72,12 +73,31 @@ async function seal(env: WorkerEnv, config: Configuration) {
     return [revision, Buffer.concat([iv, new Uint8Array(ciphertext)]).toString("base64")];
 }
 
-export async function saveConfig(env: Bindings, next: Configuration) {
-    const result = await env.DB.prepare(
-        "UPDATE console_config SET revision=?,ciphertext=? WHERE id=1 AND revision=?",
-    )
-        .bind(...(await seal(env, next)), env.revision)
-        .run();
+type Identity = { id: string; name: string; username: string; version?: string };
+
+export async function saveConfig(env: Bindings, next: Configuration, bot?: Identity) {
+    const [revision, ciphertext] = await seal(env, next);
+    const update = env.DB.prepare(
+        `UPDATE console_config SET revision=?,ciphertext=? WHERE id=1 AND revision=?
+        AND (? IS NULL OR EXISTS(SELECT 1 FROM bot_profiles WHERE id=? AND json_extract(profile,'$.version')=?))`,
+    ).bind(revision, ciphertext, env.revision, bot?.version ?? null, bot?.id ?? null, bot?.version ?? null);
+    if (!bot) return (await update.run()).meta.changes === 1;
+    const { id, username, name } = bot;
+    const profile = { ...initialProfile(env, id), username, name };
+    const insert = env.DB.prepare(
+        `INSERT INTO bot_profiles(id,profile,catalog)
+        SELECT ?,?,? FROM console_config WHERE revision=?
+        ON CONFLICT(id) DO UPDATE SET profile=json_set(profile,'$.username',?,'$.name',?,'$.version',?)`,
+    ).bind(
+        id,
+        JSON.stringify(profile),
+        JSON.stringify({ version: crypto.randomUUID(), commands: [] }),
+        revision,
+        username,
+        name,
+        profile.version,
+    );
+    const [result] = await env.DB.batch([update, insert]);
     return result.meta.changes === 1;
 }
 

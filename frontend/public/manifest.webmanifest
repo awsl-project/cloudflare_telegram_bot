@@ -1,7 +1,6 @@
 {
-  "name":"Bot Console · 群组管理",
+  "name":"Bot Console",
   "short_name":"Bot Console",
-  "lang":"zh-CN",
   "id":"/",
   "start_url":"/",
   "display":"standalone",

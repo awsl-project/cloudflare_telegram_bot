@@ -97,8 +97,13 @@ test("scope changes and rotated tokens stay on their bot and preserve saved name
     assert.equal(await resolveScope(await load(), "30:-22"), null);
     assert.equal((await put("bots/30", { version: bot.version, name: "Custom" })).status, 200);
     assert.equal((await save("telegram", { token, id: "10" })).status, 400);
-    assert.equal((await save("telegram", { id: "30", token: token + "a", name: "Custom" })).status, 200);
-    assert.equal(me.mock.callCount(), 2);
+    assert.equal(
+        (await save("telegram", { id: "30", token: token + "x", version: bot.version })).status,
+        409,
+    );
+    const version = (await summary()).bots.find((b) => b.id === "30").version;
+    assert.equal((await save("telegram", { id: "30", token: token + "a", version })).status, 200);
+    assert.equal(me.mock.callCount(), 3);
     assert.equal((await summary()).bots.find((b) => b.id === "30").name, "Custom");
     assert.ok(!JSON.stringify(await summary()).includes(token));
 });

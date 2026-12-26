@@ -117,6 +117,9 @@ test("Discord HTTP interactions require a fresh signature, matching app and enab
     assert.deepEqual(await (await request({ type: 1 })).json(), { type: 1 });
     const command = { type: 2, token: "test", guild_id: guild, data: { type: 1, name: "ping" } };
     assert.equal((await (await request(command)).json()).data.flags, 64);
+    const denied = async (locale,guild_locale) => (await (await request({...command,locale,guild_locale})).json()).data.content;
+    assert.match(await denied("en-US","zh-CN"), /unavailable/);
+    assert.match(await denied(undefined,"zh-CN"), /频道/);
     const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({}));
     assert.equal((await (await request({ ...command, channel_id: channel })).json()).type, 5);
     await Promise.all(work);

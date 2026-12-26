@@ -360,8 +360,8 @@ inbox. Expired subscriptions (404 or 410) are removed automatically.
 
 Run `pnpm run dev` to serve the built console with the local Worker on port
 8787. For live frontend updates, start `pnpm run dev:ui` in another terminal.
-Vite proxies `/admin` to the local Worker. Use test bot credentials in
-`.dev.vars` because initialization and review actions can contact Telegram.
+Vite proxies `/admin` to the local Worker. Set a separate local `ENCRYPTION_KEY` and `ADMIN_SECRET`
+in `.dev.vars`. Use test bots in the console because actions can contact Telegram.
 
 The React and TypeScript entry point is `frontend/src/main.tsx`. The pages in
 `frontend/src/pages` use Tailwind CSS and shadcn/ui components in
@@ -459,7 +459,8 @@ gh secret set CLOUDFLARE_API_TOKEN
 gh secret set WRANGLER_TOML < wrangler.toml
 ```
 
-Repeat the last command whenever the production TOML changes.
+Repeat the last command whenever the production TOML changes. CI checks both
+Worker secrets before deploying. Bootstrap a new Worker manually as described above.
 Keep the admin and encryption secrets on the Worker.
 
 ## References

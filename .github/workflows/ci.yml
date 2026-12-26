@@ -53,13 +53,12 @@ jobs:
           printf '%s\n' "$WRANGLER_TOML" > wrangler.toml
           unset WRANGLER_TOML
           set -o pipefail
-          grep -q '^name = "cloudflare-bot-console"' wrangler.toml
-          node_modules/.bin/wrangler d1 time-travel info cloudflare-telegram-bot-db --json 2>/dev/null |
-            jq -e '(.bookmark // .result.bookmark) | type == "string" and length > 0' >/dev/null
-          echo "D1 recovery point verified at $(date -u +%FT%TZ)"
-          node .github/upgrade.mjs
+          node_modules/.bin/wrangler secret list --format json |
+            jq -e 'map(.name) | contains(["ENCRYPTION_KEY","ADMIN_SECRET"])' >/dev/null
+          if grep -q 'cloudflare-telegram-bot-db' wrangler.toml; then
+            node_modules/.bin/wrangler d1 time-travel info cloudflare-telegram-bot-db --json 2>/dev/null |
+              jq -e '(.bookmark // .result.bookmark) | type == "string" and length > 0' >/dev/null
+            echo "D1 recovery point verified at $(date -u +%FT%TZ)"
+          fi
           pnpm run deploy >/dev/null 2>&1
           echo "Deployment succeeded"
-          sleep 8
-          test "$(curl -sS -X POST --max-time 20 -o /dev/null -w '%{http_code}' https://bot-console.awsl.uk/webhook/discord)" = 404
-          node .github/upgrade.mjs cleanup
