@@ -2,7 +2,8 @@ import { interactions } from "./discord/interactions";
 import { syncWiki } from "./agent/wiki";
 import { Hono } from "hono";
 
-import { HonoCustomType } from "./type";
+import { runtime } from "./config";
+import type { WorkerEnv, HonoCustomType } from "./type";
 import { telegramWebhooks } from "./telegram";
 import { identifyBots, migrateBots } from "./profiles";
 import { migrateWebhook } from "./admin/bots";
@@ -17,6 +18,12 @@ export { GroupAgent } from "./agent";
 const app = new Hono<HonoCustomType>();
 
 app.use("/admin/*", auth);
+const configure = async (c: import("hono").Context<HonoCustomType>, next: import("hono").Next) => {
+    c.env = await runtime(c.env, c.executionCtx);
+    return next();
+};
+app.use("/admin/*", configure);
+app.use("/webhook/*", configure);
 app.route("/admin", admin);
 app.route("/", interactions);
 app.route("/", telegramWebhooks);
@@ -24,7 +31,8 @@ app.onError((_, c) => c.text("Request failed", 500));
 
 export default {
     fetch: app.fetch,
-    async scheduled(_event: ScheduledController, env: HonoCustomType["Bindings"]) {
+    async scheduled(_event: ScheduledController, bindings: WorkerEnv, ctx: ExecutionContext) {
+        const env = await runtime(bindings, ctx);
         if (!(await env.DB.prepare("SELECT 1 FROM sqlite_master WHERE name='settings'").first())) return;
         await migrateBots(env);
         await identifyBots(env).catch(() => console.warn("Bot identity sync failed"));
@@ -32,8 +40,10 @@ export default {
         await cleanup(env, config).catch(() => console.warn("Cleanup failed"));
         await migrateWebhook(env).catch(() => console.warn("Telegram migration failed"));
         await syncGroupTitles(env, false).catch(() => console.warn("Group title sync failed"));
-        if (env.DISCORD_BOT_TOKEN && env.DISCORD_GATEWAY)
-            await env.DISCORD_GATEWAY.getByName("bot").startGateway().catch(() => console.warn("Discord connection failed"));
+        if (env.config.discord.token && env.DISCORD_GATEWAY)
+            await env.DISCORD_GATEWAY.getByName("bot")
+                .startGateway()
+                .catch(() => console.warn("Discord connection failed"));
         await syncWiki(env, config, false).catch(() => console.warn("Wiki refresh failed"));
     },
 };

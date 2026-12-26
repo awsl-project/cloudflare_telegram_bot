@@ -1,3 +1,4 @@
+import { tr, locale } from "@/lib/i18n";
 import { ReviewIdentity } from "@/components/review-identity";
 import { messageSource } from "../../../shared/groups";
 import { useEffect, useState } from "react";
@@ -32,11 +33,12 @@ function Activity({ activity }: { activity: Summary["activity"] }) {
   return (
     <section className="border-y py-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-        <h2>消息趋势</h2>
+        <h2>{tr("消息趋势")}</h2>
         <span className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="size-2 rounded-full bg-primary" />
-          每小时消息量
-          <span className="mx-1 h-3 border-l" />近 24 小时
+          {tr("每小时消息量")}
+          <span className="mx-1 h-3 border-l" />
+          {tr("近 24 小时")}
         </span>
       </div>
       <div className="relative h-48 pt-3 pb-7 pl-8">
@@ -56,7 +58,7 @@ function Activity({ activity }: { activity: Summary["activity"] }) {
             {series.map(({ total, label }, i) => (
               <button
                 key={i}
-                aria-label={label + "，" + total + " 条消息"}
+                aria-label={label + "，" + total + tr(" 条消息")}
                 onFocus={() => setHover(i)}
                 onBlur={() => setHover(undefined)}
                 onMouseEnter={() => setHover(i)}
@@ -78,7 +80,7 @@ function Activity({ activity }: { activity: Summary["activity"] }) {
                     )}
                     style={{ bottom: (total / (4 * step)) * 100 + "%" }}
                   >
-                    {label} · {total} 条
+                    {label} · {total} {tr("条")}
                   </span>
                 )}
                 {(i === 23 || i % 4 === 0) && (
@@ -97,7 +99,7 @@ function Activity({ activity }: { activity: Summary["activity"] }) {
           </div>
           {!peak && (
             <span className="pointer-events-none absolute top-1/2 left-1/2 -translate-1/2 bg-background px-4 text-sm text-muted-foreground">
-              暂无消息
+              {tr("暂无消息")}
             </span>
           )}
         </div>
@@ -124,24 +126,25 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
     };
   }, [version]);
   const metrics = [
-    ["群聊消息", s.stats.total, MessagesSquare, "text-emerald-500", "messages", "近 24 小时"],
-    ["待审核", s.stats.pending, Inbox, "text-primary", "reviews", "当前"],
-    ["待验证", s.stats.verifying, UserRoundCheck, "text-orange-500", "verification", "当前"],
-    ["已删除", s.stats.removed, Trash2, "text-rose-500", "reviews/deleted", "近 24 小时"],
+    [tr("群聊消息"), s.stats.total, MessagesSquare, "text-emerald-500", "messages", tr("近 24 小时")],
+    [tr("待审核"), s.stats.pending, Inbox, "text-primary", "reviews", tr("当前")],
+    [tr("待验证"), s.stats.verifying, UserRoundCheck, "text-orange-500", "verification", tr("当前")],
+    [tr("已删除"), s.stats.removed, Trash2, "text-rose-500", "reviews/deleted", tr("近 24 小时")],
   ] as const;
   return (
     <div className="wrap">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1>工作概览</h1>
+        <h1>{tr("工作概览")}</h1>
         <span className="text-sm text-muted-foreground">
-          {new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" })}
+          {new Date().toLocaleDateString(locale, { month: "long", day: "numeric", weekday: "long" })}
         </span>
       </div>
       <a
         href="#bots"
         className="mt-3 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary"
       >
-        {s.bots.length} 个 Bot · {s.groups.length} 个群组 <ArrowUpRight size={14} />
+        {s.bots.length + Number(!!s.services.discord)} {tr("个 Bot ·")} {s.groups.length} {tr("个群组")}{" "}
+        <ArrowUpRight size={14} />
       </a>
       <section className="metrics">
         {metrics.map(([label, v, Icon, color, route, period]) => (
@@ -163,19 +166,19 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
       <Activity activity={s.activity} />
       <section className="pt-6">
         <div className="mb-2 flex items-center justify-between">
-          <h2>最近待审</h2>
+          <h2>{tr("最近待审")}</h2>
           <Button asChild variant="ghost" size="sm" className="text-primary">
             <a href="#reviews">
-              查看全部 <ArrowRight />
+              {tr("查看全部")} <ArrowRight />
             </a>
           </Button>
         </div>
         {fail ? (
-          <Empty text="读取失败，请刷新" />
+          <Empty text={tr("读取失败，请刷新")} />
         ) : !rows ? (
           <Skeleton className="h-16" />
         ) : !rows.length ? (
-          <Empty icon={CheckCheck} text="待审消息已处理完毕" />
+          <Empty icon={CheckCheck} text={tr("待审消息已处理完毕")} />
         ) : (
           rows.map((r) => (
             <a

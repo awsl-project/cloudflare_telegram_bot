@@ -6,7 +6,7 @@ import { effectiveRules } from "../shared/admin";
 
 async function verifying(env: Bindings, telegram: Telegram) {
     const bot = await profile(env, idOf(telegram.token));
-    return new Set(telegramGroups(env).filter(g => effectiveRules(bot, g.id).switches.verify).map(g => g.id));
+    return new Set(telegramGroups(env,bot.id).filter(g => effectiveRules(bot, g.id).switches.verify).map(g => g.id));
 }
 
 type Status = "joining" | "pending" | "verifying" | "verified" | "retry" | "retry_muted" | "cancelled";

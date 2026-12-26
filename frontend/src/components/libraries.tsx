@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import { useState } from "react";
 import { BookOpen, Check, ChevronDown, Globe2, Plus, RefreshCw, UsersRound } from "lucide-react";
 import { toast } from "sonner";
@@ -26,18 +27,18 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
         "wiki/sync",
         "POST",
       );
-      if (failed) return void toast.warning(`${failed} 个知识库同步失败，请检查仓库和分支`);
-      if (!total) return void toast.warning("未找到文档，请检查目录");
+      if (failed) return void toast.warning(tr("{0} 个知识库同步失败，请检查仓库和分支", failed));
+      if (!total) return void toast.warning(tr("未找到文档，请检查目录"));
       toast.success(
         remaining
-          ? `已同步 ${total - remaining} / ${total} 篇，其余文档将自动同步`
-          : `已同步 ${total} 篇文档`,
+          ? tr("已同步 {0} / {1} 篇，其余文档将自动同步", total - remaining, total)
+          : tr("已同步 {0} 篇文档", total),
       );
     });
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2>知识库</h2>
+        <h2>{tr("知识库")}</h2>
         <div className="flex gap-1">
           <Button
             variant="ghost"
@@ -46,7 +47,7 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
             onClick={sync}
           >
             <RefreshCw className={busy ? "animate-spin" : ""} />
-            同步文档
+            {tr("同步文档")}
           </Button>
           <Button
             variant="ghost"
@@ -61,7 +62,7 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
             }}
           >
             <Plus />
-            添加知识库
+            {tr("添加知识库")}
           </Button>
         </div>
       </div>
@@ -69,7 +70,7 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
         {!libraries.length && (
           <div className="py-10 text-center text-sm text-muted-foreground">
             <BookOpen className="mx-auto mb-3 size-8" />
-            添加公开 GitHub 仓库，供机器人检索文档和 Issues。
+            {tr("添加公开 GitHub 仓库，供机器人检索文档和 Issues。")}
           </div>
         )}
         {libraries.map((lib, i) => {
@@ -78,15 +79,15 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
           const everyone = lib.groups === "all";
           const selected = lib.groups === "all" ? [] : lib.groups;
           const scope = everyone
-            ? "全局"
+            ? tr("全局")
             : selected.length
               ? selected
                   .map((key) => {
                     const group = groups.find((g) => groupKey(g) === key);
-                    return group ? groupName(group) : key;
+                    return group ? groupName(group, tr) : key;
                   })
                   .join("、")
-              : "请选择群组";
+              : tr("请选择群组");
           function field(key: keyof typeof libraryLimits, label: string, placeholder: string) {
             return (
               <label className="min-w-0 text-sm font-medium">
@@ -111,7 +112,7 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
               >
                 <Icon className="size-5 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1">
-                  <b className="block truncate text-[15px]">{lib.name || "新知识库"}</b>
+                  <b className="block truncate text-[15px]">{lib.name || tr("新知识库")}</b>
                   <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
                     {scope}
                     {lib.repo && " · " + lib.repo}
@@ -127,18 +128,18 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
               {open === i && (
                 <div className="space-y-5 pb-5">
                   <div className="grid gap-4 sm:grid-cols-2">
-                    {field("name", "名称", "例如，部署指南")}
-                    {field("repo", "GitHub 仓库", "owner/repository")}
-                    {field("branch", "分支", "main")}
-                    {field("docs", "文档目录", "留空使用仓库根目录")}
+                    {field("name", tr("名称"), tr("例如，部署指南"))}
+                    {field("repo", tr("GitHub 仓库"), "owner/repository")}
+                    {field("branch", tr("分支"), "main")}
+                    {field("docs", tr("文档目录"), tr("留空使用仓库根目录"))}
                     <div className="sm:col-span-2">
-                      {field("wiki", "文档公开地址", "留空仅检索 Issues")}
+                      {field("wiki", tr("文档公开地址"), tr("留空仅检索 Issues"))}
                     </div>
                   </div>
                   <fieldset className="min-w-0">
-                    <legend className="mb-2 text-sm font-medium">可用范围</legend>
+                    <legend className="mb-2 text-sm font-medium">{tr("可用范围")}</legend>
                     <div className="segments">
-                      {["全局", "指定群组"].map((text, index) => (
+                      {[tr("全局"), tr("指定群组")].map((text, index) => (
                         <button
                           key={text}
                           aria-pressed={everyone === (index === 0)}
@@ -150,7 +151,7 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
                     </div>
                     {everyone ? (
                       <p className="mt-3 text-xs text-muted-foreground">
-                        所有当前和未来加入的群组都可使用。
+                        {tr("所有当前和未来加入的群组都可使用。")}
                       </p>
                     ) : (
                       <div className="mt-2 max-h-60 divide-y overflow-y-auto">
@@ -164,7 +165,7 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
                             >
                               <GroupAvatar group={g.id} size={26} />
                               <span className="min-w-0 flex-1 truncate">
-                                {groupName(g)}
+                                {groupName(g, tr)}
                                 <span className="block truncate text-xs text-muted-foreground">
                                   {g.platform === "discord" ? "Discord" : "Telegram"} · {g.id}
                                 </span>
@@ -175,9 +176,7 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
                                 checked={checked}
                                 onChange={() =>
                                   update({
-                                    groups: checked
-                                      ? selected.filter((x) => x !== key)
-                                      : [...selected, key],
+                                    groups: checked ? selected.filter((x) => x !== key) : [...selected, key],
                                   })
                                 }
                               />
@@ -186,7 +185,7 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
                           );
                         })}
                         {!groups.length && (
-                          <p className="py-3 text-sm text-muted-foreground">暂无已配置的群组</p>
+                          <p className="py-3 text-sm text-muted-foreground">{tr("暂无已配置的群组")}</p>
                         )}
                       </div>
                     )}
@@ -200,7 +199,7 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
                       setOpen(undefined);
                     }}
                   >
-                    移除知识库
+                    {tr("移除知识库")}
                   </Button>
                 </div>
               )}
@@ -209,7 +208,8 @@ export function Libraries({ libraries, groups, dirty, onChange }: Props) {
         })}
       </div>
       <p className="mt-3 text-sm leading-6 text-muted-foreground">
-        各群可以同时使用全局库和分配给它的知识库。每 {refreshDays} 天自动更新，保存后也可以手动同步文档。
+        {tr("各群可以同时使用全局库和分配给它的知识库。每")} {refreshDays}{" "}
+        {tr("天自动更新，保存后也可以手动同步文档。")}
       </p>
     </section>
   );

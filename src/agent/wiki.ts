@@ -9,10 +9,10 @@ const encoded = (s: string) => s.split("/").map(encodeURIComponent).join("/");
 
 export async function github<T>(env: Bindings, path: string) {
     const headers: Record<string, string> = {
-        "User-Agent": "cloudflare-telegram-bot",
+        "User-Agent": "cloudflare-bot-console",
         Accept: "application/vnd.github+json",
     };
-    if (env.GITHUB_TOKEN) headers.Authorization = "Bearer " + env.GITHUB_TOKEN;
+    if (env.config.github) headers.Authorization = "Bearer " + env.config.github;
     const r = await fetch("https://api.github.com/" + path, {
         headers,
         redirect: "manual",
@@ -24,7 +24,7 @@ export async function github<T>(env: Bindings, path: string) {
 
 export async function publicRepo(env: Bindings, repo: string) {
     if (!repo) throw new Error("No repository configured");
-    if (!env.GITHUB_TOKEN) return;
+    if (!env.config.github) return;
     const info = await github<{ private: boolean }>(env, "repos/" + repo);
     if (info.private !== false) throw new Error("Expected public repository");
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { runnerImport } from "vite";
-import { database } from "./d1.mjs";
+import { database, fixture } from "./d1.mjs";
 
 const {
     module: { admin },
@@ -21,7 +21,7 @@ const app = "130000000000000003";
 
 test("Discord review, aliases, edits and deletion are isolated by guild and channel", async (t) => {
     const DB = database(t);
-    const env = {
+    const env = fixture({
         DB,
         ADMIN_SECRET: "test",
         CONTEXT_CHAT_IDS: "-2",
@@ -29,7 +29,7 @@ test("Discord review, aliases, edits and deletion are isolated by guild and chan
         DISCORD_CONTEXT_CHANNELS: pair,
         DISCORD_MODERATION_CHANNELS: pair,
         OPENAI_API_URL: "https://ai.example",
-    };
+    });
     const request = (path, method = "GET", data) =>
         admin.request("/" + path, { method, body: JSON.stringify(data) }, env);
     await request("setup", "POST");
@@ -87,11 +87,11 @@ test("Discord review, aliases, edits and deletion are isolated by guild and chan
 
 test("Discord HTTP interactions require a fresh signature, matching app and enabled channel", async (t) => {
     const { privateKey, publicKey } = generateKeyPairSync("ed25519");
-    const env = {
+    const env = fixture({
         DISCORD_PUBLIC_KEY: publicKey.export({ type: "spki", format: "der" }).subarray(-32).toString("hex"),
         DISCORD_CHANNELS: pair,
         DISCORD_APPLICATION_ID: app,
-    };
+    });
     const work = [];
     const request = (data, age = 0, bad = false) => {
         const body = JSON.stringify({ application_id: app, ...data });
@@ -131,12 +131,12 @@ test("Discord uses the enabled D1 commands and acknowledges before calling a web
     const {
         module: { syncDiscord, respond },
     } = await runnerImport("./src/discord/commands.ts");
-    const env = {
+    const env = fixture({
         DB: database(t),
         DISCORD_APPLICATION_ID: app,
         DISCORD_BOT_TOKEN: "test",
         DISCORD_CHANNELS: pair + "," + guild + ":123456789012345678",
-    };
+    });
     await admin.request("/setup", { method: "POST" }, env);
     const command = {
         command: "weather",

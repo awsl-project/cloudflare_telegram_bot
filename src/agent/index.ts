@@ -1,8 +1,10 @@
+import { chinese } from "../language";
 import type { Actor } from "../../shared/admin";
 import { audit } from "../audit";
 import { DurableObject } from "cloudflare:workers";
 import { Telegram } from "telegraf";
-import type { Bindings } from "../type";
+import { runtime } from "../config";
+import type { WorkerEnv, Bindings } from "../type";
 import { modelId } from "../utils";
 import { resolveScope, scopedSettings } from "../profiles";
 import { record, type Incoming } from "../messages/store";
@@ -12,13 +14,14 @@ import { classify, report } from "../moderation";
 export type Job = Incoming & {
     received: number;
     userId?: number;
+    locale?: string;
     actor?: Actor;
     mention: boolean;
     moderate: boolean;
     automatic: boolean;
 };
 
-export class GroupAgent extends DurableObject<Bindings> {
+export class GroupAgent extends DurableObject<WorkerEnv> {
     async enqueue(m: Job) {
         const key = "job:" + String(m.mid).padStart(16, "0");
         const store = this.ctx.storage;
@@ -49,10 +52,11 @@ export class GroupAgent extends DurableObject<Bindings> {
         const [item] = await store.list<Job>({ prefix: "job:", limit: 1 });
         if (item) {
             const [key, job] = item;
-            const trace: Record<string, string | number | null> = { topic: job.topic, model: modelId(this.env) };
+            const env = await runtime(this.env);
+            const trace: Record<string, string | number | null> = { topic: job.topic, model: modelId(env) };
             let result = "failed";
             try {
-                result = job.received > Date.now() - 900000 ? await this.process(job, trace) : "expired";
+                result = job.received > Date.now() - 900000 ? await this.process(env, job, trace) : "expired";
             } catch {
                 console.warn("Group job failed");
             }
@@ -78,8 +82,7 @@ export class GroupAgent extends DurableObject<Bindings> {
             .first();
     }
 
-    private async process(m: Job, trace: Record<string, string | number | null>) {
-        const env = this.env;
+    private async process(env: Bindings, m: Job, trace: Record<string, string | number | null>) {
         const access = await resolveScope(env, m.scope);
         if (!access) return "disabled";
         if (!(await this.current(m))) return "superseded";
@@ -96,7 +99,7 @@ export class GroupAgent extends DurableObject<Bindings> {
                 if (mention && (await this.current(m))) {
                     trace.stage = "send";
                     trace.fallback = "classification_failed";
-                    const sent = await new Telegram(token).sendMessage(Number(chat), "AI 暂时不可用，请稍后重试。", {
+                    const sent = await new Telegram(token).sendMessage(Number(chat), chinese(m.locale) ? "AI 暂时不可用，请稍后重试。" : "AI is unavailable. Please try again later.", {
                         reply_parameters: { message_id: m.mid },
                         message_thread_id: m.topic ?? undefined,
                     });
@@ -149,12 +152,12 @@ export class GroupAgent extends DurableObject<Bindings> {
             console.warn("Pi session failed");
             if (!mention) return "answer_failed";
             trace.fallback = "answer_failed";
-            reply = "AI 暂时不可用，请稍后重试。";
+            reply = chinese(m.locale) ? "AI 暂时不可用，请稍后重试。" : "AI is unavailable. Please try again later.";
         }
         if (!reply || reply === "[SKIP]") {
             if (!mention) return "skipped";
             trace.fallback = "clarification";
-            reply = "Could you clarify your question? / 请补充一下问题细节。";
+            reply = chinese(m.locale) ? "请补充一下问题细节。" : "Could you clarify your question?";
         }
         if (!(await this.current(m))) return "superseded";
         trace.stage = "send";

@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+import { Service } from "@/pages/configuration";
 import { GroupAvatar } from "@/components/group-avatar";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
@@ -33,14 +35,14 @@ import { Devices } from "@/pages/devices";
 import { Settings } from "@/pages/settings";
 
 const pages = {
-  overview: ["工作概览", LayoutDashboard, "bg-cyan-500"],
-  reviews: ["消息审核", InboxIcon, "bg-blue-500"],
-  messages: ["群聊记录", MessagesSquare, "bg-green-500"],
-  verification: ["入群验证", UserRoundCheck, "bg-orange-500"],
-  bots: ["我的 Bot", Bot, "bg-indigo-500"],
-  libraries: ["共享知识库", BookOpen, "bg-orange-500"],
-  devices: ["推送通知", Bell, "bg-red-500"],
-  settings: ["系统设置", SettingsIcon, "bg-zinc-500"],
+  overview: [tr("工作概览"), LayoutDashboard, "bg-cyan-500"],
+  reviews: [tr("消息审核"), InboxIcon, "bg-blue-500"],
+  messages: [tr("群聊记录"), MessagesSquare, "bg-green-500"],
+  verification: [tr("入群验证"), UserRoundCheck, "bg-orange-500"],
+  bots: [tr("我的 Bot"), Bot, "bg-indigo-500"],
+  libraries: [tr("共享知识库"), BookOpen, "bg-orange-500"],
+  devices: [tr("推送通知"), Bell, "bg-red-500"],
+  settings: [tr("系统设置"), SettingsIcon, "bg-zinc-500"],
 } as const;
 type Page = keyof typeof pages;
 
@@ -59,14 +61,14 @@ export function App() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#19191c" : "#ffffff");
   }, [dark]);
   useEffect(() => {
-    document.title = (summary ? pages[page][0] : "群组管理") + " · Bot Console";
+    document.title = (summary ? pages[page][0] : tr("群组管理")) + " · Bot Console";
     document.querySelector("main")?.scrollTo(0, 0);
   }, [route, summary?.ready]);
   function changeTheme() {
     localStorage.theme = dark ? "light" : "dark";
     setDark(!dark);
   }
-  const themeLabel = dark ? "浅色模式" : "深色模式";
+  const themeLabel = dark ? tr("浅色模式") : tr("深色模式");
   const ThemeIcon = dark ? Sun : Moon;
   const toggle = <IconButton label={themeLabel} icon={ThemeIcon} onClick={changeTheme} />;
   if (summary === undefined) return <Loading />;
@@ -78,7 +80,7 @@ export function App() {
           <p role="alert" className="text-sm">
             {accessError}
           </p>
-          <Button onClick={() => location.reload()}>重新加载</Button>
+          <Button onClick={() => location.reload()}>{tr("重新加载")}</Button>
         </div>
       </main>
     );
@@ -94,10 +96,14 @@ export function App() {
           return (
             <div key={k}>
               {k === "bots" && (
-                <div className="mt-7 mb-1.5 px-3 text-xs font-semibold text-muted-foreground">机器人</div>
+                <div className="mt-7 mb-1.5 px-3 text-xs font-semibold text-muted-foreground">
+                  {tr("机器人")}
+                </div>
               )}
               {k === "libraries" && (
-                <div className="mt-7 mb-1.5 px-3 text-xs font-semibold text-muted-foreground">控制台</div>
+                <div className="mt-7 mb-1.5 px-3 text-xs font-semibold text-muted-foreground">
+                  {tr("控制台")}
+                </div>
               )}
               <a
                 href={"#" + k}
@@ -113,7 +119,12 @@ export function App() {
               </a>
               {k === "bots" &&
                 summary.ready &&
-                summary.bots.map((bot) => (
+                [
+                  ...summary.bots,
+                  ...(summary.services.discord
+                    ? [{ id: "discord", name: summary.services.discord.name, username: "" }]
+                    : []),
+                ].map((bot) => (
                   <a
                     key={bot.id}
                     href={"#bots/" + bot.id}
@@ -125,7 +136,11 @@ export function App() {
                     <span className="min-w-0">
                       <span className="block truncate">{bot.name}</span>
                       <span className="block truncate text-xs font-normal text-muted-foreground">
-                        {bot.username ? "@" + bot.username : "Telegram · " + bot.id}
+                        {bot.id === "discord"
+                          ? "Discord"
+                          : bot.username
+                            ? "@" + bot.username
+                            : "Telegram · " + bot.id}
                       </span>
                     </span>
                   </a>
@@ -137,15 +152,15 @@ export function App() {
       <div className="flex items-center py-4 pl-2">
         <div className="min-w-0 flex-1">
           <b className="block truncate text-[13px]" title={summary.accessEmail}>
-            {summary.accessEmail || "管理员"}
+            {summary.accessEmail || tr("管理员")}
           </b>
           <p className="truncate text-xs text-muted-foreground">
-            {summary.accessEmail ? "Cloudflare Access" : "管理密钥"}
+            {summary.accessEmail ? "Cloudflare Access" : tr("管理密钥")}
           </p>
         </div>
         {toggle}
         <IconButton
-          label="退出登录"
+          label={tr("退出登录")}
           icon={LogOut}
           onClick={async () => {
             if (summary.accessEmail) return location.replace("/cdn-cgi/access/logout");
@@ -161,10 +176,10 @@ export function App() {
     </div>
   );
   const primary = [
-    ["overview", "概览"],
-    ["reviews", "审核"],
-    ["messages", "记录"],
-    ["verification", "验证"],
+    ["overview", tr("概览")],
+    ["reviews", tr("审核")],
+    ["messages", tr("记录")],
+    ["verification", tr("验证")],
   ] as const;
   return (
     <div className="flex h-dvh">
@@ -172,7 +187,7 @@ export function App() {
       <section className="relative flex min-w-0 flex-1 flex-col">
         <header className="toolbar">
           <div className="hidden lg:block">
-            <IconButton icon={PanelLeft} label="切换侧栏" onClick={() => setCollapsed(!collapsed)} />
+            <IconButton icon={PanelLeft} label={tr("切换侧栏")} onClick={() => setCollapsed(!collapsed)} />
           </div>
           <span className="mr-auto min-w-0 truncate text-sm font-semibold">
             {["reviews", "messages", "verification"].includes(page) ? (
@@ -182,10 +197,10 @@ export function App() {
             )}
           </span>
           <div ref={setTools} className="flex items-center gap-1 empty:hidden sm:gap-2" />
-          <IconButton label="刷新" icon={RefreshCw} busy={loading} onClick={() => refresh(true)} />
+          <IconButton label={tr("刷新")} icon={RefreshCw} busy={loading} onClick={() => refresh(true)} />
         </header>
         <Sheet open={open} onOpenChange={setOpen}>
-          <nav aria-label="主导航" className="tab-bar lg:hidden">
+          <nav aria-label={tr("主导航")} className="tab-bar lg:hidden">
             {primary.map(([k, label]) => {
               const Icon = pages[k][1];
               return (
@@ -195,9 +210,9 @@ export function App() {
                 </a>
               );
             })}
-            <SheetTrigger aria-label="打开菜单" data-selected={!primary.some(([k]) => k === page)}>
+            <SheetTrigger aria-label={tr("打开菜单")} data-selected={!primary.some(([k]) => k === page)}>
               <Menu />
-              更多
+              {tr("更多")}
             </SheetTrigger>
           </nav>
           <SheetContent
@@ -213,7 +228,7 @@ export function App() {
               active.focus();
             }}
           >
-            <SheetTitle className="sr-only">后台导航</SheetTitle>
+            <SheetTitle className="sr-only">{tr("后台导航")}</SheetTitle>
             {sidebar}
           </SheetContent>
         </Sheet>
@@ -226,12 +241,12 @@ export function App() {
           {!summary.ready ? (
             <div className="wrap max-w-xl pt-[12vh] text-center">
               <Database className="mx-auto mb-6 size-12 text-primary" />
-              <h1>准备工作区</h1>
+              <h1>{tr("准备工作区")}</h1>
               <p className="my-5 text-muted-foreground">
-                首次使用需要在 D1 创建数据表，已有记录会保留。完成后请到系统设置初始化机器人。
+                {tr("首次使用需要在 D1 创建数据表，已有记录会保留。完成后请到「我的 Bot」添加机器人。")}
               </p>
               <Button disabled={loading} onClick={setup}>
-                准备数据库 <ArrowRight />
+                {tr("准备数据库")} <ArrowRight />
               </Button>
             </div>
           ) : page === "overview" ? (
@@ -249,6 +264,8 @@ export function App() {
             />
           ) : page === "devices" ? (
             <Devices summary={summary} refresh={refresh} />
+          ) : page === "settings" && id ? (
+            <Service key={id} section={id} summary={summary} refresh={refresh} />
           ) : page === "settings" || page === "libraries" ? (
             <Settings
               key={page}

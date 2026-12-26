@@ -1,7 +1,9 @@
-# Cloudflare Telegram Bot
+# Cloudflare Bot Console
 
-Cloudflare Workers, Telegraf and a React admin console for Telegram groups.
-The support assistant searches the configured project documentation and public GitHub issues.
+Manage Telegram bots and a Discord application on Cloudflare Workers.
+The console supports Simplified Chinese and English. Select a language at sign-in
+or in Settings. AI replies follow the question language. Built-in command
+responses use the platform locale when available.
 
 ## Setup and upgrades
 
@@ -11,92 +13,62 @@ in the shell for Wrangler if you use token authentication.
 ```bash
 pnpm install --frozen-lockfile
 cp wrangler.toml.template wrangler.toml  # new installations only
-# Edit wrangler.toml for your Worker, routes, bot name and model endpoint.
+# Edit wrangler.toml for your Worker, routes, database and optional Access configuration.
 pnpm run check
 pnpm test
 pnpm run build
 pnpm run deploy
-pnpm exec wrangler secret put TELEGRAM_BOT_TOKENS
+openssl rand -hex 32 | pnpm exec wrangler secret put ENCRYPTION_KEY
 pnpm exec wrangler secret put ADMIN_SECRET
 ```
 
-Use comma-separated bot tokens and a unique, high-entropy admin secret.
-Set these secrets once. Rotate old or shared admin credentials before enabling
-message access. The console uses a signed HttpOnly cookie valid for 12 hours.
-API clients can still use `x-admin-auth`.
+Use a unique admin secret. Keep the 32-byte hex encryption key stable. Back it
+up securely when provisioning it yourself. Replacing it without re-encrypting
+the D1 data makes credentials unrecoverable. No business credentials belong
+in TOML or GitHub. Access is optional. Without Access the console supports a
+12-hour signed HttpOnly cookie or the `x-admin-auth` header.
 
-On upgrades, merge the template's compatibility flags, static assets, D1,
-Durable Object binding, SQLite migration and cron trigger into the existing
-TOML. Preserve the existing database and routes. Wrangler provisions the
-`DB` binding and the `AGENT` namespace at deploy time. Sync the GitHub
-`WRANGLER_TOML` secret before pushing to main.
+Open the protected console. Prepare D1 if prompted. In **My bots**, add a
+Telegram bot, verify its token and initialize its webhook from **Connection**.
+Set its display name, allowed groups, rules, commands and library grants there.
+Use **Settings** for the AI base URL (without /v1), model, API key, optional
+read-only GitHub token and push contact. Changing the AI URL requires a fresh
+key. The API only returns credential status and public keys.
 
-After upgrading an existing installation, run authenticated `POST /admin/setup`
-once to create the audit table and add missing columns. This does not reinitialize the webhook.
+### Upgrading an existing installation
 
-Open the production Worker URL over HTTPS. Log in, click **准备数据库** if
-prompted, then go to **我的 Bot → 选择机器人 → 连接状态 → 初始化机器人**. This step creates missing
-tables, updates authenticated webhooks to receive edits and membership changes,
-and removes the old `/chatgpt` command from Telegram's menu. Run it manually
-after upgrading. CI never registers webhooks. Enable new group features only
-after the database is ready.
+Preserve the existing D1 database, Worker identity, Durable Object bindings
+and migration tags. Add the Discord binding and v2 migration from the template.
+Provision only the missing encryption key. Keep the existing settings on the
+first deployment. On first use, the Worker atomically inserts an AES-256-GCM
+encrypted configuration into D1, reads it back, and verifies the import.
+Inspect only `SELECT verified, checks FROM console_config` before removing
+old business secrets and variables. The checks column is an import snapshot.
+The runtime never falls back to environment values after initialization.
+The console stores Telegram names and rules in `bot_profiles`. Changes to
+credentials and group assignments use revision checks against concurrent edits.
 
 ## Group names and Discord
 
-Use **我的 Bot → 群组** to name a Telegram group or Discord channel. Click the name,
-edit it, then save. An empty name restores the default. Names are stored in D1
-(`settings`, row 3) and shared by the console. Renaming never calls Telegram
-or Discord. The inbox filter supports individual groups and channels.
+Names and aliases are shared across the console. Edit a group name to
+override its title. Clear the nickname to restore the platform title.
 
-Discord is optional. Existing Telegram scopes and allowlists stay unchanged.
-Use one dedicated Discord application for this Worker. Install its bot with
-the `bot` and `applications.commands` scopes in each target server. Grant
-View Channel, Send Messages and Read Message History. Grant Manage Messages
-only where admins should be able to delete messages.
+Add the Discord bot from **My bots**. Install it with the bot and
+applications.commands scopes and permissions to view channels, send messages
+and read history. Grant Manage Messages for approved deletions only.
+Add each server and channel ID and choose slash commands, history or
+moderation independently. For history and moderation enable Message Content
+Intent. Moderation sends masked text to the AI service. A flagged message
+can retain review text for 24 hours even with history disabled.
 
-1. Put the Discord bot token in the Worker secret `DISCORD_BOT_TOKEN`.
-   Use `pnpm exec wrangler secret put DISCORD_BOT_TOKEN`. Keep the token out of TOML.
-2. Copy and uncomment the `DISCORD_GATEWAY` binding and the **v2** migration from
-   `wrangler.toml.template` into both the deployment config and CI's
-   `WRANGLER_TOML`, preserving the existing v1 migration. Under `[vars]` set
-   `DISCORD_APPLICATION_ID` and the channel lists you need. Each list uses
-   comma-separated `server_id:channel_id` pairs, all as strings.
-
-   ```toml
-   DISCORD_APPLICATION_ID = "123456789012345678"
-   DISCORD_CHANNELS = "111111111111111111:222222222222222222"
-   DISCORD_MODERATION_CHANNELS = "111111111111111111:222222222222222222"
-   DISCORD_CONTEXT_CHANNELS = "111111111111111111:333333333333333333"
-   ```
-
-   The three lists independently enable commands, AI moderation and chat
-   history. Moderation sends masked text to the configured model. Without
-   history, a flagged message still keeps its review text for up to 24 hours.
-   Private messages, other channels, bot authors and incoming webhooks are excluded.
-   Enable **Message Content Intent** for history or moderation.
-3. Deploy, prepare D1 and press **群组管理 → Discord → 检查连接** to start
-   the Gateway. Check again to see its state. The scheduled Worker also
-   starts it after D1 setup. The outbound WebSocket keeps a Durable Object
-   active and incurs runtime charges. Events missed during a cold restart
-   are not backfilled. Review live text messages from connection time onward.
-4. In **我的 Bot → Discord → 管理 Discord 命令** choose **同步 Discord** after each catalog change.
-   This replaces **all guild commands for this application** in each listed
-   command server with `/ping` and the enabled commands. Global commands
-   are unchanged. Commands with arguments accept the optional `args` string.
-   A photo response is sent as a link. Servers removed from the allowlist
-   can retain stale menu entries, but this bot will reject their execution.
-5. By default slash commands arrive through the Gateway. For HTTP
-   interactions instead, set `DISCORD_PUBLIC_KEY` to the application's
-   hex public key, then register `https://your-host/webhook/discord` as the
-   Discord **Interactions Endpoint URL**. This endpoint verifies Discord's
-   signature and timestamp. With only HTTP commands, no live Gateway is
-   needed. Moderation and chat history always require the Gateway.
-
-Discord ad and scam reviews share the existing threshold, push notifications
-and admin queue. Admins can ignore, mark a false positive or confirm deletion
-of one message. The bot checks the live author and revision before deleting.
-Bulk deletion, bans, automatic replies and membership verification remain
-Telegram features.
+The default Gateway uses an outbound WebSocket and an active Durable Object,
+which can incur runtime charges. For HTTP commands, save the public key and
+set the Discord Interactions Endpoint URL to `https://your-host/webhook/discord`.
+HTTP-only commands need no Gateway. History and moderation always need one.
+Check the connection and sync Discord commands manually. Sync replaces the
+entire guild command list on configured servers. Global commands stay unchanged.
+Private messages and channels outside the allowlist are excluded.
+Admins can ignore a review, mark a false positive or delete one Discord message.
 
 ## Optional Cloudflare Access
 
@@ -117,13 +89,10 @@ each console domain: `/manifest.webmanifest`, `/icon.svg`, `/icon-192.png`,
 `/icon-512.png` and `/apple-touch-icon.png`. Keep the app, service worker and
 admin endpoints protected.
 
-When changing domains, protect both hosts with the same Access application and
-make the Telegram path public on both. Add the new custom domain to the Worker
-and set `TELEGRAM_WEBHOOK_HOST` to its hostname. The next scheduled run
-registers the webhook and commands, then checks the registered URLs and menus
-before recording the migration in D1. Manual initialization also uses this
-host even if the console is open on the old domain. Web Push subscriptions
-need to be enabled again on the new origin.
+When changing domains, configure Access and the public callback prefix on the
+new domain. Open that console and initialize the bot there. The verified host
+is recorded in D1 for scheduled registration. Verify the new URL before
+retiring the old binding. Subscribe to push again on the new origin.
 
 Set both variables in `[vars]` and sync `WRANGLER_TOML` if deploying via GitHub Actions.
 
@@ -193,37 +162,15 @@ for an HTTPS image URL or `"text"` for a text reply.
 
 ## Group assistant and moderation
 
-Each capability has its own Worker secret. Enter numeric chat IDs separated by
-commas, e.g. `-1001111111111,-1002222222222`. Unset lists are empty.
-To enable all four capabilities in one group, enter that ID in **each** list.
-Welcome and verification lists are independent.
-
-| Worker secret | Behavior |
-| --- | --- |
-| `CONTEXT_CHAT_IDS` | Save group text and captions, share history between participants within the same topic |
-| `AI_CHAT_IDS` | Answer explicit @mentions of this bot |
-| `AUTO_REPLY_CHAT_IDS` | Answer likely project support questions without a mention |
-| `MODERATION_CHAT_IDS` | Review likely ads and scams even without a mention |
-
-```bash
-pnpm exec wrangler secret put OPENAI_API_KEY
-pnpm exec wrangler secret put CONTEXT_CHAT_IDS
-pnpm exec wrangler secret put AI_CHAT_IDS
-pnpm exec wrangler secret put AUTO_REPLY_CHAT_IDS
-pnpm exec wrangler secret put MODERATION_CHAT_IDS
-```
-
-Set `OPENAI_API_URL` to a trusted API base without the `/v1` suffix.
-Use an OpenAI-compatible chat model with JSON output, streaming and tool calls.
-`OPENAI_MODEL` defaults to `gpt-4o-mini`. An optional read-only Worker
-`GITHUB_TOKEN` can increase the public GitHub API rate limit.
+Enable history, explicit mentions, automatic answers and moderation per bot or
+group. Use an OpenAI-compatible model supporting JSON output, streaming and tools.
 
 ### Runtime settings
 
 Use **系统设置** or authenticated `GET /admin/settings` and `POST /admin/settings`.
 POST accepts a partial JSON object. Omitted fields keep their existing values.
 Console settings cover retention, the shared library list and notification text.
-Credentials remain in Worker secrets.
+Credentials are encrypted in D1.
 
 **我的 Bot** lists the configured Telegram identities. Choose a bot for its
 groups, slash commands, default rules, library grants and connection status.
@@ -239,7 +186,7 @@ to Discord. Reordering tokens and rotating a token for the same ID preserve
 the profile. A new ID added after migration starts with its group functions
 disabled, an empty command catalog and no library grants.
 
-After migration the union of the six chat ID lists is the allowlist. Configure
+Each bot starts with its migrated allowlist. New bots start with no groups. Configure
 individual features in **默认规则** and **群组**. A group only overrides fields
 you change. Restore inheritance by clearing its overrides. An unlisted chat
 cannot activate group features. The list represents allowed chats, not proof
@@ -400,18 +347,9 @@ in Pi. The default automatic reply cooldown is 60 seconds per topic. Explicit me
 
 ### Web Push
 
-Set `VAPID_SUBJECT` in the Worker configuration to a public contact URL or
-`mailto:` address. For GitHub Actions, generate a key pair **once** if the
-repository does not already have a `VAPID_KEYS` secret.
-
-```bash
-node --input-type=module -e "import {generateVAPIDKeys} from 'web-push'; console.log(JSON.stringify(generateVAPIDKeys()))" | gh secret set VAPID_KEYS
-```
-
-The deploy job passes this key pair to Wrangler as a Worker secret. If the
-GitHub secret is absent, CI preserves any existing Worker key pair. For direct
-deployments, use `pnpm exec wrangler secret put VAPID_KEYS` as the receiving
-command instead. Keep the keys stable across releases to preserve subscriptions.
+In **Settings → Push service** enter a mailto or HTTPS contact. The first
+activation generates application keys. Existing subscriptions retain their keys.
+Clear the contact to pause delivery.
 
 On each device, open **推送通知 → 开启通知** and send a test.
 On iPhone, add the site to the Home Screen first. The encrypted notification
@@ -485,12 +423,8 @@ flowchart LR
 
 ## Group welcome and verification
 
-Use comma-separated numeric chat IDs in Worker secrets or in `[vars]` in
-`wrangler.toml`. Choose one location per variable.
-
-- `GREET_CHAT_IDS` sends an English and Chinese welcome when Telegram announces new members.
-- `VERIFY_CHAT_IDS` enables the bilingual **Verify / 点击验证** button in supergroups.
-  It takes priority over `GREET_CHAT_IDS`. These initial values are migrated into D1, then managed in the console.
+Enable welcome messages and verification in each bot’s default rules or group
+overrides. Verification takes priority over ordinary greetings in supergroups.
 
 Authenticated `GET /admin/status?bot=<bot_id>&verification=1` checks bot permissions and
 returns counts and deletion rights for public verification groups without revealing chat IDs.
@@ -525,15 +459,8 @@ gh secret set CLOUDFLARE_API_TOKEN
 gh secret set WRANGLER_TOML < wrangler.toml
 ```
 
-Repeat the last command whenever the production TOML changes. Keep bot tokens,
-the OpenAI key and the admin secret in Cloudflare Worker secrets as shown above.
-
-The workflow also accepts each of the six `*_CHAT_IDS` lists as an independent
-GitHub Actions secret. A nonempty value replaces only the corresponding Worker
-secret on deployment. Omitted values preserve existing Worker secrets. To turn
-off an entire list managed through Actions, remove its GitHub secret and then
-delete the corresponding Worker secret. Keep list values out of the TOML when
-using secrets.
+Repeat the last command whenever the production TOML changes.
+Keep the admin and encryption secrets on the Worker.
 
 ## References
 

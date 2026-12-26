@@ -20,12 +20,12 @@ export const botId = (token: string) => token.split(":")[0];
 export const botToken = (env: Bindings, id: string) => getTelegramTokens(env).find((t) => botId(t) === id);
 
 const flags = Object.keys(features) as (keyof typeof features)[];
-export function telegramGroups(env: Bindings) {
-    return groups(env).filter((g) => g.platform === "telegram");
+export function telegramGroups(env: Bindings, id: string) {
+    return groups(env).filter((g) => g.platform === "telegram" && g.bots?.includes(id));
 }
 
 function initial(env: Bindings, id: string, previous?: Settings): BotProfile {
-    const chats = telegramGroups(env);
+    const chats = telegramGroups(env,id);
     const config = previous ?? defaults;
     const rules = Object.fromEntries(ruleKeys.map((key) => [key, config[key]])) as Pick<
         Settings,
@@ -43,7 +43,7 @@ function initial(env: Bindings, id: string, previous?: Settings): BotProfile {
     }
     return {
         id,
-        name: (getTelegramTokens(env).length === 1 && env.BOT_NAME) || "Bot " + id,
+        name: "Bot " + id,
         version: crypto.randomUUID(),
         rules: { ...rules, switches },
         groups: overrides,
@@ -120,7 +120,7 @@ export async function identifyBots(env: Bindings) {
         const me = await new Telegram(token).getMe().catch(() => null);
         if (!me || String(me.id) !== id || !me.username) continue;
         await env.DB.prepare(
-            `UPDATE bot_profiles SET profile=json_set(profile,'$.name',?,'$.username',?) WHERE id=?`,
+            `UPDATE bot_profiles SET profile=json_set(profile,'$.name',CASE WHEN json_extract(profile,'$.name')='Bot '||id THEN ? ELSE json_extract(profile,'$.name') END,'$.username',?) WHERE id=?`,
         )
             .bind(me.first_name, me.username, id)
             .run();
@@ -160,7 +160,7 @@ export function validateRules(input: unknown): Overrides {
 export async function resolveScope(env: Bindings, scope: string) {
     const [bot, chat] = scope.split(":");
     const token = botToken(env, bot);
-    if (!token || !telegramGroups(env).some((g) => g.id === chat)) return null;
+    if (!token || !telegramGroups(env, bot).some((g) => g.id === chat)) return null;
     const owner = await profile(env, bot);
     return { token, bot, chat, owner, ...effectiveRules(owner, chat).switches };
 }

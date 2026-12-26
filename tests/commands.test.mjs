@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import assert from "node:assert/strict";
-import { database } from "./d1.mjs";
+import { database, fixture } from "./d1.mjs";
 import test from "node:test";
 import { Hono } from "hono";
 import { Telegram, Telegraf } from "telegraf";
@@ -17,7 +17,7 @@ const {
 } = await runnerImport("./src/telegram.ts");
 
 test("initialization, editing and slash commands share the enabled D1 menu", async (t) => {
-    const env = { ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test,2:test", DB: database(t) };
+    const env = fixture({ ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test,2:test", DB: database(t) });
     const calls = [];
     const urls = new Map();
     t.mock.method(Telegram.prototype, "callApi", async function (method, args) {
@@ -142,7 +142,7 @@ test("Webhook templates escape member input and preserve disabled argument forwa
 
 test("webhook migration verifies the new hostname and menu before recording completion", async (t) => {
     const { module: { migrateWebhook } } = await runnerImport("./src/admin/bots.ts");
-    const env = { DB: database(t), TELEGRAM_BOT_TOKENS: "1:test", TELEGRAM_WEBHOOK_HOST: "bot.example.org" };
+    const env = fixture({ DB: database(t), TELEGRAM_BOT_TOKENS: "1:test", TELEGRAM_WEBHOOK_HOST: "bot.example.org" });
     await admin.request("/setup", { method: "POST" }, env);
     env.DB.prepare("INSERT INTO settings VALUES(5,?)").bind(JSON.stringify({host: env.TELEGRAM_WEBHOOK_HOST})).run();
     const derive = label => createHmac("sha256", "1:test").update(label).digest("hex");
@@ -180,7 +180,7 @@ test("webhook migration verifies the new hostname and menu before recording comp
 
 test("callback paths stay with the bot when reordered and require the matching independent secret", async t => {
     const tokens = ["1:test", "2:test"];
-    const env = { TELEGRAM_BOT_TOKENS: [...tokens].reverse().join(",") };
+    const env = fixture({ TELEGRAM_BOT_TOKENS: [...tokens].reverse().join(",") });
     const derive = (token, label) => createHmac("sha256", token).update(label).digest("hex");
     const path = token => "/webhook/telegram/" + derive(token, "webhook-path").slice(0, 32);
     const delivered = [];

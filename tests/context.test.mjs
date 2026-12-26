@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runnerImport } from "vite";
-import { database } from "./d1.mjs";
+import { database, fixture } from "./d1.mjs";
 
 const {
     module: { setup, cleanup },
@@ -28,7 +28,7 @@ const {
 test("mentions, memory, history tools and cleanup isolate topics and distinguish senders", async (t) => {
     const jobs = [],
         evicted = [];
-    const env = {
+    const env = fixture({
         ADMIN_SECRET: "test",
         TELEGRAM_BOT_TOKENS: "1:test",
         CONTEXT_CHAT_IDS: "-2",
@@ -40,7 +40,7 @@ test("mentions, memory, history tools and cleanup isolate topics and distinguish
                 evictThrough: (mid) => evicted.push({ name, mid }),
             }),
         },
-    };
+    });
     await setup(env.DB);
     const bot = newTelegramBot(env, "1:test");
     bot.botInfo = { id: 1, username: "demo_bot", is_bot: true, first_name: "Test" };
@@ -119,14 +119,14 @@ test("classification rejects invented evidence and sends only the target message
             ],
         });
     });
-    const env = { OPENAI_API_URL: "https://example.org" };
+    const env = fixture({ OPENAI_API_URL: "https://example.org" });
     assert.equal((await classify(env, body, defaults)).kind, "question");
     assert.deepEqual(inputs, [{ message: body }, { message: body }]);
     assert.equal((await classify(env, "推广域名", defaults)).kind, "ad");
 });
 
 test("settings merge old values and Wiki sync follows added, edited and removed documents", async (t) => {
-    const env = { DB: database(t) };
+    const env = fixture({ DB: database(t) });
     await setup(env.DB);
     const config = updateSettings(defaults, {
         libraries: [{ name: "Project", groups: "all", repo: "org/project", branch: "main", docs: "docs", wiki: "https://docs.example.org" }],
@@ -173,7 +173,7 @@ test("settings merge old values and Wiki sync follows added, edited and removed 
 });
 
 test("membership audit keeps distinct ban and unban events without storing identities", async (t) => {
-    const env = { ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", MODERATION_CHAT_IDS: "-5", DB: database(t) };
+    const env = fixture({ ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", MODERATION_CHAT_IDS: "-5", DB: database(t) });
     await setup(env.DB);
     await setup(env.DB);
     const bot = newTelegramBot(env, "1:test");
@@ -213,7 +213,7 @@ test("membership audit keeps distinct ban and unban events without storing ident
 
 test("one group can combine global and shared libraries without accessing other groups' docs or Issues", async t => {
     const { module: { importSettings } } = await runnerImport("./src/settings.ts");
-    const env = { DB: database(t) };
+    const env = fixture({ DB: database(t) });
     await setup(env.DB);
     const old = { repo: "org/global", branch: "main", docs: "docs", wiki: "https://docs.example.org/" };
     env.DB.prepare("INSERT INTO settings VALUES (1, ?)").bind(JSON.stringify(old)).run();
@@ -257,7 +257,7 @@ test("one group can combine global and shared libraries without accessing other 
 });
 
 test("scheduled refresh respects successful manual updates, new sources and unfinished batches", async t => {
-    const env = { DB: database(t) };
+    const env = fixture({ DB: database(t) });
     await setup(env.DB);
     let time = 1_800_000_000_000;
     t.mock.method(Date, "now", () => time);

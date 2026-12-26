@@ -1,3 +1,10 @@
+import { runnerImport } from "vite";
+const { module: { importConfig } } = await runnerImport("./src/config.ts");
+
+export function fixture(env) {
+    return { ...env, config: importConfig(env) };
+}
+
 import { DatabaseSync } from "node:sqlite";
 
 export function database(t) {

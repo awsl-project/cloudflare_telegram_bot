@@ -65,6 +65,7 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
                     result = "enqueue_failed";
                     await env.AGENT.getByName(topicKey(scope, input.topic)).enqueue({
                         ...input,
+                        locale:m.from.language_code,
                         mention, automatic, moderate,
                         actor: moderate ? telegramActor(m.sender_chat ?? m.from) : undefined,
                         userId: moderate && !m.sender_chat ? m.from.id : undefined,

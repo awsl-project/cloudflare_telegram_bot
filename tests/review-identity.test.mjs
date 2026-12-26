@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Telegram } from "telegraf";
 import { runnerImport } from "vite";
-import { database } from "./d1.mjs";
+import { database, fixture } from "./d1.mjs";
 
 const { module: { admin } } = await runnerImport("./src/admin/routes.ts");
 const { module: { setup, cleanup } } = await runnerImport("./src/database.ts");
@@ -13,11 +13,11 @@ const { module: { report } } = await runnerImport("./src/moderation/index.ts");
 test("pending review identities, Telegram titles and custom nicknames stay scoped to the console", async (t) => {
     const DB = database(t);
     const jobs = [];
-    const env = {
+    const env = fixture({
         DB, ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test",
         CONTEXT_CHAT_IDS: "-2", MODERATION_CHAT_IDS: "-2",
         AGENT: { getByName: () => ({ enqueue: m => jobs.push(m) }) },
-    };
+    });
     await setup(DB);
     DB.prepare("ALTER TABLE reviews DROP COLUMN actor").run();
     const request = async (path, method = "GET", data) =>

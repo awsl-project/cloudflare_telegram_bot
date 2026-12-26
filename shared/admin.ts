@@ -37,7 +37,14 @@ export type Summary = {
   ready: boolean;
   groups: Group[];
   model: string;
-  defaultModel: boolean;
+  services: {
+    revision: string;
+    url: string;
+    ai: boolean;
+    github: boolean;
+    subject: string;
+    discord?: { id: string; name: string; publicKey: string };
+  };
   pushKey?: string;
   bots: BotProfile[];
   accessEmail?: string;

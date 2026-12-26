@@ -1,6 +1,10 @@
+import { tr } from "@/lib/i18n";
+import { BotEditor, RemoveGroup } from "./configuration";
 import { lazy, Suspense, useState } from "react";
 import {
   BookOpen,
+  KeyRound,
+  Plus,
   ChevronLeft,
   ChevronRight,
   Radio,
@@ -37,8 +41,10 @@ function Grants({ bot, summary, refresh }: Pick<Props, "summary" | "refresh"> & 
   const selected = changes ?? bot.libraries;
   return (
     <>
-      <h1>知识库</h1>
-      <p className="lead">勾选允许 {bot.name} 使用的知识库。每个库仍受共享知识库中的群组范围限制。</p>
+      <h1>{tr("知识库")}</h1>
+      <p className="lead">
+        {tr("勾选允许")} {bot.name} {tr("使用的知识库。每个库仍受共享知识库中的群组范围限制。")}
+      </p>
       <div className="setting-group">
         {libs.map((lib) => (
           <label className="flex min-h-16 cursor-pointer items-center gap-3 py-3" key={lib.id}>
@@ -47,10 +53,10 @@ function Grants({ bot, summary, refresh }: Pick<Props, "summary" | "refresh"> & 
               <b className="block truncate">{lib.name}</b>
               <span className="block truncate text-sm text-muted-foreground">
                 {lib.groups === "all"
-                  ? "全部群组"
+                  ? tr("全部群组")
                   : lib.groups
                       .map((k) => summary.groups.find((g) => groupKey(g) === k))
-                      .map((g) => (g ? groupName(g) : "未配置群组"))
+                      .map((g) => (g ? groupName(g, tr) : tr("未配置群组")))
                       .join("、")}{" "}
                 · {lib.repo}
               </span>
@@ -66,11 +72,11 @@ function Grants({ bot, summary, refresh }: Pick<Props, "summary" | "refresh"> & 
             />
           </label>
         ))}
-        {!libs.length && <Empty text="暂无共享知识库" />}
+        {!libs.length && <Empty text={tr("暂无共享知识库")} />}
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <Button variant="ghost" asChild>
-          <a href="#libraries">管理共享知识库</a>
+          <a href="#libraries">{tr("管理共享知识库")}</a>
         </Button>
         <Button
           disabled={busy || !changes}
@@ -82,11 +88,11 @@ function Grants({ bot, summary, refresh }: Pick<Props, "summary" | "refresh"> & 
               });
               await refresh();
               setChanges(undefined);
-              toast.success("已更新知识库授权");
+              toast.success(tr("已更新知识库授权"));
             })
           }
         >
-          保存授权
+          {tr("保存授权")}
         </Button>
       </div>
     </>
@@ -95,15 +101,15 @@ function Grants({ bot, summary, refresh }: Pick<Props, "summary" | "refresh"> & 
 
 export function Bots({ summary, id, section, chat, refresh, tools, version }: Props) {
   const { bots, groups } = summary;
-  const discord = groups.some((g) => g.platform === "discord");
+  const discord = summary.services.discord;
   const owner = bots.find((b) => b.id === id);
-  const group = groups.find((g) => g.platform === "telegram" && g.id === chat);
+  const group = groups.find((g) => g.bots?.includes(id || "") && g.id === chat);
   const back = chat ? "#bots/" + id + "/groups" : section ? "#bots/" + id : "#bots";
   if (!id)
     return (
       <div className="wrap manage">
-        <h1>我的 Bot</h1>
-        <p className="lead">选择机器人，管理群组、命令和默认规则。</p>
+        <h1>{tr("我的 Bot")}</h1>
+        <p className="lead">{tr("选择机器人，管理群组、命令和默认规则。")}</p>
         <div className="setting-group">
           {bots.map((bot) => (
             <a key={bot.id} className="bot-row" href={"#bots/" + bot.id}>
@@ -120,33 +126,71 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
           {discord && (
             <a className="bot-row" href="#bots/discord">
               <UsersRound />
-              Discord
+              <span className="min-w-0 flex-1">
+                <b className="block truncate">{discord.name}</b>
+                <span className="block truncate text-sm text-muted-foreground">Discord · {discord.id}</span>
+              </span>
               <ChevronRight />
             </a>
           )}
-          {!bots.length && !discord && <Empty text="暂无已配置的 Bot" />}
+          {!bots.length && !discord && <Empty text={tr("暂无已配置的 Bot")} />}
+        </div>
+        <div className="setting-group mt-5">
+          <a className="bot-row text-primary" href="#bots/new">
+            <Plus size={18} />
+            {tr("添加 Telegram Bot")}
+            <ChevronRight />
+          </a>
+          {!discord && (
+            <a className="bot-row text-primary" href="#bots/new-discord">
+              <Plus size={18} />
+              {tr("添加 Discord Bot")}
+              <ChevronRight />
+            </a>
+          )}
         </div>
       </div>
     );
   const backLink = (
     <a className="mb-3 inline-flex min-h-11 max-w-full items-center text-primary" href={back}>
       <ChevronLeft size={19} />
-      <span className="truncate">{chat ? "群组" : section ? owner?.name || "Discord" : "我的 Bot"}</span>
+      <span className="truncate">
+        {chat ? tr("群组") : section ? owner?.name || "Discord" : tr("我的 Bot")}
+      </span>
     </a>
   );
+  if (
+    id === "new" ||
+    (id === "new-discord" && !discord) ||
+    (section === "info" && (owner || (id === "discord" && discord)))
+  )
+    return (
+      <div className="wrap manage">
+        {backLink}
+        <BotEditor
+          summary={summary}
+          refresh={refresh}
+          bot={owner}
+          discord={id === "discord" || id === "new-discord"}
+        />
+      </div>
+    );
   if (id === "discord" && discord)
     return (
       <div className="wrap manage">
         {backLink}
         {section === "commands" && groups.some(discordCommandsEnabled) ? (
-          <Suspense fallback={<Empty text="加载命令中…" />}>
+          <Suspense fallback={<Empty text={tr("加载命令中…")} />}>
             <Commands id="discord" />
           </Suspense>
         ) : (
           <>
+            <a className="mb-4 block text-primary" href="#bots/discord/info">
+              {discord.name} {tr("· 基本信息")}
+            </a>
             {groups.some(discordCommandsEnabled) && (
               <a className="mb-4 block text-primary" href="#bots/discord/commands">
-                管理 Discord 命令
+                {tr("管理 Discord 命令")}
               </a>
             )}
             <Groups summary={summary} refresh={refresh} />
@@ -158,43 +202,44 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
     return (
       <div className="wrap">
         {backLink}
-        <Empty text="找不到此 Bot 或群组" />
+        <Empty text={tr("找不到此 Bot 或群组")} />
       </div>
     );
   const entries = [
     [
-      "管理",
+      tr("管理"),
       [
+        ["info", tr("基本信息"), KeyRound, "bg-sky-500", tr("名称与 Token")],
         [
           "groups",
-          "群组",
+          tr("群组"),
           UsersRound,
           "bg-blue-500",
-          groups.filter((g) => g.platform === "telegram").length + " 个白名单群组",
+          groups.filter((g) => g.bots?.includes(id)).length + tr(" 个白名单群组"),
         ],
-        ["commands", "命令", SquareTerminal, "bg-purple-500", ""],
+        ["commands", tr("命令"), SquareTerminal, "bg-purple-500", ""],
       ],
     ],
     [
-      "默认配置",
+      tr("默认配置"),
       [
-        ["rules", "默认规则", ShieldCheck, "bg-green-600", "审核、验证与答疑"],
+        ["rules", tr("默认规则"), ShieldCheck, "bg-green-600", tr("审核、验证与答疑")],
         [
           "libraries",
-          "知识库",
+          tr("知识库"),
           BookOpen,
           "bg-orange-500",
-          summary.settings.libraries.filter((lib) => owner.libraries.includes(lib.id!)).length + " 个库",
+          summary.settings.libraries.filter((lib) => owner.libraries.includes(lib.id!)).length + tr(" 个库"),
         ],
       ],
     ],
-    ["运行", [["status", "连接状态", Radio, "bg-indigo-500", "Webhook"]]],
+    [tr("运行"), [["status", tr("连接状态"), Radio, "bg-indigo-500", "Webhook"]]],
   ] as const;
   return (
     <div className="wrap manage">
       {backLink}
       {section === "commands" ? (
-        <Suspense fallback={<Empty text="加载命令中…" />}>
+        <Suspense fallback={<Empty text={tr("加载命令中…")} />}>
           <Commands key={version} id={owner.id} />
         </Suspense>
       ) : section === "libraries" ? (
@@ -205,13 +250,14 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
         <Groups summary={summary} bot={owner} refresh={refresh} />
       ) : section === "rules" || group ? (
         <>
-          <h1 className="break-all">{group ? groupName(group) : "默认规则"}</h1>
+          <h1 className="break-all">{group ? groupName(group, tr) : tr("默认规则")}</h1>
           {group && (
             <p className="mt-2 break-all text-sm text-muted-foreground">
-              {owner.name} · 群 ID {group.id}
+              {owner.name} {tr("· 群 ID")} {group.id}
             </p>
           )}
           <Settings summary={summary} bot={owner} group={group?.id} tools={tools} refresh={refresh} />
+          {group && <RemoveGroup summary={summary} refresh={refresh} bot={owner} group={group} />}
         </>
       ) : (
         <>
@@ -234,7 +280,7 @@ export function Bots({ summary, id, section, chat, refresh, tools, version }: Pr
                       <Icon />
                     </span>
                     <span className="flex-1">{label}</span>
-                    <span className="text-sm text-muted-foreground">{note}</span>
+                    <span className="max-w-[44%] text-right text-sm text-muted-foreground">{note}</span>
                     <ChevronRight />
                   </a>
                 ))}

@@ -1,3 +1,4 @@
+import { saveConfig } from "../config";
 import { createHash } from "node:crypto";
 import { syncDiscord } from "../discord/commands";
 import { Hono } from "hono";
@@ -34,7 +35,7 @@ async function initialize(env: Bindings, host: string, selected?: string) {
         ).first("hash");
         if (previous === fingerprint) return;
     }
-    if (env.TELEGRAM_WEBHOOK_HOST) {
+    if (host && !host.startsWith("localhost")) {
         for (const url of urls) {
             const probe = await fetch(url, {
                 method: "POST",
@@ -72,8 +73,8 @@ async function initialize(env: Bindings, host: string, selected?: string) {
 }
 
 export async function migrateWebhook(env: Bindings) {
-    const host = env.TELEGRAM_WEBHOOK_HOST;
-    if (!host || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) return;
+    const host = env.config.host;
+    if (!env.config.telegram.length || !host || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) return;
     await initialize(env, host);
 }
 
@@ -82,10 +83,14 @@ bots.post("/init", async (c) => {
     if (!env.DB) return c.text("Missing D1 binding DB", 503);
     const token = botToken(env, c.req.query("bot") ?? "");
     if (!token) return c.notFound();
-    const clients = await initialize(env, env.TELEGRAM_WEBHOOK_HOST || new URL(c.req.url).host, token).catch(
+    const host = new URL(c.req.url).hostname;
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host) && host !== "localhost") return c.text("Invalid host",400);
+    const clients = await initialize(env, host, token).catch(
         () => null,
     );
     if (!clients) return c.text("Telegram initialization failed", 502);
+    if(host !== env.config.host && host !== "localhost" && !await saveConfig(env, {...env.config,host}))
+        return c.text("Configuration changed",409);
     return c.json({ message: `webhooks set for ${clients.length} bots` });
 });
 
@@ -118,18 +123,26 @@ bots.put("/bots/:id", async (c) => {
     const token = botToken(c.env, id);
     if (!token) return c.notFound();
     const input = await c.req
-        .json<{ version: string; group?: string; rules?: Overrides; libraries?: string[] }>()
+        .json<{ version: string; name?: string; group?: string; rules?: Overrides; libraries?: string[] }>()
         .catch(() => null);
     if (
         !input ||
         typeof input.version !== "string" ||
-        Object.keys(input).some((k) => !["version", "group", "rules", "libraries"].includes(k))
+        Object.keys(input).some((k) => !["version", "group", "rules", "libraries","name"].includes(k))
     )
         return c.text("Invalid update", 400);
     const current = await profile(c.env, id);
     if (current.version !== input.version) return c.text("Profile changed", 409);
+    if (input.name !== undefined) {
+        if (typeof input.name !== "string" || !input.name.trim() || input.name.length > 64 || Object.keys(input).length !== 2)
+            return c.text("Invalid bot name", 400);
+        const saved = await c.env.DB.prepare(`UPDATE bot_profiles SET profile=json_set(profile,'$.name',?,'$.version',?)
+            WHERE id=? AND json_extract(profile,'$.version')=?`)
+            .bind(input.name.trim(),crypto.randomUUID(),id,input.version).run();
+        return saved.meta.changes ? c.json({ok:true}) : c.text("Profile changed",409);
+    }
     const next = { ...current, version: crypto.randomUUID(), groups: { ...current.groups } };
-    const chats = telegramGroups(c.env);
+    const chats = telegramGroups(c.env,id);
     if (input.libraries !== undefined) {
         const allowed = (await settings(c.env.DB)).libraries.map((lib) => lib.id);
         if (

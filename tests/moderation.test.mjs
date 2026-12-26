@@ -1,3 +1,4 @@
+import { fixture } from "./d1.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Telegram } from "telegraf";
@@ -8,7 +9,7 @@ const { module: store } = await runnerImport("./src/messages/store.ts");
 
 async function run(t, statuses, failDelete = false) {
     const calls = [], events = [];
-    const env = {
+    const env = fixture({
         ADMIN_SECRET: "test",
         TELEGRAM_BOT_TOKENS: "1:mock",
         MODERATION_CHAT_IDS: "-2",
@@ -27,7 +28,7 @@ async function run(t, statuses, failDelete = false) {
             },
             batch() { calls.push("commit"); },
         },
-    };
+    });
     const review = { scope: "1:-2", user_id: 3, mid: 11, rev: 2, sender: store.sender(env, "1:-2", 3) };
     t.mock.method(Telegram.prototype, "callApi", async (method, args) => {
         calls.push(method);

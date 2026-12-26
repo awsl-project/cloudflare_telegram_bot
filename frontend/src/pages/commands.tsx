@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import { useEffect, useState } from "react";
 import { ChevronRight, Image, Plus, RefreshCw, Text } from "lucide-react";
 import { toast } from "sonner";
@@ -30,31 +31,33 @@ export function Commands({ id }: { id: string }) {
       });
       setData(result);
       setIndex(null);
-      if (discord) toast.success("已保存，请同步 Discord 命令");
-      else if (result.synced) toast.success("已保存并同步 Telegram 菜单");
-      else toast.warning("配置已保存，Telegram 菜单同步失败，请重试同步。");
+      if (discord) toast.success(tr("已保存，请同步 Discord 命令"));
+      else if (result.synced) toast.success(tr("已保存并同步 Telegram 菜单"));
+      else toast.warning(tr("配置已保存，Telegram 菜单同步失败，请重试同步。"));
     });
   }
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1>命令管理</h1>
+        <h1>{tr("命令管理")}</h1>
         <div className="flex flex-wrap gap-2">
           {discord && (
             <Confirm
-              title="同步 Discord 斜杠命令？"
-              description="将覆盖此应用在已配置服务器上的全部服务器级命令，包括其他同应用命令。全局命令不受影响。"
-              action="确认同步"
+              title={tr("同步 Discord 斜杠命令？")}
+              description={tr(
+                "将覆盖此应用在已配置服务器上的全部服务器级命令，包括其他同应用命令。全局命令不受影响。",
+              )}
+              action={tr("确认同步")}
               onConfirm={() =>
                 run(async () => {
                   await api("discord/sync", "POST");
-                  toast.success("已同步 Discord 命令");
+                  toast.success(tr("已同步 Discord 命令"));
                 })
               }
             >
               <Button variant="outline" disabled={busy}>
                 <RefreshCw />
-                同步 Discord
+                {tr("同步 Discord")}
               </Button>
             </Confirm>
           )}
@@ -65,29 +68,31 @@ export function Commands({ id }: { id: string }) {
               onClick={() =>
                 run(async () => {
                   const { synced } = await api<{ synced: boolean }>("commands/sync?bot=" + id, "POST");
-                  if (!synced) throw new Error("未能同步菜单，请检查机器人配置");
-                  toast.success("Telegram 菜单已同步");
+                  if (!synced) throw new Error(tr("未能同步菜单，请检查机器人配置"));
+                  toast.success(tr("Telegram 菜单已同步"));
                 })
               }
             >
               <RefreshCw />
-              同步菜单
+              {tr("同步菜单")}
             </Button>
           )}
           <Button disabled={busy || commands.length >= maxCommands} onClick={() => setIndex(-1)}>
             <Plus />
-            新增命令
+            {tr("新增命令")}
           </Button>
         </div>
       </div>
-      <p className="lead">成员输入斜杠命令后，机器人请求指定的 Webhook 并回复结果。AI 无法调用这些命令。</p>
+      <p className="lead">
+        {tr("成员输入斜杠命令后，机器人请求指定的 Webhook 并回复结果。AI 无法调用这些命令。")}
+      </p>
       <div className="flex items-center justify-between py-3">
-        <h2>Webhook 命令</h2>
+        <h2>{tr("Webhook 命令")}</h2>
         <span className="text-xs text-muted-foreground">
-          已启用 {commands.filter((c) => c.enabled).length} / {commands.length}
+          {tr("已启用")} {commands.filter((c) => c.enabled).length} / {commands.length}
         </span>
       </div>
-      {!commands.length && <Empty text="暂无命令，点击「新增命令」连接第一个 Webhook" />}
+      {!commands.length && <Empty text={tr("暂无命令，点击「新增命令」连接第一个 Webhook")} />}
       <div className="setting-group">
         {commands.map((c, i) => {
           const Icon = c.reply === "photo" ? Image : Text;
@@ -111,7 +116,7 @@ export function Commands({ id }: { id: string }) {
                   {new URL(c.url).hostname}
                 </span>
                 <span className="mt-1 block truncate text-xs">
-                  {c.reply === "photo" ? "图片" : "文本"} · {c.path || "原文"}
+                  {c.reply === "photo" ? tr("图片") : tr("文本")} · {c.path || tr("原文")}
                 </span>
               </span>
               <span className="flex items-center gap-2 text-xs">
@@ -122,7 +127,7 @@ export function Commands({ id }: { id: string }) {
                       : "size-2 rounded-full bg-muted-foreground"
                   }
                 />
-                {c.enabled ? "已启用" : "已停用"}
+                {c.enabled ? tr("已启用") : tr("已停用")}
               </span>
               <ChevronRight size={16} className="shrink-0 text-muted-foreground group-hover:text-primary" />
             </button>
@@ -131,8 +136,8 @@ export function Commands({ id }: { id: string }) {
       </div>
       <p className="mt-6 text-sm text-muted-foreground">
         {discord
-          ? "保存后请手动同步 Discord 菜单。"
-          : "系统保留 /start 和 /ping。保存后仅同步当前 Bot 的菜单。"}
+          ? tr("保存后请手动同步 Discord 菜单。")
+          : tr("系统保留 /start 和 /ping。保存后仅同步当前 Bot 的菜单。")}
       </p>
       {index !== null && (
         <CommandEditor

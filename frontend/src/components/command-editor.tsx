@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import { useState } from "react";
 import { DropdownMenu as Menu } from "radix-ui";
 import { Check, ChevronsUpDown, Trash2 } from "lucide-react";
@@ -75,7 +76,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
       reserved.includes(draft.command) ||
       commands.some((c, i) => i !== index && c.command === draft.command)
     ) {
-      toast.error("命令名重复或已被系统保留");
+      toast.error(tr("命令名重复或已被系统保留"));
       return;
     }
     const next = [...commands];
@@ -88,7 +89,9 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
       validateRequest(entry);
       next[index < 0 ? commands.length : index] = entry;
     } catch (e) {
-      toast.error(e instanceof SyntaxError ? "请检查请求头和请求体的 JSON 格式" : (e as Error).message);
+      toast.error(
+        e instanceof SyntaxError ? tr("请检查请求头和请求体的 JSON 格式") : tr((e as Error).message),
+      );
       return;
     }
     save(next);
@@ -102,8 +105,8 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
     >
       <SheetContent className="w-full gap-0 pt-[env(safe-area-inset-top)] max-sm:rounded-none sm:max-w-[470px]">
         <SheetHeader className="border-b px-5 py-4 pr-14">
-          <SheetTitle className="text-xl">{index < 0 ? "新增命令" : "编辑命令"}</SheetTitle>
-          <SheetDescription>只填写可信的公开 HTTPS 地址，请勿在地址中放入密钥。</SheetDescription>
+          <SheetTitle className="text-xl">{index < 0 ? tr("新增命令") : tr("编辑命令")}</SheetTitle>
+          <SheetDescription>{tr("只填写可信的公开 HTTPS 地址，请勿在地址中放入密钥。")}</SheetDescription>
         </SheetHeader>
         <form
           className="flex min-h-0 flex-1 flex-col"
@@ -114,7 +117,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
         >
           <div className="flex-1 space-y-4 overflow-y-auto px-5 py-5 text-[15px] [&_input:not([type=checkbox])]:mt-2">
             <label className="block">
-              命令名称
+              {tr("命令名称")}
               <Input
                 required
                 maxLength={32}
@@ -127,17 +130,17 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
               />
             </label>
             <label className="block">
-              菜单描述
+              {tr("菜单描述")}
               <Input
                 required
                 maxLength={256}
-                placeholder="查询天气"
+                placeholder={tr("查询天气")}
                 value={draft.description}
                 onChange={(e) => setDraft({ ...draft, description: e.target.value })}
               />
             </label>
             <label className="block">
-              Webhook 地址
+              {tr("Webhook 地址")}
               <Input
                 type="url"
                 required
@@ -149,20 +152,20 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
             </label>
             <div className="divide-y border-y">
               <Picker
-                label="请求方法"
+                label={tr("请求方法")}
                 value={draft.method}
                 options={{ GET: "GET", POST: "POST" }}
                 onChange={(method) => setDraft({ ...draft, method })}
               />
               <Picker
-                label="回复方式"
+                label={tr("回复方式")}
                 value={draft.reply}
-                options={{ text: "文本", photo: "图片链接转图片" }}
+                options={{ text: tr("文本"), photo: tr("图片链接转图片") }}
                 onChange={(reply) => setDraft({ ...draft, reply })}
               />
             </div>
             <label className="block">
-              JSONPath <span className="text-muted-foreground">（可选）</span>
+              JSONPath <span className="text-muted-foreground">{tr("（可选）")}</span>
               <Input
                 maxLength={256}
                 className="font-mono"
@@ -171,16 +174,16 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                 onChange={(e) => setDraft({ ...draft, path: e.target.value.trim() })}
               />
               <span className="mt-2 block text-xs leading-5 text-muted-foreground">
-                留空使用原文，$ 读取 JSON 根值。图片需返回 HTTPS 链接。
+                {tr("留空使用原文，$ 读取 JSON 根值。图片需返回 HTTPS 链接。")}
               </span>
             </label>
             <details open={!!draft.headers || !!draft.body} className="border-y py-1">
-              <summary className="cursor-pointer font-medium">自定义请求</summary>
+              <summary className="cursor-pointer font-medium">{tr("自定义请求")}</summary>
               <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                内容对管理员可见。请勿填写密钥、Cookie 或其他凭据。
+                {tr("内容对管理员可见。请勿填写密钥、Cookie 或其他凭据。")}
               </p>
               <label className="mt-3 block">
-                请求头（JSON）
+                {tr("请求头（JSON）")}
                 <textarea
                   className="editor font-mono"
                   rows={3}
@@ -193,7 +196,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
               </label>
               {draft.method === "POST" && (
                 <label className="mt-3 block">
-                  请求体模板（JSON）
+                  {tr("请求体模板（JSON）")}
                   <textarea
                     className="editor font-mono"
                     rows={4}
@@ -204,7 +207,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                     onChange={(e) => setBody(e.target.value)}
                   />
                   <span className="block text-xs leading-5 text-muted-foreground">
-                    留空使用默认格式。字符串中可插入 {"{{command}}"} 和 {"{{args}}"}。
+                    {tr("留空使用默认格式。字符串中可插入")} {"{{command}}"} {tr("和")} {"{{args}}"}。
                   </span>
                 </label>
               )}
@@ -217,7 +220,7 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                 checked={draft.passArgs}
                 onChange={(e) => setDraft({ ...draft, passArgs: e.target.checked })}
               />
-              向 Webhook 传递命令参数（args）
+              {tr("向 Webhook 传递命令参数（args）")}
             </label>
             <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4">
               <input
@@ -227,29 +230,29 @@ export function CommandEditor({ commands, index, busy, save, close }: Props) {
                 checked={draft.enabled}
                 onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
               />
-              启用命令
+              {tr("启用命令")}
             </label>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-1 border-t p-3 max-sm:[&_button]:px-3 sm:gap-2 pb-[max(.75rem,env(safe-area-inset-bottom))]">
             {index >= 0 && (
               <Confirm
-                title={`删除 /${commands[index].command}？`}
-                description="此命令将从所有机器人菜单中移除。"
+                title={tr("删除 /{0}？", commands[index].command)}
+                description={tr("此命令将从所有机器人菜单中移除。")}
                 danger
-                action="删除"
+                action={tr("删除")}
                 onConfirm={() => save(commands.filter((_, i) => i !== index))}
               >
                 <Button type="button" variant="ghost" className="mr-auto text-destructive" disabled={busy}>
                   <Trash2 />
-                  删除
+                  {tr("删除")}
                 </Button>
               </Confirm>
             )}
             <Button type="button" disabled={busy} variant="outline" onClick={() => close()}>
-              取消
+              {tr("取消")}
             </Button>
             <Button disabled={busy} type="submit">
-              {busy ? "保存中…" : "保存并同步"}
+              {busy ? tr("保存中…") : tr("保存并同步")}
             </Button>
           </div>
         </form>

@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import { useState, type ReactNode } from "react";
 import { Inbox, LoaderCircle, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -65,7 +66,7 @@ export function Confirm({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>取消</AlertDialogCancel>
+          <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
           <AlertDialogAction variant={danger ? "destructive" : "default"} onClick={onConfirm}>
             {action}
           </AlertDialogAction>
@@ -116,7 +117,7 @@ export function Empty({ text, icon: Icon = Inbox }: { text: string; icon?: Lucid
 export function Loading() {
   return (
     <div className="grid min-h-48 place-items-center">
-      <LoaderCircle className="size-5 animate-spin text-muted-foreground" aria-label="加载中" />
+      <LoaderCircle className="size-5 animate-spin text-muted-foreground" aria-label={tr("加载中")} />
     </div>
   );
 }

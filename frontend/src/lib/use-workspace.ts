@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import { useEffect, useEffectEvent, useState, useRef } from "react";
 import { toast } from "sonner";
 import { api, type Summary } from "./api";
@@ -63,7 +64,7 @@ export function useWorkspace() {
           scope: "/",
           type: import.meta.env.DEV ? "module" : "classic",
         })
-        .catch(() => toast.error("推送服务注册失败"));
+        .catch(() => toast.error(tr("推送服务注册失败")));
       navigator.serviceWorker.addEventListener("message", message);
     }
     sessionStorage.removeItem("admin_secret");

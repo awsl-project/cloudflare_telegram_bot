@@ -3,15 +3,15 @@ import { generateRequestDetails, type PushSubscription } from "web-push";
 import type { Bindings } from "../type";
 
 export function vapid(env: Bindings) {
-    if (!env.VAPID_KEYS || !env.VAPID_SUBJECT) return;
+    if (!env.config.push.keys || !env.config.push.subject) return;
     let keys: { privateKey: string; publicKey: string };
     try {
-        keys = JSON.parse(env.VAPID_KEYS);
+        keys = JSON.parse(env.config.push.keys);
     } catch {
         return;
     }
     if (!/^[\w-]{87}$/.test(keys?.publicKey) || !/^[\w-]{43}$/.test(keys?.privateKey)) return;
-    return { subject: env.VAPID_SUBJECT, publicKey: keys.publicKey, privateKey: keys.privateKey };
+    return { subject: env.config.push.subject, publicKey: keys.publicKey, privateKey: keys.privateKey };
 }
 
 export function validSubscription(s: PushSubscription) {

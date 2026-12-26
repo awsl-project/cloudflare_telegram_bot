@@ -3,14 +3,14 @@ import test from "node:test";
 import { Hono } from "hono";
 import { Telegram, TelegramError } from "telegraf";
 import { runnerImport } from "vite";
-import { database } from "./d1.mjs";
+import { database, fixture } from "./d1.mjs";
 
 const { module: { admin } } = await runnerImport("./src/admin/routes.ts");
 const { module: { auth } } = await runnerImport("./src/admin/auth.ts");
 const { module: { setup } } = await runnerImport("./src/database.ts");
 
 test("diagnostics compare Telegram permissions with scoped verification records without changing them", async (t) => {
-    const env = { DB: database(t), ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", VERIFY_CHAT_IDS: "-5" };
+    const env = fixture({ DB: database(t), ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", VERIFY_CHAT_IDS: "-5" });
     await setup(env.DB);
     for (let i = 0; i < 19; i++) {
         env.DB.prepare("INSERT INTO verifications VALUES(?,?,?,1,1,'private',?,NULL,1)")
@@ -70,7 +70,7 @@ test("diagnostics compare Telegram permissions with scoped verification records 
 });
 
 test("administrator diagnostics include bots, separate ban rights and preserve audit aliases", async (t) => {
-    const env = { DB: database(t), ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", VERIFY_CHAT_IDS: "-5" };
+    const env = fixture({ DB: database(t), ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test", VERIFY_CHAT_IDS: "-5" });
     await setup(env.DB);
     const { module: { sender } } = await runnerImport("./src/messages/store.ts");
     const app = new Hono().use("/admin/*", auth).route("/admin", admin);

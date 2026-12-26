@@ -1,3 +1,6 @@
+import { tr } from "@/lib/i18n";
+import { Language } from "@/components/language";
+import { ServiceLinks } from "./configuration";
 import { Libraries } from "@/components/libraries";
 import { useState } from "react";
 import { createPortal } from "react-dom";
@@ -24,20 +27,32 @@ import { Confirm, useTask } from "@/components/common";
 type Props = { tools: HTMLDivElement | null; summary: Summary; refresh: () => Promise<void> };
 type Prefs = Summary["settings"];
 const fields = [
-  ["days", "保留天数", "聊天记录和话题记忆共用保留期，0 表示不限。", settingLimits.days, "天"],
-  ["count", "每群消息上限", "超限时从最早的消息开始清理，0 表示不限。", settingLimits.count, "条"],
-  ["cooldown", "自动答疑间隔", "按话题单独计时，直接 @ 机器人可跳过。", settingLimits.cooldown, "秒"],
+  ["days", tr("保留天数"), tr("聊天记录和话题记忆共用保留期，0 表示不限。"), settingLimits.days, tr("天")],
+  [
+    "count",
+    tr("每群消息上限"),
+    tr("超限时从最早的消息开始清理，0 表示不限。"),
+    settingLimits.count,
+    tr("条"),
+  ],
+  [
+    "cooldown",
+    tr("自动答疑间隔"),
+    tr("按话题单独计时，直接 @ 机器人可跳过。"),
+    settingLimits.cooldown,
+    tr("秒"),
+  ],
   [
     "replyThreshold",
-    "自动答疑阈值",
-    "未被 @ 时，问题置信度达到此值才会回答。",
+    tr("自动答疑阈值"),
+    tr("未被 @ 时，问题置信度达到此值才会回答。"),
     settingLimits.replyThreshold,
     "%",
   ],
   [
     "adThreshold",
-    "广告审核阈值",
-    "广告或诈骗达到此值进入待审，删除和封禁仍需确认。",
+    tr("广告审核阈值"),
+    tr("广告或诈骗达到此值进入待审，删除和封禁仍需确认。"),
     settingLimits.adThreshold,
     "%",
   ],
@@ -51,35 +66,35 @@ export function Connection({ bot, refresh }: { bot: BotProfile; refresh: Props["
   }
   return (
     <>
-      <h1 className="mb-6">连接状态</h1>{" "}
+      <h1 className="mb-6">{tr("连接状态")}</h1>{" "}
       <section className="setting-group">
         <div className="setting-row">
           <div>
-            <h3>Telegram Webhook 和命令</h3>
+            <h3>{tr("Telegram Webhook 和命令")}</h3>
             <p className="break-all">
               {bot.name} · ID {bot.id}
             </p>
-            <p>注册 Webhook 后，按当前启用的命令同步菜单，并解除已停用群组的验证禁言。</p>
+            <p>{tr("注册 Webhook 后，按当前启用的命令同步菜单，并解除已停用群组的验证禁言。")}</p>
           </div>
           <div className="flex flex-wrap gap-2 max-sm:[&_button]:px-2.5">
             <Button disabled={busy} variant="outline" onClick={() => run(check)}>
               <RefreshCw />
-              查询状态
+              {tr("查询状态")}
             </Button>
             <Confirm
-              title="重新初始化当前 Bot？"
-              description="将使用配置的回调域名注册 Webhook，同步命令并清理已关闭验证的群组。"
-              action="确认初始化"
+              title={tr("重新初始化当前 Bot？")}
+              description={tr("将使用配置的回调域名注册 Webhook，同步命令并清理已关闭验证的群组。")}
+              action={tr("确认初始化")}
               onConfirm={() =>
                 run(async () => {
                   await api("init?bot=" + bot.id, "POST");
-                  toast.success("初始化完成");
+                  toast.success(tr("初始化完成"));
                   await refresh();
                   await check();
                 })
               }
             >
-              <Button disabled={busy}>初始化机器人</Button>
+              <Button disabled={busy}>{tr("初始化机器人")}</Button>
             </Confirm>
           </div>
         </div>
@@ -89,23 +104,34 @@ export function Connection({ bot, refresh }: { bot: BotProfile; refresh: Props["
             <div className="flex flex-wrap items-center gap-2">
               <Radio size={16} />
               {bot.name}
-              <Badge variant="outline">{info.configured ? "Webhook 已配置" : "未配置 Webhook"}</Badge>
-              待接收 {info.pending_update_count} 条
+              <Badge variant="outline">{info.configured ? tr("Webhook 已配置") : tr("未配置 Webhook")}</Badge>
+              {tr("待接收")} {info.pending_update_count} {tr("条")}
             </div>
-            <p>命令　{commands?.map((c) => "/" + c.command).join("　")}</p>
-            <p className="break-all">订阅　{info.allowed_updates?.join(" · ") || "默认"}</p>
+            <p>
+              {tr("命令")}
+              {commands?.map((c) => "/" + c.command).join("　")}
+            </p>
+            <p className="break-all">
+              {tr("订阅")}
+              {info.allowed_updates?.join(" · ") || tr("默认")}
+            </p>
             {v && (
               <p>
-                入群验证　{v.ready} / {v.configured} 个群组就绪
+                {tr("入群验证")}
+                {v.ready} / {v.configured} {tr("个群组就绪")}
               </p>
             )}
             {v?.publicGroups?.map((g) => (
               <p key={g.username} className="flex flex-wrap items-center gap-2">
-                <ShieldCheck size={15} />@{g.username} · {g.canDeleteMessages ? "有删除权限" : "缺少删除权限"}
+                <ShieldCheck size={15} />@{g.username} ·{" "}
+                {g.canDeleteMessages ? tr("有删除权限") : tr("缺少删除权限")}
               </p>
             ))}
             {info.last_error_message && (
-              <p className="text-destructive">最近错误　{info.last_error_message}</p>
+              <p className="text-destructive">
+                {tr("最近错误")}
+                {info.last_error_message}
+              </p>
             )}
           </div>
         )}
@@ -114,7 +140,7 @@ export function Connection({ bot, refresh }: { bot: BotProfile; refresh: Props["
   );
 }
 
-const sections = ["功能", "AI 与审核", "欢迎验证"];
+const sections = [tr("功能"), tr("AI 与审核"), tr("欢迎验证")];
 export function Settings({
   tools,
   summary: s,
@@ -146,7 +172,7 @@ export function Settings({
   function inheritance(key: keyof Prefs) {
     if (!group) return null;
     if (!Object.hasOwn(patch, key))
-      return <span className="ml-2 text-xs font-normal text-muted-foreground">跟随 Bot</span>;
+      return <span className="ml-2 text-xs font-normal text-muted-foreground">{tr("跟随 Bot")}</span>;
     return (
       <button
         type="button"
@@ -158,7 +184,7 @@ export function Settings({
           edit(next);
         }}
       >
-        恢复跟随
+        {tr("恢复跟随")}
       </button>
     );
   }
@@ -194,7 +220,7 @@ export function Settings({
         </span>
         <span className="flex items-center gap-3 text-sm">
           <Input
-            className="w-20 text-right font-medium text-primary tabular-nums sm:w-24"
+            className="w-28 text-right font-medium text-primary tabular-nums sm:w-24"
             aria-label={t}
             type="number"
             inputMode="numeric"
@@ -217,24 +243,24 @@ export function Settings({
           group,
           rules: patch,
         });
-        if (!result.released) toast.warning("设置已保存，部分禁言未解除。请检查管理员权限并重新初始化。");
+        if (!result.released) toast.warning(tr("设置已保存，部分禁言未解除。请检查管理员权限并重新初始化。"));
       } else await api("settings", "POST", prefs);
       await refresh();
       reset();
-      toast.success("设置已保存");
+      toast.success(tr("设置已保存"));
     });
   }
   function submit() {
     const prefs = values;
     for (const [k, label, , max] of fields) {
       if (!Number.isSafeInteger(prefs[k]) || prefs[k] < 0 || prefs[k] > max) {
-        toast.error(`${label}需要是 0 到 ${max} 之间的整数`);
+        toast.error(tr("{0}需要是 0 到 {1} 之间的整数", label, max));
         return;
       }
     }
     for (const key of ["welcome", "verify", "verified"] as const) {
       if (prefs[key].split("{user}").length !== 2) {
-        toast.error("请在每条欢迎消息中保留一个 {user}");
+        toast.error(tr("请在每条欢迎消息中保留一个 {user}"));
         return;
       }
     }
@@ -242,9 +268,9 @@ export function Settings({
     if (libraries)
       for (const lib of prefs.libraries) {
         if (!lib.name.trim() || !lib.repo.trim() || !lib.branch.trim())
-          return void toast.error("请填写知识库名称、仓库和分支");
-        if (names.has(lib.name.trim())) return void toast.error("知识库名称不能重复");
-        if (!lib.groups.length) return void toast.error(`请为「${lib.name}」选择至少一个群组`);
+          return void toast.error(tr("请填写知识库名称、仓库和分支"));
+        if (names.has(lib.name.trim())) return void toast.error(tr("知识库名称不能重复"));
+        if (!lib.groups.length) return void toast.error(tr("请为「{0}」选择至少一个群组", lib.name));
         names.add(lib.name.trim());
       }
     const { days, count } = s.settings;
@@ -258,8 +284,8 @@ export function Settings({
         <>
           <p className="lead">
             {group
-              ? "未单独设置的选项跟随 Bot。修改只对本群生效。"
-              : "应用于当前 Bot 的所有白名单群组，单独设置过的选项除外。"}
+              ? tr("未单独设置的选项跟随 Bot。修改只对本群生效。")
+              : tr("应用于当前 Bot 的所有白名单群组，单独设置过的选项除外。")}
           </p>
           {group && (Object.keys(patch).length > 0 || Object.keys(base).length > 0) && (
             <Button
@@ -268,11 +294,11 @@ export function Settings({
               disabled={!Object.keys(patch).length}
               onClick={() => edit({})}
             >
-              {Object.keys(patch).length ? "恢复全部跟随 Bot" : "保存后跟随 Bot"}
+              {Object.keys(patch).length ? tr("恢复全部跟随 Bot") : tr("保存后跟随 Bot")}
             </Button>
           )}
           <Tabs.Root defaultValue={sections[0]}>
-            <Tabs.List aria-label="规则分类" className="segments mb-5 sm:w-[22rem]">
+            <Tabs.List aria-label={tr("规则分类")} className="segments mb-5 sm:w-[22rem]">
               {sections.map((label) => (
                 <Tabs.Trigger key={label} value={label}>
                   {label}
@@ -288,10 +314,10 @@ export function Settings({
                     <div key={key} className="flex items-center gap-2">
                       <label className="flex min-h-16 flex-1 cursor-pointer items-center justify-between gap-3 py-3">
                         <span>
-                          {features[key]}
+                          {tr(features[key])}
                           {group && (
                             <span className="block text-xs text-muted-foreground">
-                              {own ? "仅此群" : "跟随 Bot"}
+                              {own ? tr("仅此群") : tr("跟随 Bot")}
                             </span>
                           )}
                         </span>
@@ -312,18 +338,18 @@ export function Settings({
                 })}
               </section>
               <p className="mt-3 text-sm leading-6 text-muted-foreground">
-                入群验证需要超级群组和限制成员权限。关闭后将尝试解除待验证成员的禁言。
+                {tr("入群验证需要超级群组和限制成员权限。关闭后将尝试解除待验证成员的禁言。")}
               </p>
             </Tabs.Content>
             <Tabs.Content value={sections[1]}>
               <section className="setting-group">
                 <div className="setting-row">
                   <div>
-                    <h3>审核与答疑模型</h3>
+                    <h3>{tr("审核与答疑模型")}</h3>
                     <p>
-                      {s.defaultModel
-                        ? "未设置 OPENAI_MODEL，使用默认模型。"
-                        : "由 Worker 的 OPENAI_MODEL 指定。"}
+                      <a href="#settings/ai" className="text-primary">
+                        {tr("在系统设置中修改")}
+                      </a>{" "}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 text-sm font-semibold [overflow-wrap:anywhere]">
@@ -334,35 +360,37 @@ export function Settings({
                 {numeric(2)}
               </section>
               <div className="setting-group mt-5 space-y-5 divide-y-0 py-5">
-                {field("instructions", "答疑提示词", 5)}
-                {field("classification", "分类提示词", 4)}
+                {field("instructions", tr("答疑提示词"), 5)}
+                {field("classification", tr("分类提示词"), 4)}
                 <p className="text-sm leading-6 text-muted-foreground">
-                  分类只读取当前消息。答疑可参考同一话题的历史，按发送者别名区分不同成员。
+                  {tr("分类只读取当前消息。答疑可参考同一话题的历史，按发送者别名区分不同成员。")}
                 </p>
               </div>
             </Tabs.Content>
             <Tabs.Content value={sections[2]} className="setting-group space-y-5 divide-y-0 py-5">
-              <h2>欢迎与验证</h2>
+              <h2>{tr("欢迎与验证")}</h2>
               <p className="text-sm leading-6 text-muted-foreground">
-                前三条消息各保留一个 <code className="text-primary">{"{user}"}</code>
-                ，发送时会自动提及新成员。
+                {tr("前三条消息各保留一个")} <code className="text-primary">{"{user}"}</code>
+                {tr("，发送时会自动提及新成员。")}
               </p>
-              {field("welcome", "普通欢迎", 3)}
-              {field("verify", "邀请验证", 5)}
-              {field("verified", "验证后欢迎", 4)}
+              {field("welcome", tr("普通欢迎"), 3)}
+              {field("verify", tr("邀请验证"), 5)}
+              {field("verified", tr("验证后欢迎"), 4)}
               <div className="grid gap-5 sm:grid-cols-2">
-                {field("button", "验证按钮")}
-                {field("success", "验证成功提示")}
-                {field("onlyMember", "非本人点击", 3)}
-                {field("unavailable", "验证不可用", 3)}
+                {field("button", tr("验证按钮"))}
+                {field("success", tr("验证成功提示"))}
+                {field("onlyMember", tr("非本人点击"), 3)}
+                {field("unavailable", tr("验证不可用"), 3)}
               </div>
             </Tabs.Content>
           </Tabs.Root>
         </>
       ) : libraries ? (
         <>
-          <h1>共享知识库</h1>
-          <p className="lead">先配置知识库和可用群组，再到各 Bot 的「知识库」中授权。两项都满足才能检索。</p>
+          <h1>{tr("共享知识库")}</h1>
+          <p className="lead">
+            {tr("先配置知识库和可用群组，再到各 Bot 的「知识库」中授权。两项都满足才能检索。")}
+          </p>
           <Libraries
             libraries={values.libraries}
             groups={s.groups}
@@ -372,17 +400,21 @@ export function Settings({
         </>
       ) : (
         <>
-          <h1>系统设置</h1>
-          <p className="lead">控制台的共用设置。审核、答疑和入群规则在各 Bot 下管理。</p>
-          <h2 className="mt-7 mb-2 px-1">消息保留</h2>
+          <h1>{tr("系统设置")}</h1>
+          <p className="lead">{tr("控制台的共用设置。审核、答疑和入群规则在各 Bot 下管理。")}</p>
+          <div className="setting-group mb-5">
+            <Language />
+          </div>
+          <ServiceLinks summary={s} />
+          <h2 className="mt-7 mb-2 px-1">{tr("消息保留")}</h2>
           <div className="setting-group">{numeric(0, 2)}</div>
           <p className="mt-4 text-sm text-muted-foreground">
-            每 15 分钟清理一次。缩短保留范围会清除超限记录。
+            {tr("每 15 分钟清理一次。缩短保留范围会清除超限记录。")}
           </p>
-          <h2 className="mt-7 mb-2 px-1">审核推送</h2>
+          <h2 className="mt-7 mb-2 px-1">{tr("审核推送")}</h2>
           <div className="setting-group space-y-5 divide-y-0 py-5">
-            {field("pushTitle", "待审通知标题")}
-            {field("pushBody", "通知正文", 2)}
+            {field("pushTitle", tr("待审通知标题"))}
+            {field("pushBody", tr("通知正文"), 2)}
           </div>
         </>
       )}
@@ -391,11 +423,11 @@ export function Settings({
           <>
             {dirty && (
               <Button type="button" variant="ghost" disabled={busy} onClick={reset}>
-                撤销更改
+                {tr("撤销更改")}
               </Button>
             )}
             <Button disabled={busy || !dirty} onClick={submit}>
-              保存设置
+              {tr("保存设置")}
             </Button>
           </>,
           tools,
@@ -408,13 +440,15 @@ export function Settings({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>缩短保留范围？</AlertDialogTitle>
-            <AlertDialogDescription>下次自动清理会永久删除超出新范围的聊天记录。</AlertDialogDescription>
+            <AlertDialogTitle>{tr("缩短保留范围？")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {tr("下次自动清理会永久删除超出新范围的聊天记录。")}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>取消</AlertDialogCancel>
+            <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => confirm && save(confirm)}>
-              确认保存
+              {tr("确认保存")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -59,7 +59,7 @@ export async function answer(
         question: { sender, mid, reply, topic, text: body },
     });
     const id = modelId(env);
-    const baseUrl = env.OPENAI_API_URL.replace(/\/$/, "") + "/v1";
+    const baseUrl = env.config.ai.url.replace(/\/$/, "") + "/v1";
     const models = createModels();
     models.setProvider(
         createProvider({
@@ -67,7 +67,7 @@ export async function answer(
             name: "OpenAI compatible",
             baseUrl,
             auth: {
-                apiKey: { name: "chat", resolve: async () => ({ auth: { apiKey: env.OPENAI_API_KEY } }) },
+                apiKey: { name: "chat", resolve: async () => ({ auth: { apiKey: env.config.ai.key } }) },
             },
             api: openAICompletionsApi(),
             models: [

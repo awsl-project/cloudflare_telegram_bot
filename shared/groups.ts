@@ -21,11 +21,12 @@ export type Group = {
   nickname?: string;
   title?: string;
   flags: boolean[];
+  bots?: string[];
 };
 
 export const groupKey = ({ platform, id }: Group) => platform + ":" + id;
-export const groupName = (g: Group) =>
-  g.nickname || g.title || (g.platform === "discord" ? "频道 " : "群聊 ") + g.id.slice(-6);
+export const groupName = (g: Group, translate: (s:string)=>string) =>
+  g.nickname || g.title || translate(g.platform === "discord" ? "频道 " : "群聊 ") + g.id.slice(-6);
 
 export function discordCommandsEnabled(g: Group) {
   return (

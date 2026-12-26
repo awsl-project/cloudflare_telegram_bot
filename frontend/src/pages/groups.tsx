@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+import { GroupEditor } from "./configuration";
 import { useState } from "react";
 import { refreshDays } from "../../../shared/admin";
 import type { BotProfile } from "../../../shared/admin";
@@ -16,7 +18,7 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
   const { busy, run } = useTask();
   const discord = platform === "discord";
   const features = Object.values(groupFeatures[platform]);
-  const name = groupName(group);
+  const name = groupName(group, tr);
   return (
     <div
       className={
@@ -38,23 +40,23 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
                   await api("groups/nickname", "PUT", { id, platform, nickname: next });
                   await refresh();
                   setEditing(false);
-                  toast.success(next ? "已保存群昵称" : "已恢复默认名称");
+                  toast.success(next ? tr("已保存群昵称") : tr("已恢复默认名称"));
                 });
               }}
             >
               <Input
                 autoFocus
                 name="nickname"
-                aria-label="群昵称"
+                aria-label={tr("群昵称")}
                 maxLength={48}
                 defaultValue={nickname}
-                placeholder={group.title || "留空恢复默认名称"}
+                placeholder={group.title || tr("留空恢复默认名称")}
                 onKeyDown={(e) => {
                   if (e.key === "Escape" && !busy) setEditing(false);
                 }}
               />
               <Button size="sm" disabled={busy}>
-                保存
+                {tr("保存")}
               </Button>
               <Button
                 size="sm"
@@ -63,13 +65,13 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
                 disabled={busy}
                 onClick={() => setEditing(false)}
               >
-                取消
+                {tr("取消")}
               </Button>
             </form>
           ) : (
             <button
               className="flex min-h-8 max-w-full items-center gap-2 text-left font-semibold hover:text-primary"
-              aria-label={"编辑昵称 " + name}
+              aria-label={tr("编辑昵称 ") + name}
               onClick={() => setEditing(true)}
             >
               <span className="truncate" title={name}>
@@ -81,9 +83,9 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
           <p className="mt-1 text-xs break-all text-muted-foreground">
             {discord ? (
               <>
-                服务器 {id.split(":")[0]}
+                {tr("服务器")} {id.split(":")[0]}
                 <br />
-                频道 {id.split(":")[1]}
+                {tr("频道")} {id.split(":")[1]}
               </>
             ) : (
               id
@@ -96,19 +98,19 @@ function GroupRow({ group, refresh, bot }: { group: Group; refresh: () => Promis
           href={"#bots/" + bot.id + "/groups/" + id}
           className="flex min-h-11 items-center justify-between gap-2 text-sm text-muted-foreground hover:text-primary lg:justify-end"
         >
-          <span>{bot.groups[id] ? "有单独设置" : "跟随 Bot"}</span>
+          <span>{bot.groups[id] ? tr("有单独设置") : tr("跟随 Bot")}</span>
           <ChevronRight size={16} />
         </a>
       ) : (
         <div className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
           {features.map((f, i) => (
-            <span className="flex items-center gap-2" key={f}>
+            <span className="flex items-center gap-2" key={tr(f)}>
               {flags[i] ? (
-                <Check className="size-4 text-emerald-700 dark:text-emerald-400" aria-label="已开启" />
+                <Check className="size-4 text-emerald-700 dark:text-emerald-400" aria-label={tr("已开启")} />
               ) : (
-                <CircleMinus className="size-4 text-muted-foreground/70" aria-label="未开启" />
+                <CircleMinus className="size-4 text-muted-foreground/70" aria-label={tr("未开启")} />
               )}
-              {f}
+              {tr(f)}
             </span>
           ))}
         </div>
@@ -126,17 +128,25 @@ export function Groups({
   refresh: () => Promise<void>;
   bot?: BotProfile;
 }) {
-  const s = { groups: summary.groups.filter((g) => g.platform === (bot ? "telegram" : "discord")) };
+  const s = {
+    groups: summary.groups.filter((g) => (bot ? g.bots?.includes(bot.id) : g.platform === "discord")),
+  };
   const { busy, run } = useTask();
   return (
     <div>
       <h1 className="flex justify-between">
-        群组管理 <span className="page-count">{s.groups.length}</span>
+        {tr("群组管理")} <span className="page-count">{s.groups.length}</span>
       </h1>
       <p className="lead">
-        {bot && <>这里列出白名单中的群组。群名每 {refreshDays} 天更新一次。</>}群昵称在控制台内共享。
+        {bot && (
+          <>
+            {tr("这里列出白名单中的群组。群名每")} {refreshDays} {tr("天更新一次。")}
+          </>
+        )}
+        {tr("群昵称在控制台内共享。")}
       </p>
-      {!s.groups.length && <Empty icon={UsersRound} text="还没有配置群组" />}
+      <GroupEditor summary={summary} refresh={refresh} bot={bot} />
+      {!s.groups.length && <Empty icon={UsersRound} text={tr("还没有配置群组")} />}
       {(["telegram", "discord"] as const).map((platform) => {
         const groups = s.groups.filter((g) => g.platform === platform);
         if (!groups.length) return null;
@@ -156,13 +166,13 @@ export function Groups({
                         "POST",
                       );
                       await refresh();
-                      if (failed) toast.warning(`已更新 ${updated} 个群名，${failed} 个未能获取`);
-                      else toast.success(`已更新 ${updated} 个群名`);
+                      if (failed) toast.warning(tr("已更新 {0} 个群名，{1} 个未能获取", updated, failed));
+                      else toast.success(tr("已更新 {0} 个群名", updated));
                     })
                   }
                 >
                   <RefreshCw className={busy ? "animate-spin" : ""} />
-                  更新群名
+                  {tr("更新群名")}
                 </Button>
               )}
               {platform === "discord" && (
@@ -176,10 +186,10 @@ export function Groups({
                       toast(
                         (
                           {
-                            connected: "已连接 Discord",
-                            connecting: "正在连接，请稍后再查",
-                            disabled: "请检查 Discord 配置",
-                            webhook: "已配置 HTTP 交互模式",
+                            connected: tr("已连接 Discord"),
+                            connecting: tr("正在连接，请稍后再查"),
+                            disabled: tr("请检查 Discord 配置"),
+                            webhook: tr("已配置 HTTP 交互模式"),
                           } as Record<string, string>
                         )[state],
                       );
@@ -187,13 +197,16 @@ export function Groups({
                   }
                 >
                   <Radio />
-                  检查连接
+                  {tr("检查连接")}
                 </Button>
               )}
             </div>
             <div className="setting-group">
               {groups.map((g) => (
-                <GroupRow key={g.id} group={g} refresh={refresh} bot={bot} />
+                <div key={g.id}>
+                  <GroupRow group={g} refresh={refresh} bot={bot} />
+                  {!bot && <GroupEditor group={g} summary={summary} refresh={refresh} />}
+                </div>
               ))}
             </div>
           </section>

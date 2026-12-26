@@ -14,11 +14,11 @@ export async function classify(env: Bindings, body: string, config: Settings, sc
 }
 
 async function predict(env: Bindings, body: string, config: Settings, project: string): Promise<Decision> {
-    const r = await fetch(env.OPENAI_API_URL.replace(/\/$/, "") + "/v1/chat/completions", {
+    const r = await fetch(env.config.ai.url.replace(/\/$/, "") + "/v1/chat/completions", {
         method: "POST",
         redirect: "manual",
         signal: AbortSignal.timeout(12000),
-        headers: { Authorization: "Bearer " + env.OPENAI_API_KEY, "Content-Type": "application/json" },
+        headers: { Authorization: "Bearer " + env.config.ai.key, "Content-Type": "application/json" },
         body: JSON.stringify({
             model: modelId(env),
             response_format: { type: "json_object" },

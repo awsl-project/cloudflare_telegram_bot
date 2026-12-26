@@ -1,3 +1,4 @@
+import { configuration } from "./configuration";
 import { Hono } from "hono";
 import type { HonoCustomType } from "../type";
 import { commands } from "../commands/admin";
@@ -10,6 +11,7 @@ import { workspace } from "./workspace";
 
 export const admin = new Hono<HonoCustomType>()
     .route("/commands", commands)
+    .route("/", configuration)
     .route("/", bots)
     .route("/", diagnostics)
     .route("/", workspace)

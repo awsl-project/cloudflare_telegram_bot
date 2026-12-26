@@ -8,18 +8,5 @@ export const webhookPath = (token: string) =>
 export const webhookSecret = (token: string) =>
     createHmac("sha256", token).update("telegram-webhook").digest("hex");
 
-export const chatIds = (ids?: string) =>
-    new Set(
-        ids
-            ?.split(",")
-            .map((id) => id.trim())
-            .filter(Boolean),
-    );
-
-export function getTelegramTokens(env: Bindings) {
-    const tokens = env.TELEGRAM_BOT_TOKENS;
-    if (!tokens) return [];
-    return (Array.isArray(tokens) ? tokens : tokens.split(",")).map((token) => token.trim()).filter(Boolean);
-}
-
-export const modelId = (env: Bindings) => env.OPENAI_MODEL || "gpt-4o-mini";
+export const getTelegramTokens = (env: Bindings) => env.config.telegram;
+export const modelId = (env: Bindings) => env.config.ai.model;

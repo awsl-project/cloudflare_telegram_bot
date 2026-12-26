@@ -6,8 +6,8 @@ import { allowed, denied, respond, type Interaction } from "./commands";
 export const interactions = new Hono<HonoCustomType>();
 
 interactions.post("/webhook/discord", async (c) => {
-    const key = c.env.DISCORD_PUBLIC_KEY;
-    if (!key || !/^[a-f0-9]{64}$/i.test(key) || !c.env.DISCORD_APPLICATION_ID) return c.notFound();
+    const key = c.env.config.discord.publicKey;
+    if (!key || !/^[a-f0-9]{64}$/i.test(key) || !c.env.config.discord.id) return c.notFound();
     const signature = c.req.header("X-Signature-Ed25519") ?? "";
     const stamp = c.req.header("X-Signature-Timestamp") ?? "";
     if (
@@ -26,9 +26,9 @@ interactions.post("/webhook/discord", async (c) => {
     );
     if (!valid) return c.text("Unauthorized", 401);
     const event: Interaction = JSON.parse(raw);
-    if (event.application_id !== c.env.DISCORD_APPLICATION_ID) return c.text("Wrong application", 401);
+    if (event.application_id !== c.env.config.discord.id) return c.text("Wrong application", 401);
     if (event.type === 1) return c.json({ type: 1 });
-    if (!allowed(c.env, event)) return c.json(denied);
+    if (!allowed(c.env, event)) return c.json(denied(event));
     c.executionCtx.waitUntil(respond(c.env, event).catch(() => console.warn("Discord command failed")));
     return c.json({ type: 5 });
 });

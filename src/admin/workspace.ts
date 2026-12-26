@@ -20,7 +20,18 @@ workspace.get("/summary", async (c) => {
         ready,
         groups: groups(c.env),
         model: modelId(c.env),
-        defaultModel: !c.env.OPENAI_MODEL,
+        services: {
+            revision:c.env.revision,
+            url:c.env.config.ai.url,
+            ai:!!c.env.config.ai.key,
+            github:!!c.env.config.github,
+            subject:c.env.config.push.subject,
+            discord:c.env.config.discord.token ? {
+                id:c.env.config.discord.id,
+                name:c.env.config.discord.name,
+                publicKey:c.env.config.discord.publicKey,
+            } : undefined,
+        },
         pushKey: vapid(c.env)?.publicKey,
 
         accessEmail: c.get("accessEmail"),

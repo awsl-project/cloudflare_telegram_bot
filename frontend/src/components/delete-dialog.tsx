@@ -1,3 +1,4 @@
+import { tr } from "@/lib/i18n";
 import { ReviewIdentity } from "@/components/review-identity";
 import { messageSource } from "../../../shared/groups";
 import { useState } from "react";
@@ -78,12 +79,14 @@ export function DeleteDialog({
       <AlertDialogTrigger asChild>
         <Button disabled={busy} variant="ghost" className="text-destructive hover:text-destructive">
           <Trash2 />
-          删除
+          {tr("删除")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent className="max-h-[90dvh] gap-3 overflow-y-auto sm:max-w-md">
         <AlertDialogHeader>
-          <AlertDialogTitle>{ban ? "删除消息并封禁用户" : `删除 ${count} 条消息`}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {ban ? tr("删除消息并封禁用户") : tr("删除 {0} 条消息", count ?? 1)}
+          </AlertDialogTitle>
           <AlertDialogDescription className="break-all [&>span]:justify-center">
             {item.nickname || item.title} · #{id}
             <ReviewIdentity item={item} />
@@ -91,7 +94,7 @@ export function DeleteDialog({
         </AlertDialogHeader>
         <div className="divide-y border-y">
           <Option
-            label="删除消息"
+            label={tr("删除消息")}
             checked={current || all || ban}
             disabled={all || ban}
             onChange={setCurrent}
@@ -100,26 +103,29 @@ export function DeleteDialog({
             <>
               {" "}
               <Option
-                label="删除该发送者的全部消息"
+                label={tr("删除该发送者的全部消息")}
                 checked={all || ban}
                 disabled={ban || !removal}
                 onChange={setAll}
                 hint={
                   ban
-                    ? `将删除近 48 小时内已记录的 ${removal?.count ?? 1} 条消息，并请求 Telegram 清理更早的发言。`
-                    : `最近 48 小时内机器人记录的 ${removal?.count ?? 1} 条消息，包含正常发言。`
+                    ? tr(
+                        "将删除近 48 小时内已记录的 {0} 条消息，并请求 Telegram 清理更早的发言。",
+                        removal?.count ?? 1,
+                      )
+                    : tr("最近 48 小时内机器人记录的 {0} 条消息，包含正常发言。", removal?.count ?? 1)
                 }
               />
               <Option
-                label="封禁用户"
+                label={tr("封禁用户")}
                 checked={ban}
                 disabled={!removal?.canBan}
                 onChange={setBan}
                 hint={
                   !removal?.canBan
-                    ? "无法确认该用户的身份。"
+                    ? tr("无法确认该用户的身份。")
                     : ban
-                      ? "永久封禁，解封前无法重新加入本群。"
+                      ? tr("永久封禁，解封前无法重新加入本群。")
                       : undefined
                 }
               />
@@ -127,13 +133,13 @@ export function DeleteDialog({
           )}
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel>取消</AlertDialogCancel>
+          <AlertDialogCancel>{tr("取消")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={busy || !(current || all || ban)}
             onClick={() => onDelete(all || ban ? removal?.version : undefined, ban)}
           >
-            {ban ? "删除并封禁" : "删除"}
+            {ban ? tr("删除并封禁") : tr("删除")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

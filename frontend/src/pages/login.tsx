@@ -1,3 +1,5 @@
+import { tr } from "@/lib/i18n";
+import { Language } from "@/components/language";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { ArrowRight, Eye, EyeOff, KeyRound, LoaderCircle, LockKeyhole } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -19,7 +21,7 @@ export function Login({
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const secret = String(new FormData(e.currentTarget).get("secret")).trim();
-    if (!secret) return setProblem("请输入管理密钥");
+    if (!secret) return setProblem(tr("请输入管理密钥"));
     setProblem("");
     setBusy(true);
     try {
@@ -39,10 +41,10 @@ export function Login({
           <img src="/icon.svg" alt="" className="mx-auto mb-5 size-20" />
           <h1 className="text-center">Bot Console</h1>
           <p className="mt-3 mb-8 text-center text-sm text-muted-foreground">
-            登录以管理群组、审核消息和设置机器人。
+            {tr("登录以管理群组、审核消息和设置机器人。")}
           </p>
           <label htmlFor="secret" className="text-sm font-semibold">
-            管理密钥
+            {tr("管理密钥")}
           </label>
           <div className="relative mt-2">
             <KeyRound className="absolute top-4 left-4 size-4 text-muted-foreground" />
@@ -51,7 +53,7 @@ export function Login({
               name="secret"
               id="secret"
               className="h-12 rounded-2xl px-11"
-              placeholder="输入管理密钥"
+              placeholder={tr("输入管理密钥")}
               autoComplete="current-password"
               required
             />
@@ -60,7 +62,7 @@ export function Login({
               className="absolute top-1 right-1 size-10 text-muted-foreground"
               variant="ghost"
               size="icon"
-              aria-label={show ? "隐藏密钥" : "显示密钥"}
+              aria-label={show ? tr("隐藏密钥") : tr("显示密钥")}
               onClick={() => setShow(!show)}
             >
               {show ? <EyeOff /> : <Eye />}
@@ -76,15 +78,16 @@ export function Login({
               <LoaderCircle className="animate-spin" />
             ) : (
               <>
-                登录后台
+                {tr("登录后台")}
                 <ArrowRight />
               </>
             )}
           </Button>
           <div className="mt-6 flex items-center justify-center gap-2 text-xs text-muted-foreground">
             <LockKeyhole className="size-3.5" />
-            仅限管理员访问
+            {tr("仅限管理员访问")}
           </div>
+          <Language />
         </form>
       </div>
     </main>

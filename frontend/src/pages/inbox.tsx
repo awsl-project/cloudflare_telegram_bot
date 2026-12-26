@@ -1,3 +1,4 @@
+import { tr, locale } from "@/lib/i18n";
 import { ReviewIdentity } from "@/components/review-identity";
 import { groupName, groupKey, messageSource } from "../../../shared/groups";
 import { Fragment, useEffect, useLayoutEffect, useState, useRef } from "react";
@@ -28,14 +29,17 @@ const tabs = {
   verification: ["all", "pending", "verified", "cancelled"],
   messages: ["all", "human", "bot"],
 };
-const labels = { ...states, all: "全部", human: "群成员", bot: "机器人回复" } as Record<string, string>;
+const labels = { ...states, all: tr("全部"), human: tr("群成员"), bot: tr("机器人回复") } as Record<
+  string,
+  string
+>;
 function day(sent: number) {
   const date = new Date(sent * 1000);
   const today = new Date();
-  if (date.toDateString() === today.toDateString()) return "今天";
+  if (date.toDateString() === today.toDateString()) return tr("今天");
   today.setDate(today.getDate() - 1);
-  if (date.toDateString() === today.toDateString()) return "昨天";
-  return date.toLocaleDateString("zh-CN");
+  if (date.toDateString() === today.toDateString()) return tr("昨天");
+  return date.toLocaleDateString(locale);
 }
 
 type Props = {
@@ -81,7 +85,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
         <Button asChild variant="ghost" className="mb-4 text-primary">
           <a href="#reviews">
             <ArrowLeft />
-            返回消息审核
+            {tr("返回消息审核")}
           </a>
         </Button>
         {detailError ? (
@@ -117,7 +121,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
   const filtered = filter !== tabs[kind][0];
   const choices = groups.filter((g) => kind !== "verification" || g.platform === "telegram");
   const chosen = choices.find((g) => groupKey(g) === group);
-  const heading = kind === "reviews" && !filtered ? "全部待审" : title;
+  const heading = kind === "reviews" && !filtered ? tr("全部待审") : title;
   const current = active ? (detail?.id === active ? detail : undefined) : selected;
   return (
     <div className="wrap">
@@ -137,7 +141,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
               <Button
                 size="icon"
                 variant="ghost"
-                aria-label="上一条"
+                aria-label={tr("上一条")}
                 disabled={index < 1}
                 onClick={() => setSelected(rows?.[index - 1])}
               >
@@ -146,7 +150,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
               <Button
                 size="icon"
                 variant="ghost"
-                aria-label="下一条"
+                aria-label={tr("下一条")}
                 disabled={!rows || index + 1 >= rows.length}
                 onClick={() => setSelected(rows?.[index + 1])}
               >
@@ -158,7 +162,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                 <Button
                   size="icon"
                   variant="ghost"
-                  aria-label={"搜索" + title}
+                  aria-label={tr("搜索") + title}
                   className={cn(input && "text-primary")}
                 >
                   <Search />
@@ -172,8 +176,8 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                   align="end"
                 >
                   <Input
-                    aria-label={"搜索" + title}
-                    placeholder={"搜索" + title}
+                    aria-label={tr("搜索") + title}
+                    placeholder={tr("搜索") + title}
                     value={input}
                     className="rounded-2xl bg-transparent pr-11"
                     onChange={(e) => setInput(e.target.value)}
@@ -183,7 +187,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                       size="icon-sm"
                       variant="ghost"
                       className="absolute top-1/2 right-2 -translate-y-1/2"
-                      aria-label="清空搜索"
+                      aria-label={tr("清空搜索")}
                       onClick={() => setInput("")}
                     >
                       <X />
@@ -198,7 +202,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                   variant="ghost"
                   size="icon"
                   className={cn((filtered || group || bot) && "text-primary")}
-                  aria-label="筛选"
+                  aria-label={tr("筛选")}
                 >
                   <ListFilter />
                 </Button>
@@ -214,7 +218,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                     <>
                       <Menu.Label className="px-3 py-1.5 text-xs text-muted-foreground">Bot</Menu.Label>
                       <Menu.RadioGroup value={bot} onValueChange={setBot}>
-                        {[{ id: "", name: "全部 Bot" }, ...bots].map((b) => (
+                        {[{ id: "", name: tr("全部 Bot") }, ...bots].map((b) => (
                           <Menu.RadioItem key={b.id} value={b.id}>
                             <span className="truncate">{b.name}</span>
                             <Menu.ItemIndicator className="ml-auto text-primary">
@@ -227,7 +231,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                     </>
                   )}
                   <Menu.Label className="px-3 py-1.5 text-xs text-muted-foreground">
-                    {kind === "messages" ? "发送者" : "状态"}
+                    {kind === "messages" ? tr("发送者") : tr("状态")}
                   </Menu.Label>
                   <Menu.RadioGroup
                     value={filter}
@@ -249,11 +253,11 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                     <>
                       <Menu.Separator className="my-1 border-t" />
                       <Menu.Label className="px-3 py-1.5 text-xs text-muted-foreground">
-                        群组与频道
+                        {tr("群组与频道")}
                       </Menu.Label>
                       <Menu.RadioGroup value={group} onValueChange={setGroup}>
                         <Menu.RadioItem value="">
-                          全部群组
+                          {tr("全部群组")}
                           <Menu.ItemIndicator className="ml-auto text-primary">
                             <Check />
                           </Menu.ItemIndicator>
@@ -262,11 +266,11 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                           <Menu.RadioItem
                             value={groupKey(g)}
                             key={groupKey(g)}
-                            aria-label={groupName(g)}
+                            aria-label={groupName(g, tr)}
                             title={g.id}
                           >
                             <GroupAvatar group={g.id} size={20} />
-                            <span className="truncate">{groupName(g)}</span>
+                            <span className="truncate">{groupName(g, tr)}</span>
                             {g.platform === "discord" && (
                               <span className="text-xs text-muted-foreground">Discord</span>
                             )}
@@ -294,7 +298,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
           )}
           {group && (
             <Button variant="outline" className="max-w-full" size="sm" onClick={() => setGroup("")}>
-              <span className="truncate">{chosen ? groupName(chosen) : group}</span>
+              <span className="truncate">{chosen ? groupName(chosen, tr) : group}</span>
               <X />
             </Button>
           )}
@@ -325,7 +329,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
       ) : !rows ? (
         <Loading />
       ) : !rows.length ? (
-        <Empty text={query ? "没有匹配的结果" : "暂无记录"} icon={CheckCheck} />
+        <Empty text={query ? tr("没有匹配的结果") : tr("暂无记录")} icon={CheckCheck} />
       ) : (
         rows.map((item, i) => {
           const open = item === selected;
@@ -382,10 +386,10 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
                     {!open && (
                       <span className="block truncate pr-5 text-muted-foreground">
                         {kind === "reviews" ? (
-                          item.body || "原文已过保留期"
+                          item.body || tr("原文已过保留期")
                         ) : (
                           <>
-                            {item.sender === "Bot" ? "机器人" : item.sender}
+                            {item.sender === "Bot" ? tr("机器人") : item.sender}
                             {item.topic != null && " · #" + item.topic}
                             {item.body && " · " + item.body}
                           </>
@@ -415,7 +419,7 @@ export function Inbox({ groups, bots, tools, kind, title, version, id, initial, 
       )}
       {more && (
         <Button variant="ghost" className="my-3 w-full text-primary" disabled={loading} onClick={loadMore}>
-          {loading ? "正在加载…" : "加载更多"}
+          {loading ? tr("正在加载…") : tr("加载更多")}
         </Button>
       )}
     </div>

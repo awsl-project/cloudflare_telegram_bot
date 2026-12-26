@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { runnerImport } from "vite";
-import { database } from "./d1.mjs";
+import { database, fixture } from "./d1.mjs";
 
 const {
     module: { admin },
@@ -21,7 +21,7 @@ const {
 
 test("upgrade preserves data, rules and commands, scopes overrides by bot and group, and never reseeds", async (t) => {
     const DB = database(t);
-    const env = {
+    const env = fixture({
         DB,
         AGENT: { getByName: () => ({ enqueue: async () => {} }) },
         ADMIN_SECRET: "test",
@@ -29,7 +29,7 @@ test("upgrade preserves data, rules and commands, scopes overrides by bot and gr
         CONTEXT_CHAT_IDS: "-2,-3",
         MODERATION_CHAT_IDS: "-2",
         VERIFY_CHAT_IDS: "-3",
-    };
+    });
     const req = (path, data) =>
         admin.request(path, data ? { method: "PUT", body: JSON.stringify(data) } : {}, env);
     const summary = async () => (await req("/summary")).json();
@@ -98,7 +98,8 @@ test("upgrade preserves data, rules and commands, scopes overrides by bot and gr
     assert.equal(librariesFor(await config("10", "-2"), "10:-2").length, 1);
     assert.equal((await save({ libraries: [] })).status, 200);
     assert.equal((await save({ group: "-2", rules: {} })).status, 200);
-    env.TELEGRAM_BOT_TOKENS = "20:rotated,10:rotated,30:new";
+    env.config.telegram = ["20:rotated","10:rotated","30:new"];
+    for (const group of env.config.groups) group.bots.push("30");
     await migrateBots(env);
     await migrateBots(env);
     assert.equal((await config("10", "-2")).adThreshold, 84);
@@ -140,12 +141,12 @@ test("bot notification preferences suppress only matching reviews on the selecte
     } = await runnerImport("./src/moderation/push.ts");
     const webpush = await import("web-push");
     const DB = database(t);
-    const env = {
+    const env = fixture({
         DB,
         TELEGRAM_BOT_TOKENS: "1:a,2:b",
         VAPID_KEYS: JSON.stringify(webpush.generateVAPIDKeys()),
         VAPID_SUBJECT: "mailto:test@example.org",
-    };
+    });
     await setup(DB);
     const keys = webpush.generateVAPIDKeys();
     const body = JSON.stringify({

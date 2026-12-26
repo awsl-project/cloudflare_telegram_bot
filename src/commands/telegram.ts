@@ -1,3 +1,4 @@
+import { chinese } from "../language";
 import { Telegram, type Telegraf } from "telegraf";
 import { commandName, type Catalog } from "../../shared/commands";
 import type { Bindings } from "../type";
@@ -5,10 +6,10 @@ import { botId } from "../profiles";
 import { catalog } from "./catalog";
 import { invoke } from "./webhook";
 
-function registry({ commands }: Catalog) {
+function registry({ commands }: Catalog, zh=true) {
     const enabled = new Map(commands.filter((c) => c.enabled).map((c) => [c.command, c]));
     const entries = [
-        { command: "start", description: "开始使用" },
+        { command: "start", description: zh ? "开始使用" : "Get started" },
         ...Array.from(enabled.values(), ({ command, description }) => ({ command, description })),
     ];
     return { entries, enabled };
@@ -25,17 +26,18 @@ export function registerCommands(bot: Telegraf, env: Bindings) {
             await next();
         } catch (error) {
             console.warn("Telegram command failed");
-            return await ctx.reply("Something went wrong, please try again later");
+            return await ctx.reply(chinese(ctx.from?.language_code) ? "命令执行失败，请稍后重试。" : "Command failed. Please try again later.");
         }
     });
 
     bot.command("ping", (ctx) => ctx.reply("pong"));
 
     bot.command(commandName, async (ctx) => {
-        const { entries, enabled } = registry(await catalog(env, String(ctx.botInfo.id)));
+        const zh = chinese(ctx.from?.language_code);
+        const { entries, enabled } = registry(await catalog(env, String(ctx.botInfo.id)), zh);
         if (ctx.command === "start")
             return ctx.reply(
-                "欢迎使用本机器人\n\n" + entries.map((c) => `/${c.command}: ${c.description}`).join("\n"),
+                (zh ? "欢迎使用本机器人\n\n" : "Welcome! Available commands\n\n") + entries.map((c) => `/${c.command}: ${c.description}`).join("\n"),
             );
         const command = enabled.get(ctx.command);
         if (!command) return;

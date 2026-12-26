@@ -1,22 +1,32 @@
 import { DurableObject } from "cloudflare:workers";
-import type { Bindings } from "../type";
+import { runtime } from "../config";
+import type { WorkerEnv } from "../type";
 import { discordChannels } from "../groups";
 import { respond } from "./commands";
 import { ingest } from "./messages";
 
-export class DiscordGateway extends DurableObject<Bindings> {
+export class DiscordGateway extends DurableObject<WorkerEnv> {
     private socket?: WebSocket;
     private session?: { id: string; url: string };
     private sequence: number | null = null;
     private ready = false;
 
-    async startGateway() {
+    async startGateway(reset = false) {
+        if (reset) {
+            const old = this.socket;
+            this.socket = undefined;
+            this.session = undefined;
+            this.ready = false;
+            this.sequence = null;
+            if (old?.readyState === 1) old.close(1000);
+        }
+        const env = await runtime(this.env);
         if (this.socket) return this.ready ? "connected" : "connecting";
-        const token = this.env.DISCORD_BOT_TOKEN;
-        const channels = discordChannels(this.env);
-        if (!token || !channels.length || !this.env.DISCORD_APPLICATION_ID) return "disabled";
+        const token = env.config.discord.token;
+        const channels = discordChannels(env);
+        if (!token || !channels.length || !env.config.discord.id) return "disabled";
         const listen = channels.some((c) => c.moderate || c.keep);
-        if (!listen && this.env.DISCORD_PUBLIC_KEY) return "webhook";
+        if (!listen && env.config.discord.publicKey) return "webhook";
         const ws = new WebSocket((this.session?.url ?? "wss://gateway.discord.gg") + "/?v=10&encoding=json");
         this.socket = ws;
         let timer: ReturnType<typeof setTimeout>;
@@ -49,7 +59,10 @@ export class DiscordGateway extends DurableObject<Bindings> {
             if (s != null) this.sequence = s;
             if (op === 10) {
                 clearTimeout(timer);
-                timer = setTimeout(() => heartbeat(d.heartbeat_interval), Math.random() * d.heartbeat_interval);
+                timer = setTimeout(
+                    () => heartbeat(d.heartbeat_interval),
+                    Math.random() * d.heartbeat_interval,
+                );
                 if (this.session) return send(6, { token, session_id: this.session.id, seq: this.sequence });
                 return send(2, {
                     token,
@@ -69,17 +82,23 @@ export class DiscordGateway extends DurableObject<Bindings> {
             }
             if (op !== 0) return;
             if (t === "READY") {
-                if (d.application.id !== this.env.DISCORD_APPLICATION_ID) return reconnect(4004);
+                if (d.application.id !== env.config.discord.id) return reconnect(4004);
                 this.session = { id: d.session_id, url: d.resume_gateway_url };
                 this.ready = true;
             }
             if (t === "RESUMED") this.ready = true;
             if (!this.session) return;
             if (t === "INTERACTION_CREATE" && d.type === 2)
-                this.ctx.waitUntil(respond(this.env, d, true).catch(() => console.warn("Discord command failed")));
+                this.ctx.waitUntil(
+                    runtime(this.env)
+                        .then((current) => respond(current, d, true))
+                        .catch(() => console.warn("Discord command failed")),
+                );
             if (["MESSAGE_CREATE", "MESSAGE_UPDATE", "MESSAGE_DELETE", "MESSAGE_DELETE_BULK"].includes(t))
                 this.ctx.waitUntil(
-                    ingest(this.env, t, d).catch(() => console.warn("Discord message processing failed")),
+                    runtime(this.env)
+                        .then((current) => ingest(current, t, d))
+                        .catch(() => console.warn("Discord message processing failed")),
                 );
         });
         await this.ctx.storage.setAlarm(Date.now() + 120000);

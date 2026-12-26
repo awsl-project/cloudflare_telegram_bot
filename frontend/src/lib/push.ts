@@ -1,14 +1,14 @@
+import { tr } from "@/lib/i18n";
 import { api } from "./api";
-export const supported =
-  "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+export const supported = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 export async function subscribe(key: string) {
-  if ((await Notification.requestPermission()) !== "granted") throw new Error("请允许浏览器发送通知");
-  if (!(await navigator.serviceWorker.getRegistration())) throw new Error("推送服务未就绪，请刷新后重试");
+  if ((await Notification.requestPermission()) !== "granted") throw new Error(tr("请允许浏览器发送通知"));
+  if (!(await navigator.serviceWorker.getRegistration())) throw new Error(tr("推送服务未就绪，请刷新后重试"));
   const reg = await navigator.serviceWorker.ready;
   const old = await reg.pushManager.getSubscription();
-  const sub =
-    old ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
-  const device = navigator.userAgent.match(/iPhone|iPad|Android|Macintosh|Windows|Linux/)?.[0] || "浏览器";
+  const sub = old ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key }));
+  const device =
+    navigator.userAgent.match(/iPhone|iPad|Android|Macintosh|Windows|Linux/)?.[0] || tr("浏览器");
   await api("devices", "POST", { device, subscription: sub.toJSON() });
 }
 

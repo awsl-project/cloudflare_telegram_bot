@@ -1,3 +1,4 @@
+import { chinese } from "./language";
 import { audit } from "./audit";
 import { sender } from "./messages/store";
 import { resolveScope, scopedSettings } from "./profiles";
@@ -112,7 +113,7 @@ export function registerWelcome(bot: Telegraf, env: Bindings) {
         const [data, userId, challenge] = ctx.match;
         const user = ctx.from;
         const access = await resolveScope(env, ctx.botInfo.id + ":" + ctx.chat?.id);
-        if (!access) return ctx.answerCbQuery("验证已失效");
+        if (!access) return ctx.answerCbQuery(chinese(user.language_code) ? "验证已失效" : "Verification has expired.");
         const copy = await scopedSettings(env, access.owner, access.chat);
         if (String(user.id) !== userId) {
             return ctx.answerCbQuery(copy.onlyMember);
