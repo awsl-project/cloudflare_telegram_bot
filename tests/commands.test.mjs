@@ -1,8 +1,9 @@
+import { createHmac } from "node:crypto";
 import assert from "node:assert/strict";
 import { database } from "./d1.mjs";
 import test from "node:test";
 import { Hono } from "hono";
-import { Telegram } from "telegraf";
+import { Telegram, Telegraf } from "telegraf";
 import { runnerImport } from "vite";
 
 const {
@@ -12,14 +13,18 @@ const {
     module: { auth },
 } = await runnerImport("./src/admin/auth.ts");
 const {
-    module: { newTelegramBot },
+    module: { newTelegramBot, telegramWebhooks },
 } = await runnerImport("./src/telegram.ts");
 
 test("initialization, editing and slash commands share the enabled D1 menu", async (t) => {
     const env = { ADMIN_SECRET: "test", TELEGRAM_BOT_TOKENS: "1:test,2:test", DB: database(t) };
     const calls = [];
+    const urls = new Map();
     t.mock.method(Telegram.prototype, "callApi", async function (method, args) {
         calls.push({ method, args, token: this.token });
+        if (method === "setWebhook") urls.set(this.token, args.url);
+        if (method === "getWebhookInfo") return {url: urls.get(this.token), pending_update_count: 0};
+        if (method === "getMyCommands") return [{command: "start"}];
         return true;
     });
     const app = new Hono().use("/admin/*", auth).route("/admin", admin);
@@ -65,11 +70,11 @@ test("initialization, editing and slash commands share the enabled D1 menu", asy
     assert.equal((await request("init", "POST")).status, 200);
     assert.deepEqual(
         calls.map((c) => c.method),
-        ["setWebhook", "setWebhook", "setMyCommands", "setMyCommands"],
+        ["setWebhook", "setWebhook", "setMyCommands", "setMyCommands", "getWebhookInfo", "getMyCommands", "getWebhookInfo", "getMyCommands"],
     );
     assert.deepEqual(
         calls.map((c) => c.token),
-        ["1:test", "2:test", "1:test", "2:test"],
+        ["1:test", "2:test", "1:test", "2:test", "1:test", "1:test", "2:test", "2:test"],
     );
     assert.deepEqual(menus(), expected);
 
@@ -138,7 +143,8 @@ test("webhook migration verifies the new hostname and menu before recording comp
     const env = { DB: database(t), TELEGRAM_BOT_TOKENS: "1:test", TELEGRAM_WEBHOOK_HOST: "bot.example.org" };
     await admin.request("/setup", { method: "POST" }, env);
     env.DB.prepare("INSERT INTO settings VALUES(5,?)").bind(JSON.stringify({host: env.TELEGRAM_WEBHOOK_HOST})).run();
-    const url = "https://bot.example.org/webhook/telegram/0";
+    const derive = label => createHmac("sha256", "1:test").update(label).digest("hex");
+    const url = "https://bot.example.org/webhook/telegram/" + derive("webhook-path").slice(0, 32);
     let ready = false;
     t.mock.method(globalThis, "fetch", async (target, init) => {
         assert.equal(target, url);
@@ -151,7 +157,7 @@ test("webhook migration verifies the new hostname and menu before recording comp
         if (method === "setWebhook") {
             registrations++;
             assert.equal(args.url, url);
-            assert.ok(args.secret_token);
+            assert.equal(args.secret_token, derive("telegram-webhook"));
         }
         if (method === "getWebhookInfo") return { url: registrations > 1 ? url : "", pending_update_count: 0 };
         if (method === "getMyCommands") return [{ command: "start" }];
@@ -164,4 +170,29 @@ test("webhook migration verifies the new hostname and menu before recording comp
     await migrateWebhook(env);
     await migrateWebhook(env);
     assert.equal(registrations, 2);
+    assert.ok(!env.DB.prepare("SELECT value FROM settings WHERE id=5").first("value").includes(url));
+    const [status] = await (await admin.request("/status", {}, env)).json();
+    assert.equal(status.info.configured, true);
+    assert.equal(status.info.url, undefined);
+});
+
+test("callback paths stay with the bot when reordered and require the matching independent secret", async t => {
+    const tokens = ["1:test", "2:test"];
+    const env = { TELEGRAM_BOT_TOKENS: [...tokens].reverse().join(",") };
+    const derive = (token, label) => createHmac("sha256", token).update(label).digest("hex");
+    const path = token => "/webhook/telegram/" + derive(token, "webhook-path").slice(0, 32);
+    const delivered = [];
+    t.mock.method(Telegraf.prototype, "handleUpdate", async function () {
+        delivered.push(this.telegram.token);
+    });
+    const post = async (url, secret, body = "{}") => (await telegramWebhooks.request(url, {
+        method: "POST", headers: { "X-Telegram-Bot-Api-Secret-Token": secret }, body,
+    }, env)).status;
+    const secret = token => derive(token, "telegram-webhook");
+    assert.equal(await post(path(tokens[0]), "", "bad json"), 401);
+    assert.equal(await post(path(tokens[0]), secret(tokens[1])), 401);
+    assert.equal(await post(path(tokens[0]), derive(tokens[0], "webhook-path")), 401);
+    assert.equal(await post(path("1:old"), secret(tokens[0])), 404);
+    for (const token of tokens) assert.equal(await post(path(token), secret(token)), 200);
+    assert.deepEqual(delivered, tokens);
 });

@@ -69,7 +69,7 @@ jobs:
             EXISTS(SELECT 1 FROM audit_events WHERE scope NOT LIKE 'discord:%' AND event IN ('message','membership','verification')
               AND recorded>(SELECT json_extract(value,'$.verified')/1000 FROM settings WHERE id=5)) AS received,
             (SELECT count(*) FROM settings WHERE id=5 AND json_extract(value,'$.verified')>0
-              AND json_extract(value,'$.target') LIKE 'https://%/webhook/telegram/0') AS verified,
+              AND length(json_extract(value,'$.fingerprint'))=64 AND json_extract(value,'$.bots')>0) AS verified,
             (SELECT coalesce(max(json_extract(value,'$.pending')),0) FROM settings WHERE id=5) AS pending,
             (SELECT count(*) FROM (SELECT DISTINCT substr(scope,instr(scope,':')+1) AS chat FROM messages
               WHERE scope NOT LIKE 'discord:%') WHERE 'telegram:'||chat NOT IN

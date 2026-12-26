@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto";
 import { syncDiscord } from "../discord/commands";
 import type { BotStatus } from "../../shared/admin";
 import { Hono } from "hono";
 import type { Bindings, HonoCustomType } from "../type";
 import { Telegram } from "telegraf";
-import { getTelegramTokens, webhookSecret } from "../utils";
+import { getTelegramTokens, webhookPath, webhookSecret } from "../utils";
 import { setup } from "../database";
 import { syncMenus } from "../commands/telegram";
 import { releaseDisabledGroups, verificationStatus } from "../verification";
@@ -15,24 +16,36 @@ bots.post("/setup", async (c) => {
     return c.json({ ok: true });
 });
 
-export const telegramPrefix = "/webhook/telegram/";
-const webhookUrl = (host: string, index: number) => `https://${host}${telegramPrefix}${index}`;
+const webhookUrl = (host: string, token: string) => "https://" + host + webhookPath(token);
 
-async function initialize(env: Bindings, host: string) {
-    const clients = getTelegramTokens(env).map(token => new Telegram(token));
-    if (!clients.length) throw new Error("No bot configured");
+async function initialize(env: Bindings, host: string, automatic = false) {
+    const tokens = getTelegramTokens(env);
+    if (!tokens.length) throw new Error("No bot configured");
+    const urls = tokens.map((token) => webhookUrl(host, token));
+    const fingerprint = createHash("sha256")
+        .update(JSON.stringify([...urls].sort()))
+        .digest("hex");
+    if (automatic) {
+        const previous = await env.DB.prepare(
+            "SELECT json_extract(value,'$.fingerprint') AS hash FROM settings WHERE id=5",
+        ).first("hash");
+        if (previous === fingerprint) return;
+    }
     if (env.TELEGRAM_WEBHOOK_HOST) {
-        const probe = await fetch(webhookUrl(host, 0), {
-            method: "POST",
-            redirect: "manual",
-            signal: AbortSignal.timeout(5000),
-        });
-        if (probe.status !== 401 || probe.headers.get("X-Webhook-Channel") !== "telegram")
-            throw new Error("Telegram webhook route is not ready");
+        for (const url of urls) {
+            const probe = await fetch(url, {
+                method: "POST",
+                redirect: "manual",
+                signal: AbortSignal.timeout(5000),
+            });
+            if (probe.status !== 401 || probe.headers.get("X-Webhook-Channel") !== "telegram")
+                throw new Error("Telegram webhook route is not ready");
+        }
     }
     await setup(env.DB);
-    for (const [index, bot] of clients.entries()) {
-        const ok = await bot.setWebhook(webhookUrl(host, index), {
+    const clients = tokens.map((token) => new Telegram(token));
+    for (const [i, bot] of clients.entries()) {
+        const ok = await bot.setWebhook(urls[i], {
             secret_token: webhookSecret(bot.token),
             allowed_updates: ["message", "edited_message", "chat_member", "callback_query"],
         });
@@ -40,26 +53,24 @@ async function initialize(env: Bindings, host: string) {
     }
     if (!(await syncMenus(env))) throw new Error("Command registration failed");
     for (const bot of clients) await releaseDisabledGroups(env, bot);
+    let pending = 0;
+    for (const [i, bot] of clients.entries()) {
+        const info = await bot.getWebhookInfo();
+        if (info.url !== urls[i] || !(await bot.getMyCommands()).length)
+            throw new Error("Telegram verification failed");
+        pending += info.pending_update_count;
+    }
+    await env.DB.prepare("INSERT OR REPLACE INTO settings(id,value) VALUES(5,?)")
+        .bind(JSON.stringify({ fingerprint, bots: clients.length, pending, verified: Date.now() }))
+        .run();
+    console.log("Telegram webhook verified");
     return clients;
 }
 
 export async function migrateWebhook(env: Bindings) {
     const host = env.TELEGRAM_WEBHOOK_HOST;
     if (!host || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host)) return;
-    const previous = await env.DB.prepare("SELECT value FROM settings WHERE id=5").first<string>("value");
-    const target = webhookUrl(host, 0);
-    if (previous && JSON.parse(previous).target === target) return;
-    const clients = await initialize(env, host);
-    let pending = 0;
-    for (const [i, client] of clients.entries()) {
-        const info = await client.getWebhookInfo();
-        if (info.url !== webhookUrl(host, i) || !(await client.getMyCommands()).length)
-            throw new Error("Telegram verification failed");
-        pending += info.pending_update_count;
-    }
-    await env.DB.prepare("INSERT OR REPLACE INTO settings(id,value) VALUES(5,?)")
-        .bind(JSON.stringify({ target, bots: clients.length, pending, verified: Date.now() })).run();
-    console.log("Telegram webhook verified");
+    await initialize(env, host, true);
 }
 
 bots.post("/init", async (c) => {
@@ -76,13 +87,12 @@ bots.get("/status", async (c) => {
     const res: BotStatus[] = [];
     for (const token of tokens) {
         const bot = new Telegram(token);
-        const info = await bot.getWebhookInfo();
+        const { url, ...info } = await bot.getWebhookInfo();
         const commands = await bot.getMyCommands();
         res.push({
             commands,
-            info,
-            verification:
-                c.req.query("verification") === "1" ? await verificationStatus(c.env, bot) : undefined,
+            info: { ...info, configured: !!url },
+            verification: c.req.query("verification") === "1" ? await verificationStatus(c.env, bot) : undefined,
         });
     }
     return c.json(res);

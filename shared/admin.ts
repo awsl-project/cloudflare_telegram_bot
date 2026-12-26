@@ -70,7 +70,7 @@ export type Item = {
 };
 export type BotStatus = {
   info: {
-    url?: string;
+    configured: boolean;
     pending_update_count: number;
     last_error_date?: number;
     last_error_message?: string;

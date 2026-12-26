@@ -147,7 +147,8 @@ export function Settings({ tools, summary: s, refresh }: Props) {
           <section className="setting-group">
             <div className="setting-row">
               <div>
-                <h3>Webhook 和命令</h3>
+                <h3>Telegram Webhook 和命令</h3>
+                {s.bot && <p className="break-all">{s.bot}</p>}
                 <p>注册 Webhook 后，按当前启用的命令同步菜单，并解除已停用群组的验证禁言。</p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -179,7 +180,7 @@ export function Settings({ tools, summary: s, refresh }: Props) {
                   <Radio size={16} />
                   机器人 {i + 1}
                   <Badge variant="outline">
-                    {info.url ? "Webhook 已配置" : "未配置 Webhook"}
+                    {info.configured ? "Webhook 已配置" : "未配置 Webhook"}
                   </Badge>待接收 {info.pending_update_count} 条
                 </div>
                 <p>命令　{commands.map((c) => "/" + c.command).join("　")}</p>

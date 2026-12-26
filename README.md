@@ -103,7 +103,11 @@ Telegram features.
 Create a [self-hosted Access application](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/app-paths/)
 for the entire console hostname. Allow only administrator emails. Under **Destinations → Manage public paths**,
 make `/webhook/*` public for platform callbacks. Telegram uses
-`/webhook/telegram/{token_index}` with a secret header. Discord uses
+`/webhook/telegram/{key}`. Each token derives its own stable path from the first
+32 hexadecimal characters of HMAC-SHA256 with the label `webhook-path`.
+The independent `telegram-webhook` label derives the full secret header.
+A token change triggers re-registration on the next scheduled run. Token order
+does not affect the URLs. Avoid logging webhook URLs and request headers. Discord uses
 `/webhook/discord` with application ID and signature checks. It returns 404
 when Discord is disabled. Unregistered paths return 404. During upgrades, keep
 the previous Telegram route public until the new address is verified.
