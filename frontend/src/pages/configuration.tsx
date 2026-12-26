@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Cpu, Bell, GitBranch, Plus } from "lucide-react";
 import { toast } from "sonner";
 import type { BotProfile, Group, Summary } from "../../../shared/admin";
+import { efforts, protocols, supportsTemperature, type Protocol } from "../../../shared/ai";
 import { groupFeatures } from "../../../shared/groups";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
@@ -101,8 +102,68 @@ export function ServiceLinks({ summary: s }: Pick<Props, "summary">) {
   );
 }
 
+function AIFields({ summary }: { summary: Summary }) {
+  const { services: s } = summary;
+  const [protocol, setProtocol] = useState<Protocol>(s.protocol ?? "chat");
+  const [model, setModel] = useState(summary.model);
+  const [effort, setEffort] = useState(s.effort ?? "");
+  const id = model.trim();
+  const levels = efforts(protocol, id);
+  const fixed = levels.length === 1;
+  const value = fixed ? levels[0] : levels.includes(effort) ? effort : "";
+  const label = "grid items-center gap-2 py-3 text-sm font-medium sm:grid-cols-[10rem_1fr]";
+  return (
+    <>
+      <label className={label}>
+        {tr("API 协议")}
+        <select name="protocol" className="control" value={protocol} onChange={(e) => {
+          setProtocol(e.target.value as Protocol);
+          setEffort("");
+        }}>
+          {Object.entries(protocols).map(([key, item]) => (
+            <option key={key} value={key}>{item.label}</option>
+          ))}
+        </select>
+      </label>
+      <Field name="url" type="url" label={tr("服务地址")} defaultValue={s.url} required />
+      <p className="break-all pb-2 text-sm text-muted-foreground sm:ml-[10.5rem]">
+        {tr("请求路径")} · {protocols[protocol].path}
+      </p>
+      <Field name="model" label={tr("模型")} value={model} required maxLength={160}
+        onChange={(e) => { setModel(e.target.value); setEffort(""); }} />
+      {protocol === "chat" && id === "gpt-6.1-terra" && (
+        <p className="text-sm text-destructive">{tr("GPT-6.1 Terra 的工具调用需要 Responses API")}</p>
+      )}
+      <label className={label}>
+        {tr("分类输出格式")}
+        <select name="classificationFormat" className="control" defaultValue={s.classificationFormat ?? "json"}>
+          <option value="json_schema">{tr("JSON Schema（严格）")}</option>
+          <option value="json">{tr("JSON（兼容）")}</option>
+        </select>
+      </label>
+      <label className={label}>
+        {protocol === "messages" ? tr("输出强度") : tr("推理强度")}
+        <select name="effort" className="control" value={value} onChange={(e) => setEffort(e.target.value)}>
+          {!fixed && <option value="">{tr("模型默认")}</option>}
+          {levels.map(level => <option key={level} value={level}>{level}</option>)}
+        </select>
+      </label>
+      {supportsTemperature(protocol, id, value) ? (
+        <Field key={protocol} name="temperature" type="number" label={tr("采样温度")} min={0} max={2}
+          step="any" defaultValue={protocol === s.protocol ? s.temperature : undefined} placeholder={tr("模型默认")} />
+      ) : protocol !== "messages" && (
+        <p className="pb-2 text-sm text-muted-foreground sm:ml-[10.5rem]">
+          {tr("推理强度选 none 后可设置采样温度。")}
+        </p>
+      )}
+      <Field name="key" type="password" label="API Key"
+        placeholder={s.ai ? tr("留空保留现有密钥") : tr("输入密钥")} required={!s.ai} />
+    </>
+  );
+}
+
 export function Service({ section, ...props }: Props & { section: string }) {
-  const { model, services: s } = props.summary;
+  const { services: s } = props.summary;
   const { busy, run } = useTask();
   const entry = services().find(([id]) => id === section);
   return (
@@ -123,17 +184,7 @@ export function Service({ section, ...props }: Props & { section: string }) {
           </p>
           <Editor key={s.revision} section={section} {...props}>
             {section === "ai" ? (
-              <>
-                <Field name="url" type="url" label={tr("服务地址")} defaultValue={s.url} required />
-                <Field name="model" label={tr("模型")} defaultValue={model} required maxLength={160} />
-                <Field
-                  name="key"
-                  type="password"
-                  label="API Key"
-                  placeholder={s.ai ? tr("留空保留现有密钥") : tr("输入密钥")}
-                  required={!s.ai}
-                />
-              </>
+              <AIFields summary={props.summary} />
             ) : section === "github" ? (
               <Field
                 name="token"

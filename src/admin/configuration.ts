@@ -1,3 +1,4 @@
+import { efforts, protocols, supportsTemperature, type Protocol } from "../../shared/ai";
 import { Hono } from "hono";
 import { Telegram } from "telegraf";
 import { generateVAPIDKeys } from "web-push";
@@ -38,7 +39,22 @@ configuration.put("/config/:section", async (c) => {
         const base = url.replace(/\/+$/, "");
         if (base !== next.ai.url.replace(/\/+$/, "") && !key)
             return c.text("更换地址时请重新输入 API Key", 400);
-        next.ai = { url: base, model: model.trim(), key: key || next.ai.key };
+        const protocol = (data.protocol ?? next.ai.protocol ?? "chat") as Protocol;
+        if (!Object.hasOwn(protocols, protocol)) return c.text("不支持的 API 协议", 400);
+        const id = model.trim();
+        if (protocol === "chat" && id === "gpt-6.1-terra")
+            return c.text("GPT-6.1 Terra 的工具调用需要 Responses API", 400);
+        const levels = efforts(protocol, id);
+        const effort = data.effort || (levels.length === 1 ? levels[0] : undefined);
+        if (effort && !levels.includes(effort)) return c.text("不支持的推理强度", 400);
+        const temperature = data.temperature?.trim() ? Number(data.temperature) : undefined;
+        if (temperature !== undefined && (!supportsTemperature(protocol, id, effort ?? "") ||
+            !Number.isFinite(temperature) || temperature < 0 || temperature > 2))
+            return c.text("当前模式不支持该温度值", 400);
+        const classificationFormat = data.classificationFormat ?? next.ai.classificationFormat ?? "json";
+        if (classificationFormat !== "json" && classificationFormat !== "json_schema")
+            return c.text("不支持的分类输出格式", 400);
+        next.ai = { url: base, model: id, key: key || next.ai.key, protocol, effort, temperature, classificationFormat };
     } else if (section === "github") {
         if (!token && data.clear !== "yes") return c.text("请填写 GitHub Token", 400);
         next.github = token;

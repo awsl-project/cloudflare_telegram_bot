@@ -4,14 +4,15 @@ import { history, mask, type Incoming } from "../messages/store";
 import type { Library, Settings } from "../../shared/admin";
 import { modelId } from "../utils";
 import { BACKGROUND_CONTEXT as ctx } from "@earendil-works/chord/context";
-import { createModels, createProvider } from "@earendil-works/pi-ai/models";
-import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
+import { piModels, providerRequest } from "../ai";
 import {
     AssistantEntry,
     MemoryStorage,
     createRegistry,
     defineExtension,
+    GenerationTask,
     Harness,
+    hook,
 } from "@earendil-works/pi-durable";
 import { openDurableObjectSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/cloudflare";
 import type { Bindings } from "../type";
@@ -63,35 +64,15 @@ export async function answer(
         question: { sender:name, mid, reply, topic, text: body },
     });
     const id = modelId(env);
-    const baseUrl = env.config.ai.url.replace(/\/$/, "") + "/v1";
-    const models = createModels();
-    models.setProvider(
-        createProvider({
-            id: "chat",
-            name: "OpenAI compatible",
-            baseUrl,
-            auth: {
-                apiKey: { name: "chat", resolve: async () => ({ auth: { apiKey: env.config.ai.key } }) },
-            },
-            api: openAICompletionsApi(),
-            models: [
-                {
-                    id,
-                    name: id,
-                    provider: "chat",
-                    api: "openai-completions",
-                    baseUrl,
-                    reasoning: false,
-                    input: ["text"],
-                    contextWindow: 32768,
-                    maxTokens: 2048,
-                    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-                },
-            ],
-        }),
-    );
+    const models = piModels(env.config.ai);
     const registry = createRegistry();
-    registry.install(defineExtension({ name: "group", tools: groupTools(env, message, keep, config, storage) }));
+    registry.install(defineExtension({
+        name: "group",
+        tools: groupTools(env, message, keep, config, storage),
+        hooks: [hook(GenerationTask, {
+            beforeProviderRequest: ({ payload }) => providerRequest(env.config.ai, payload),
+        })],
+    }));
     const sessionStorage = storage
         ? await openDurableObjectSqliteStorage(storage, { prefix })
         : new MemoryStorage();

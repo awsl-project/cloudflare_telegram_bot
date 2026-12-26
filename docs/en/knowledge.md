@@ -4,7 +4,19 @@
 
 ## Choose when to answer
 
-In **Settings → AI service**, enter an OpenAI-compatible HTTPS base URL without `/v1`, a model ID and an API key. Changing the base URL requires re-entering the key. The model must support JSON output, streaming and tool calls.
+In **Settings → AI service**, choose the protocol, then enter an HTTPS base URL without `/v1`, a model ID and an API key. Changing the base URL requires re-entering the key. Moderation and replies share these settings. Choose a model that supports JSON output, streaming and tool calls.
+
+| Protocol | Request path | Optional controls |
+| --- | --- | --- |
+| [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) | `/v1/responses` | `reasoning.effort` and temperature when supported |
+| [OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) | `/v1/chat/completions` | `reasoning_effort` and temperature when supported |
+| [Anthropic Messages](https://platform.claude.com/docs/en/api/messages/create) | `/v1/messages` | `output_config.effort` on compatible models. No temperature is sent. |
+
+New installations default to [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) with Responses. Existing configurations without a protocol use Chat Completions. Luna needs `none` for tools on Chat Completions, so the console sets it automatically. [GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) needs Responses for tools.
+
+New installations use **JSON Schema** for classification. It requires `kind`, `confidence`, `reason` and `evidence`. The server also checks the confidence range and matches ad or scam evidence against the original text. For endpoints without structured output support, choose **JSON**. This uses OpenAI JSON mode or a JSON prompt on Anthropic. Existing installations keep compatibility mode until changed. Replies still use plain text.
+
+Leave optional fields blank for provider defaults. Effort levels vary by model. The console only allows temperature (0–2) with reasoning off or with compatible model defaults.
 
 In the Telegram bot’s **Default rules** or a group’s **Features**, enable mentions for direct questions. Enable auto-reply to classify ordinary messages, including questions without a question mark. Commands are excluded from automatic replies. A direct mention bypasses the automatic cooldown. Replies follow the question language. For equally relevant English and Chinese guides, search favors the language of the question. If only a different language is available, the assistant is instructed to translate the steps and label the source language. Built-in notices use platform locale when available.
 

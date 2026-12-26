@@ -15,7 +15,7 @@ export type Configuration = {
     host: string;
     groups: Group[];
     discord: { id: string; token: string; publicKey: string; name: string };
-    ai: { url: string; model: string; key: string };
+    ai: import("../shared/ai").AIOptions & { url: string; model: string; key: string };
     github: string;
     push: { subject: string; keys: string };
 };

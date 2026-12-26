@@ -124,3 +124,30 @@ test("Discord channel capabilities, GitHub removal and push settings persist wit
     assert.equal(config.push.keys, legacy.VAPID_KEYS);
     assert.ok(!config.groups.some((g) => g.platform === "discord"));
 });
+
+test("AI protocol and optional settings are validated and saved without exposing the key", async (t) => {
+    const { put, summary, load } = await workspace(t);
+    const { services } = await summary();
+    assert.equal(services.protocol, "chat");
+    const base = { url: services.url, revision: services.revision, model: "gpt-6-luna" };
+    const update = (options) => put("config/ai", { ...base, ...options });
+    for (const invalid of [
+        { classificationFormat: "xml" }, { protocol: "unknown" }, { protocol: "messages", temperature: "0.3" },
+        { protocol: "messages", effort: "none" }, { protocol: "chat", effort: "high" },
+        { protocol: "chat", model: "gpt-6.1-terra" }, { protocol: "responses", temperature: "NaN" },
+        { protocol: "responses", effort: "none", temperature: "2.1" },
+        { protocol: "responses", effort: "low", temperature: "0" },
+    ]) assert.equal((await update(invalid)).status, 400);
+    assert.equal((await update({ protocol: "responses", effort: "none", temperature: "0", classificationFormat: "json_schema" })).status, 200);
+    const next = (await summary()).services;
+    assert.equal(next.classificationFormat, "json_schema");
+    assert.equal(next.temperature, 0);
+    assert.equal(next.effort, "none");
+    assert.equal(next.protocol, "responses");
+    assert.equal((await update({ protocol: "messages", model: "claude-sonnet-4-6", revision: next.revision })).status, 200);
+    const { config: { ai } } = await load();
+    assert.equal(ai.key, "private-ai");
+    assert.equal(ai.protocol, "messages");
+    assert.equal(ai.temperature, undefined);
+    assert.equal(ai.effort, undefined);
+});

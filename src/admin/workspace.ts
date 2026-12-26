@@ -23,6 +23,10 @@ workspace.get("/summary", async (c) => {
         services: {
             revision:c.env.revision,
             url:c.env.config.ai.url,
+            protocol: c.env.config.ai.protocol ?? "chat",
+            classificationFormat: c.env.config.ai.classificationFormat ?? "json",
+            temperature: c.env.config.ai.temperature,
+            effort: c.env.config.ai.effort,
             ai:!!c.env.config.ai.key,
             github:!!c.env.config.github,
             subject:c.env.config.push.subject,

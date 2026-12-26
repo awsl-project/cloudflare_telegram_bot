@@ -46,7 +46,8 @@ export function importConfig(old: Record<string, string | undefined>): Configura
         },
         ai: {
             url: old.OPENAI_API_URL || "https://api.openai.com",
-            model: old.OPENAI_MODEL || "gpt-4o-mini",
+            model: old.OPENAI_MODEL || "gpt-6-luna",
+            ...(!old.OPENAI_MODEL && !old.OPENAI_API_URL ? { protocol: "responses" as const, classificationFormat: "json_schema" as const } : {}),
             key: old.OPENAI_API_KEY || "",
         },
         github: old.GITHUB_TOKEN || "",

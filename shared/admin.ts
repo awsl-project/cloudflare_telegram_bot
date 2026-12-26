@@ -37,7 +37,7 @@ export type Summary = {
   ready: boolean;
   groups: Group[];
   model: string;
-  services: {
+  services: import("./ai").AIOptions & {
     revision: string;
     url: string;
     ai: boolean;

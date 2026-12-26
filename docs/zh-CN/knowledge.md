@@ -4,7 +4,19 @@
 
 ## 决定何时回答
 
-在「系统设置 → AI 服务」填写兼容 OpenAI 的 HTTPS 基础地址、模型 ID 和 API 密钥。地址末尾省略 `/v1`。更换地址后需要重新输入密钥。选择支持 JSON 输出、流式响应和工具调用的模型。
+在「系统设置 → AI 服务」选择协议，填写 HTTPS 基础地址、模型 ID 和 API 密钥。地址末尾省略 `/v1`。更换地址时需要重新输入密钥。审核与答疑共用此配置。请选择支持 JSON 输出、流式响应和工具调用的模型。
+
+| 协议 | 请求路径 | 可选参数 |
+| --- | --- | --- |
+| [OpenAI Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) | `/v1/responses` | `reasoning.effort`，模型支持时可设置采样温度 |
+| [OpenAI Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create) | `/v1/chat/completions` | `reasoning_effort`，模型支持时可设置采样温度 |
+| [Anthropic Messages](https://platform.claude.com/docs/en/api/messages/create) | `/v1/messages` | 支持的模型可设置 `output_config.effort`。不发送采样温度 |
+
+新安装默认使用 [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) 和 Responses。旧配置未指定协议时沿用 Chat Completions。Luna 在 Chat Completions 下调用工具需要将推理强度设为 `none`，控制台会自动设置。[GPT-6.1 Terra](https://developers.openai.com/api/docs/models/gpt-6.1-terra) 调用工具需要 Responses。
+
+新安装的分类输出默认使用 **JSON Schema**，要求模型返回 `kind`、`confidence`、`reason` 和 `evidence`。服务端还会检查置信度范围，并对照原文核验广告和诈骗证据。如果服务不支持结构化输出，请选 **JSON（兼容）**。该模式使用 OpenAI JSON 模式或通过提示词要求 Anthropic 返回 JSON。已有配置沿用兼容模式。群聊答疑仍以正常文字回复。
+
+可选参数留空时沿用服务商默认值。各模型支持的强度档位不同。只有关闭推理或模型默认设置允许时，才可指定采样温度（0–2）。
 
 在 Telegram Bot 的「默认规则」或某群的「功能」中打开「@ 答疑」，即可响应直接提问。打开「自动答疑」后，系统还会判断普通消息是否在提问，即使没有问号也会判断。自动答疑排除命令，直接 @ 不受自动答疑冷却限制。AI 跟随提问语言回答。中英文文档匹配分数相同时，优先展示与提问语言一致的文档。只有其他语言的资料时，提示词要求翻译步骤并标注来源语言。内置提示会在可用时参考平台提供的语言。
 

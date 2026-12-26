@@ -17,6 +17,7 @@ async function consoleFixture(t) {
     const env = fixture({
         DB,
         ADMIN_SECRET: "test",
+        OPENAI_MODEL: "mock-chat",
         TELEGRAM_BOT_TOKENS: "1:test",
         CONTEXT_CHAT_IDS: "-2",
         MODERATION_CHAT_IDS: "-2",
