@@ -1,19 +1,19 @@
 import { useState } from "react";
 import { Check, CircleMinus, Pencil, Radio, UsersRound } from "lucide-react";
 import { toast } from "sonner";
-import { groupFeatures, type Group, type Summary } from "../../../shared/admin";
+import { groupFeatures, groupName, type Group } from "../../../shared/groups";
 import { GroupAvatar } from "@/components/group-avatar";
 import { Empty, useTask } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { api, groupName } from "@/lib/api";
+import { api, type Summary } from "@/lib/api";
 
 function GroupRow({ group, refresh }: { group: Group; refresh: () => Promise<void> }) {
   const { id, platform, nickname, flags } = group;
   const [editing, setEditing] = useState(false);
   const { busy, run } = useTask();
   const discord = platform === "discord";
-  const features = discord ? ["斜杠命令", "聊天记录", "广告审核"] : Object.values(groupFeatures);
+  const features = Object.values(groupFeatures[platform]);
   const name = groupName(group);
   return (
     <div className="grid items-center gap-4 py-5 lg:grid-cols-[minmax(230px,1.15fr)_2fr]">
@@ -40,7 +40,7 @@ function GroupRow({ group, refresh }: { group: Group; refresh: () => Promise<voi
                 aria-label="群昵称"
                 maxLength={48}
                 defaultValue={nickname}
-                placeholder="留空恢复默认名称"
+                placeholder={group.title || "留空恢复默认名称"}
                 onKeyDown={(e) => {
                   if (e.key === "Escape" && !busy) setEditing(false);
                 }}

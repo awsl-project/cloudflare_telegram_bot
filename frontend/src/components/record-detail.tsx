@@ -1,20 +1,14 @@
+import { messageSource } from "../../../shared/groups";
 import { ArrowUpRight, Check, CornerUpLeft, Flag, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
-import { api, type Item, states, score, date, messageId } from "@/lib/api";
+import { api, type Item, states, score, date } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { DeleteDialog } from "@/components/delete-dialog";
 import { useTask } from "@/components/common";
 
 export function Detail({ item, onChange }: { item: Item; onChange: () => void }) {
   const { busy, run } = useTask();
-  const [platform, chat, channel] = item.scope.split(":");
-  const discord = platform === "discord";
-  const mid = messageId(item.mid);
-  const jump = discord
-    ? "https://discord.com/channels/" + chat + "/" + channel + "/" + mid
-    : /^-100\d+$/.test(chat) && mid
-      ? "https://t.me/c/" + chat.slice(4) + "/" + mid
-      : null;
+  const { discord, id: mid, link: jump } = messageSource(item);
   function decide(action: string, version?: string, ban?: boolean) {
     void run(async () => {
       await api("reviews/" + item.id, "POST", { action, version, ban });
@@ -34,7 +28,9 @@ export function Detail({ item, onChange }: { item: Item; onChange: () => void })
         {item.nickname && !discord && item.title !== item.nickname && (
           <span title={item.scope}>{item.title}</span>
         )}
-        <span>{item.sender === "Bot" ? "机器人" : item.sender}</span>
+        {(!item.id || item.state !== "pending") && (
+          <span>{item.sender === "Bot" ? "机器人" : item.sender}</span>
+        )}
         {item.topic != null && <span>话题 #{item.topic}</span>}
         {jump && item.state !== "deleted" ? (
           <a

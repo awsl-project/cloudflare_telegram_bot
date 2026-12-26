@@ -21,6 +21,7 @@ export type Bindings = {
     OPENAI_MODEL: string | undefined;
     // tokens
     TELEGRAM_BOT_TOKENS: string;
+    TELEGRAM_WEBHOOK_HOST?: string;
     OPENAI_API_KEY: string;
     ADMIN_SECRET: string;
     CF_ACCESS_TEAM_DOMAIN?: string;

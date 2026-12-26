@@ -105,6 +105,14 @@ Create a [self-hosted Access application](https://developers.cloudflare.com/clou
 for the entire console hostname. Allow only administrator emails. Under **Destinations → Manage public paths**,
 make `/telegram/webhook/*` public so Telegram can reach the Worker. The Worker still verifies Telegram's webhook secret.
 
+When changing domains, protect both hosts with the same Access application and
+make the Telegram path public on both. Add the new custom domain to the Worker
+and set `TELEGRAM_WEBHOOK_HOST` to its hostname. The next scheduled run
+registers the webhook and commands, then checks the registered URLs and menus
+before recording the migration in D1. Manual initialization also uses this
+host even if the console is open on the old domain. Web Push subscriptions
+need to be enabled again on the new origin.
+
 Set both variables in `[vars]` and sync `WRANGLER_TOML` if deploying via GitHub Actions.
 
 ```toml
@@ -258,10 +266,16 @@ Telegram. Refresh if the set changed or a batch failed.
 The bot verifies the permanent ban with Telegram and explicitly deletes the
 selected message IDs. It also requests history removal via `revoke_messages`.
 Removal outside the recorded 48-hour window cannot be independently verified. The bot needs permission to restrict
-members. Review responses use aliases. A flagged sender's Telegram ID is kept
-with the review until its 24-hour cleanup. For older reviews, the server can
-match a unique alias against the same group's verification records. If identity
-cannot be confirmed, banning is unavailable.
+members. Only active pending reviews in the authenticated console show the
+sender's display name and ID alongside the group name and ID. For anonymous
+posts the console shows the sending chat. The worker uses Telegram to look up
+older pending senders where possible. The 24-hour cleanup clears these identities.
+History, audit events and model inputs continue to use sender aliases.
+Banning requires a verified user ID.
+
+The scheduled job fetches Telegram titles for configured groups. Custom console
+nicknames take precedence. Clearing a nickname restores the Telegram title.
+Changing a nickname has no effect on Telegram itself.
 
 The review list shows the model’s classification confidence. For pending
 reviews that lack a score, authenticated `POST /admin/reviews/:id/score`

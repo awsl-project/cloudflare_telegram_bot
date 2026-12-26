@@ -4,6 +4,16 @@ import { topicKey } from "./messages/store";
 import { settings } from "./settings";
 import { initVerification } from "./verification";
 
+export async function ensureActorColumn(db: D1Database) {
+    const exists = () => db.prepare("SELECT 1 FROM pragma_table_info('reviews') WHERE name='actor'").first();
+    if (await exists()) return;
+    try {
+        await db.prepare("ALTER TABLE reviews ADD COLUMN actor TEXT").run();
+    } catch (error) {
+        if (!(await exists())) throw error;
+    }
+}
+
 export async function setup(db: D1Database) {
     await initVerification(db);
     const sql = [
@@ -17,7 +27,7 @@ export async function setup(db: D1Database) {
         "CREATE INDEX IF NOT EXISTS messages_group ON messages(scope,sent)",
         `CREATE TABLE IF NOT EXISTS reviews (
             id TEXT PRIMARY KEY, scope TEXT NOT NULL, mid INTEGER, rev INTEGER, title TEXT,
-            sender TEXT, user_id INTEGER, body TEXT, reason TEXT, risk TEXT, confidence REAL, rescored_kind TEXT, status TEXT DEFAULT 'pending',
+            sender TEXT, user_id INTEGER, actor TEXT, body TEXT, reason TEXT, risk TEXT, confidence REAL, rescored_kind TEXT, status TEXT DEFAULT 'pending',
             created INTEGER, modified INTEGER DEFAULT (unixepoch()), UNIQUE(scope,mid,rev))`,
         "CREATE INDEX IF NOT EXISTS reviews_status ON reviews(status,created)",
         `CREATE TRIGGER IF NOT EXISTS outdated AFTER UPDATE OF rev ON messages WHEN NEW.rev > OLD.rev
@@ -26,6 +36,7 @@ export async function setup(db: D1Database) {
         `CREATE TABLE IF NOT EXISTS subscriptions (id TEXT PRIMARY KEY, device TEXT, data TEXT, created INTEGER DEFAULT (unixepoch()))`,
     ];
     await db.batch(sql.map((s) => db.prepare(s)));
+    await ensureActorColumn(db);
     const migrations = [
         ["reviews", "user_id", "INTEGER"],
         ["reviews", "confidence", "REAL"],
@@ -44,6 +55,7 @@ export async function setup(db: D1Database) {
 export async function cleanup(env: Bindings) {
     const db = env.DB;
     if (!(await db.prepare("SELECT 1 FROM sqlite_master WHERE name='settings'").first())) return;
+    await ensureActorColumn(db);
     const config = await settings(db);
     const { days, count } = config;
     const tasks = [
@@ -51,7 +63,7 @@ export async function cleanup(env: Bindings) {
             "UPDATE reviews SET status='expired' WHERE status='pending' AND created<=unixepoch()-86400",
         ),
         db.prepare(
-            "UPDATE reviews SET body=NULL,reason=NULL,user_id=NULL WHERE body IS NOT NULL AND created<=unixepoch()-86400",
+            "UPDATE reviews SET body=NULL,reason=NULL,user_id=NULL,actor=NULL WHERE (body IS NOT NULL OR actor IS NOT NULL OR user_id IS NOT NULL) AND created<=unixepoch()-86400",
         ),
         db.prepare("DELETE FROM reviews WHERE created<=unixepoch()-90*86400"),
         db.prepare("DELETE FROM messages WHERE body IS NULL AND sent<=unixepoch()-86400"),

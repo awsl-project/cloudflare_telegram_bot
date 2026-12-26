@@ -43,9 +43,9 @@ export function Login({
       <div className="grid flex-1 place-items-center px-6 py-10">
         <form onSubmit={submit} className="w-full max-w-[356px] pb-16">
           <img src="/icon.svg" alt="" className="mx-auto mb-6 size-20" />
-          <h1 className="text-center">群聊管理中心</h1>
+          <h1 className="text-center">Bot Console</h1>
           <p className="mt-3 mb-8 text-center text-sm text-muted-foreground">
-            登录以管理群聊、处理审核和接收通知。
+            登录后可管理各平台的群组、审核消息和配置机器人。
           </p>
           <label htmlFor="secret" className="text-sm font-semibold">
             管理密钥

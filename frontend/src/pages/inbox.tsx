@@ -1,3 +1,5 @@
+import { ReviewIdentity } from "@/components/review-identity";
+import { groupName, groupKey, messageSource } from "../../../shared/groups";
 import { Fragment, useEffect, useLayoutEffect, useState, useRef } from "react";
 import { createPortal } from "react-dom";
 import { DropdownMenu as Menu, Popover } from "radix-ui";
@@ -12,8 +14,8 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { toast } from "sonner";
-import { api, type Item, type Summary, states, date, groupName } from "@/lib/api";
+import { useRecords } from "@/lib/use-records";
+import { type Summary, states, date } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,13 +53,6 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
   const [group, setGroup] = useState("");
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
-  const [rows, setRows] = useState<Item[]>();
-  const [more, setMore] = useState(false);
-  const [selected, setSelected] = useState<Item>();
-  const [detail, setDetail] = useState<Item>();
-  const [error, setError] = useState("");
-  const [detailError, setDetailError] = useState("");
-  const [loading, setLoading] = useState(false);
   const expanded = useRef<HTMLElement>(null);
   const params = new URLSearchParams({
     q: query,
@@ -65,72 +60,18 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
   });
   if (group) params.set("group", group);
   const url = "list/" + kind + "?" + params;
-  const seq = useRef(0);
   useEffect(() => {
     const timer = setTimeout(() => setQuery(input.trim()), 240);
     return () => clearTimeout(timer);
   }, [input]);
-  useLayoutEffect(() => {
-    if (id) return;
-    const n = ++seq.current;
-    setError("");
-    setRows(undefined);
-    setMore(false);
-    setLoading(false);
-    setSelected(undefined);
-    document.querySelector("main")?.scrollTo(0, 0);
-    api<Item[]>(url)
-      .then((data) => {
-        if (n !== seq.current) return;
-        setRows(data.slice(0, 50));
-        setMore(data.length > 50);
-        setSelected(data[0]);
-      })
-      .catch((e) => {
-        if (n === seq.current) setError(e.message);
-      });
-    return () => {
-      seq.current++;
-    };
-  }, [url, version, id]);
+  const { rows, selected, setSelected, more, loading, loadMore, detail, detailError, error, active } =
+    useRecords(url, version, id);
   useLayoutEffect(() => {
     const row = expanded.current;
     if (!row) return;
     const { top, bottom } = row.getBoundingClientRect();
     if (top < 64 || bottom > window.innerHeight - 90) row.scrollIntoView({ block: "start" });
   }, [selected, detail]);
-  const active = id || (selected?.state === "pending" ? selected.id : undefined);
-  useEffect(() => {
-    setDetailError("");
-    setDetail(undefined);
-    if (!active) return;
-    let fresh = true;
-    api<Item>("reviews/" + active)
-      .then((data) => {
-        if (fresh) setDetail(data);
-      })
-      .catch((e) => {
-        if (fresh) setDetailError(e.message);
-      });
-    return () => {
-      fresh = false;
-    };
-  }, [active, version]);
-  async function loadMore() {
-    if (!rows || loading) return;
-    const n = seq.current;
-    setLoading(true);
-    try {
-      const data = await api<Item[]>(url + "&offset=" + rows.length);
-      if (n !== seq.current) return;
-      setRows([...rows, ...data.slice(0, 50)]);
-      setMore(data.length > 50);
-    } catch (e) {
-      toast.error((e as Error).message);
-    } finally {
-      if (n === seq.current) setLoading(false);
-    }
-  }
   if (id) {
     return (
       <div className="wrap">
@@ -147,9 +88,12 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
         ) : (
           <article className="record expanded">
             <h1 className="flex items-center gap-3 text-lg tracking-normal text-foreground [overflow-wrap:anywhere]">
-              <GroupAvatar group={detail.scope.split(":").at(-1)!} size={32} />
+              <GroupAvatar group={messageSource(detail).group} size={32} />
               {detail.nickname || detail.title}
             </h1>
+            <div className="sm:ml-11">
+              <ReviewIdentity item={detail} />
+            </div>
             <div className="my-2 flex items-center gap-3 sm:ml-11">
               <Status value={detail.state} />
               <time>{date(detail.sent)}</time>
@@ -169,7 +113,7 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
   const index = selected && rows ? rows.indexOf(selected) : -1;
   const filtered = filter !== tabs[kind][0];
   const choices = groups.filter((g) => kind !== "verification" || g.platform === "telegram");
-  const chosen = choices.find((g) => g.platform + ":" + g.id === group);
+  const chosen = choices.find((g) => groupKey(g) === group);
   const heading = kind === "reviews" && !filtered ? "全部待审" : title;
   const current = active ? (detail?.id === active ? detail : undefined) : selected;
   return (
@@ -291,8 +235,8 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
                         </Menu.RadioItem>
                         {choices.map((g) => (
                           <Menu.RadioItem
-                            value={g.platform + ":" + g.id}
-                            key={g.platform + ":" + g.id}
+                            value={groupKey(g)}
+                            key={groupKey(g)}
                             aria-label={groupName(g)}
                             title={g.id}
                           >
@@ -368,7 +312,7 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
                   aria-expanded={open}
                   onClick={() => setSelected(open ? undefined : item)}
                 >
-                  <GroupAvatar group={item.scope.split(":").at(-1)!} size={open ? 32 : 28} />
+                  <GroupAvatar group={messageSource(item).group} size={open ? 32 : 28} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <b
@@ -379,7 +323,7 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
                       >
                         {record.nickname || record.title}
                       </b>
-                      {record.scope.startsWith("discord:") && (
+                      {messageSource(record).discord && (
                         <span className="text-xs font-medium text-indigo-500 dark:text-indigo-300">
                           Discord
                         </span>
@@ -390,6 +334,7 @@ export function Inbox({ groups, tools, kind, title, version, id, initial, refres
                       <time>{new Date(item.sent * 1000).toTimeString().slice(0, 5)}</time>
                       {!open && <ChevronRight className="size-3.5 shrink-0 text-muted-foreground/60" />}
                     </span>
+                    <ReviewIdentity item={record} />
                     {!open && (
                       <span className="block truncate pr-5 text-muted-foreground">
                         {kind === "reviews" ? (

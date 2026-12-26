@@ -1,3 +1,4 @@
+import { groupKey } from "../../shared/groups";
 import { syncWiki } from "../agent/wiki";
 import { groups } from "../groups";
 import type { Settings } from "../../shared/admin";
@@ -18,6 +19,7 @@ workspace.get("/summary", async (c) => {
         ready,
         groups: groups(c.env),
         model: modelId(c.env),
+        defaultModel: !c.env.OPENAI_MODEL,
         pushKey: vapid(c.env)?.publicKey,
         bot: c.env.BOT_NAME,
         accessEmail: c.get("accessEmail"),
@@ -31,10 +33,15 @@ workspace.get("/summary", async (c) => {
         db.prepare(`SELECT sent/3600 AS hour,count(*) AS total FROM messages
             WHERE sent>unixepoch()-86400 AND body IS NOT NULL GROUP BY hour ORDER BY hour`),
         db.prepare("SELECT id,device,created FROM subscriptions ORDER BY created DESC"),
-        db.prepare("SELECT value FROM settings WHERE id=3"),
+        db.prepare("SELECT id,value FROM settings WHERE id IN (3,4)"),
     ]);
-    const aliases = JSON.parse(String(names.results[0]?.value ?? "{}"));
-    for (const group of config.groups) group.nickname = aliases[group.platform + ":" + group.id];
+    const stored = (id: number) => JSON.parse(String(names.results.find(row => row.id === id)?.value ?? "{}"));
+    const aliases = stored(3);
+    const titles = stored(4);
+    for (const group of config.groups) {
+        group.nickname = aliases[groupKey(group)];
+        group.title = titles[groupKey(group)];
+    }
     return c.json({
         ...config,
         stats: stats.results[0],
@@ -50,9 +57,8 @@ workspace.put("/groups/nickname", async (c) => {
         return c.text("Invalid nickname", 400);
     const group = groups(c.env).find((g) => g.platform === data.platform && g.id === data.id);
     if (!group) return c.text("Unknown group", 404);
-    const key = group.platform + ":" + group.id;
     const name = data.nickname.trim();
-    const patch = JSON.stringify({ [key]: name || null });
+    const patch = JSON.stringify({ [groupKey(group)]: name || null });
     await c.env.DB.prepare(`INSERT INTO settings(id,value) VALUES(3,json_patch('{}',?))
         ON CONFLICT(id) DO UPDATE SET value=json_patch(settings.value,?)`)
         .bind(patch, patch)

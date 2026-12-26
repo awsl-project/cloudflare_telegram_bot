@@ -1,3 +1,4 @@
+import type { Actor } from "../../shared/admin";
 import { audit } from "../audit";
 import { DurableObject } from "cloudflare:workers";
 import { Telegram } from "telegraf";
@@ -11,6 +12,7 @@ import { classify, report } from "../moderation";
 export type Job = Incoming & {
     received: number;
     userId?: number;
+    actor?: Actor;
     mention: boolean;
     moderate: boolean;
     automatic: boolean;

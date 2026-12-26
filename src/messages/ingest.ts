@@ -1,3 +1,4 @@
+import { telegramActor } from "./actor";
 import { audit } from "../audit";
 import type { Telegraf } from "telegraf";
 import type { Bindings } from "../type";
@@ -63,6 +64,7 @@ export function registerMessages(bot: Telegraf, env: Bindings) {
                     await env.AGENT.getByName(topicKey(scope, input.topic)).enqueue({
                         ...input,
                         mention, automatic, moderate,
+                        actor: moderate ? telegramActor(m.sender_chat ?? m.from) : undefined,
                         userId: moderate && !m.sender_chat ? m.from.id : undefined,
                         received: Date.now(),
                     });

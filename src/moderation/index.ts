@@ -1,4 +1,5 @@
-import type { Settings } from "../../shared/admin";
+import { ensureActorColumn } from "../database";
+import type { Actor, Settings } from "../../shared/admin";
 import { modelId } from "../utils";
 import type { Bindings } from "../type";
 import { mask, type Incoming } from "../messages/store";
@@ -50,11 +51,12 @@ Return JSON {"kind":"ad"|"scam"|"question"|"other","confidence":0..1,"reason":"ç
     return { kind: result.kind, reason: result.reason, confidence: result.confidence };
 }
 
-export async function report(env: Bindings, m: Incoming<number | string> & { userId?: number }, d: Decision) {
+export async function report(env: Bindings, m: Incoming<number | string> & { userId?: number; actor?: Actor }, d: Decision) {
+    await ensureActorColumn(env.DB);
     const id = crypto.randomUUID();
     const r = await env.DB.prepare(
-        `INSERT OR IGNORE INTO reviews(id,scope,mid,rev,title,sender,user_id,body,reason,risk,confidence,created)
-        SELECT ?,?,?,?,?,?,?,?,?,?,?,unixepoch() WHERE EXISTS(SELECT 1 FROM messages WHERE scope=? AND mid=? AND rev=? AND deleted_at IS NULL)`,
+        `INSERT OR IGNORE INTO reviews(id,scope,mid,rev,title,sender,user_id,actor,body,reason,risk,confidence,created)
+        SELECT ?,?,?,?,?,?,?,?,?,?,?,?,unixepoch() WHERE EXISTS(SELECT 1 FROM messages WHERE scope=? AND mid=? AND rev=? AND deleted_at IS NULL)`,
     )
         .bind(
             id,
@@ -64,6 +66,7 @@ export async function report(env: Bindings, m: Incoming<number | string> & { use
             m.title,
             m.sender,
             m.userId ?? null,
+            m.actor ? JSON.stringify(m.actor) : null,
             m.body,
             mask(d.reason).slice(0, 240),
             d.kind,

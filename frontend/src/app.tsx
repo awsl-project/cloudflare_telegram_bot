@@ -1,3 +1,4 @@
+import { discordCommandsEnabled } from "../../shared/groups";
 import { DropdownMenu as Menu } from "radix-ui";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
@@ -57,10 +58,12 @@ export function App() {
   const page: Page = Object.hasOwn(pages, key) ? (key as Page) : "overview";
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#19191c" : "#ffffff");
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", dark ? "#19191c" : "#ffffff");
   }, [dark]);
   useEffect(() => {
-    document.title = (summary ? pages[page][0] : "群聊管理中心") + " · Telegram Bot";
+    document.title = (summary ? pages[page][0] : "群组管理") + " · Bot Console";
     document.querySelector("main")?.scrollTo(0, 0);
   }, [route, summary?.ready]);
   function changeTheme() {
@@ -86,8 +89,12 @@ export function App() {
   if (!summary) return <Login error={error} theme={toggle} onLogin={() => refresh()} />;
   const sidebar = (
     <div className="flex h-full min-h-0 flex-col sidebar">
-      <a href="#overview" onClick={() => setOpen(false)} className="flex h-[72px] shrink-0 items-center px-2">
-        <Brand multi={summary.groups.some((g) => g.platform === "discord")} />
+      <a
+        href="#overview"
+        onClick={() => setOpen(false)}
+        className="flex h-[72px] shrink-0 items-center px-2"
+      >
+        <Brand />
       </a>
       <nav className="flex-1 overflow-y-auto pb-6">
         {(Object.keys(pages) as Page[]).map((k) => {
@@ -121,7 +128,9 @@ export function App() {
           <b className="block truncate text-sm" title={summary.accessEmail}>
             {summary.accessEmail || "管理员"}
           </b>
-          <p className="truncate text-xs text-muted-foreground">{summary.bot}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {summary.groups.length} 个群组 · {new Set(summary.groups.map((g) => g.platform)).size} 个平台
+          </p>
         </div>
         <IconButton
           label="退出登录"
@@ -230,10 +239,7 @@ export function App() {
           ) : page === "groups" ? (
             <Groups summary={summary} refresh={refresh} />
           ) : page === "commands" ? (
-            <Commands
-              key={version}
-              discord={summary.groups.some((g) => g.platform === "discord" && g.flags[0])}
-            />
+            <Commands key={version} discord={summary.groups.some(discordCommandsEnabled)} />
           ) : page === "devices" ? (
             <Devices summary={summary} refresh={refresh} />
           ) : page === "settings" ? (

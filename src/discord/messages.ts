@@ -1,3 +1,4 @@
+import { discordId, discordMessageKey } from "../../shared/groups";
 import { audit } from "../audit";
 import type { Review } from "../admin/moderation";
 import { discordChannels } from "../groups";
@@ -12,19 +13,17 @@ type Message = {
     ids?: string[];
     channel_id: string;
     guild_id: string;
-    author?: { id: string; bot?: boolean };
+    author?: { id: string; bot?: boolean; global_name?: string; username?: string };
     webhook_id?: string;
     content?: string;
     timestamp: string;
     edited_timestamp?: string;
 };
 
-const snowflake = /^\d{16,20}$/;
-const messageKey = (id: string) => "d" + id.padStart(20, "0");
 const revision = (m: Message) => Date.parse(m.edited_timestamp || m.timestamp);
 
 async function markDeleted(db: D1Database, scope: string, ids: string[]) {
-    const keys = JSON.stringify(ids.filter((id) => snowflake.test(id)).map(messageKey));
+    const keys = JSON.stringify(ids.filter((id) => discordId.test(id)).map(discordMessageKey));
     await db.batch([
         db
             .prepare(
@@ -46,7 +45,7 @@ export async function ingest(env: Bindings, type: string, event: Message) {
     if (!channel || !(channel.keep || channel.moderate)) return;
     const scope = "discord:" + channel.id;
     if (type === "MESSAGE_DELETE_BULK") return markDeleted(env.DB, scope, event.ids ?? []);
-    if (!snowflake.test(event.id)) return;
+    if (!discordId.test(event.id)) return;
     if (type === "MESSAGE_DELETE") return markDeleted(env.DB, scope, [event.id]);
     if (event.webhook_id || event.author?.bot || typeof event.content !== "string") return;
     let m = event;
@@ -65,7 +64,7 @@ export async function ingest(env: Bindings, type: string, event: Message) {
         return;
     const input = {
         scope,
-        mid: messageKey(m.id),
+        mid: discordMessageKey(m.id),
         rev: revision(m),
         sent: Math.floor(Date.parse(m.timestamp) / 1000),
         title: event.channel_id,
@@ -80,7 +79,7 @@ export async function ingest(env: Bindings, type: string, event: Message) {
     const config = await settings(env.DB);
     const decision = await classify(env, input.body, config);
     if ((decision.kind === "ad" || decision.kind === "scam") && decision.confidence >= config.adThreshold / 100)
-        await report(env, input, decision);
+        await report(env, { ...input, actor: { id: m.author.id, name: m.author.global_name || m.author.username } }, decision);
 }
 
 export async function removeDiscord(env: Bindings, review: Review<string>, version?: string, ban?: boolean) {

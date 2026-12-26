@@ -16,7 +16,7 @@ export type Review<M = number> = {
     user_id: number | null;
 };
 
-export async function target(env: Bindings, r: Review) {
+export async function target(env: Bindings, r: Pick<Review, "scope" | "sender" | "user_id">) {
     const matches = (id: number) => sender(env, r.scope, id) === r.sender;
     if (r.user_id) return matches(r.user_id) ? r.user_id : null;
     const [bot, chat] = r.scope.split(":").map(Number);

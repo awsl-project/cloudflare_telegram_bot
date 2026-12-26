@@ -132,3 +132,25 @@ test("Webhook templates escape member input and preserve disabled argument forwa
     assert.throws(() => validate([{ ...command, headers: { Host: "bad" } }]));
     assert.throws(() => validate([{ ...command, headers: { Authorization: "bad" } }]));
 });
+
+test("webhook migration verifies the new hostname and menu before recording completion", async (t) => {
+    const { module: { migrateWebhook } } = await runnerImport("./src/admin/bots.ts");
+    const env = { DB: database(t), TELEGRAM_BOT_TOKENS: "1:test", TELEGRAM_WEBHOOK_HOST: "bot.example.org" };
+    await admin.request("/setup", { method: "POST" }, env);
+    const url = "https://bot.example.org/telegram/webhook/0";
+    let registrations = 0;
+    t.mock.method(Telegram.prototype, "callApi", async (method, args) => {
+        if (method === "setWebhook") {
+            registrations++;
+            assert.equal(args.url, url);
+            assert.ok(args.secret_token);
+        }
+        if (method === "getWebhookInfo") return { url: registrations > 1 ? url : "", pending_update_count: 0 };
+        if (method === "getMyCommands") return [{ command: "start" }];
+        return true;
+    });
+    await assert.rejects(migrateWebhook(env), /verification failed/);
+    await migrateWebhook(env);
+    await migrateWebhook(env);
+    assert.equal(registrations, 2);
+});

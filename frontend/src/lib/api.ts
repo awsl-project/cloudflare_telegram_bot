@@ -1,8 +1,5 @@
-import type { Item, Group } from "../../../shared/admin";
+import type { Item } from "../../../shared/admin";
 export type { Item, Summary, BotStatus } from "../../../shared/admin";
-export const groupName = (g: Group) =>
-  g.nickname || (g.platform === "discord" ? "频道 " : "群聊 ") + g.id.slice(-6);
-export const messageId = (id: Item["mid"]) => (typeof id === "string" ? id.replace(/^d0*/, "") : id);
 export const date = (n: number) =>
   new Date(n * 1000).toLocaleString("zh-CN", {
     month: "2-digit",

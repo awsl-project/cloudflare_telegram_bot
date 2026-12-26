@@ -1,4 +1,7 @@
-import { groupKey, nickname } from "../groups";
+import { pendingActors, type StoredActor } from "./actors";
+import { ensureActorColumn } from "../database";
+import { discordId, discordMessageKey } from "../../shared/groups";
+import { groupKeySql, nicknameSql } from "../groups";
 import { Hono } from "hono";
 import type { Item } from "../../shared/admin";
 import type { HonoCustomType } from "../type";
@@ -7,7 +10,7 @@ export const records = new Hono<HonoCustomType>();
 
 records.get("/list/:kind", async (c) => {
     const queries: Record<string, string> = {
-        reviews: `SELECT id,scope,title,mid,sender,risk,(SELECT topic FROM messages m WHERE m.scope=reviews.scope AND m.mid=reviews.mid) AS topic,confidence,rescored_kind,created AS sent,
+        reviews: `SELECT id,scope,title,mid,sender,risk,user_id,actor,(SELECT topic FROM messages m WHERE m.scope=reviews.scope AND m.mid=reviews.mid) AS topic,confidence,rescored_kind,created AS sent,
             CASE WHEN created>unixepoch()-86400 THEN body END AS body,
             CASE WHEN created>unixepoch()-86400 THEN reason END AS reason,
             CASE WHEN status='pending' AND created<=unixepoch()-86400 THEN 'expired' ELSE status END AS state FROM reviews`,
@@ -20,14 +23,15 @@ records.get("/list/:kind", async (c) => {
     };
     const kind = c.req.param("kind");
     if (!Object.hasOwn(queries, kind)) return c.notFound();
+    if (kind === "reviews") await ensureActorColumn(c.env.DB);
     const state = c.req.query("state");
     const term = (c.req.query("q") || "").slice(0, 100);
     const offset = Math.max(0, Number.parseInt(c.req.query("offset") || "0") || 0);
-    let sql = `SELECT *, ${nickname} AS nickname FROM (${queries[kind]}) WHERE 1`;
+    let sql = `SELECT *, ${nicknameSql} AS nickname FROM (${queries[kind]}) WHERE 1`;
     const args: string[] = [];
     const group = c.req.query("group");
     if (group) {
-        sql += ` AND ${groupKey}=?`;
+        sql += ` AND ${groupKeySql}=?`;
         args.push(group);
     }
     const author = c.req.query("author");
@@ -41,22 +45,29 @@ records.get("/list/:kind", async (c) => {
         sql +=
             " AND instr(lower(coalesce(nickname,'')||' '||title||' '||sender" +
             (kind === "verification" ? "" : "||' '||coalesce(body,'')") +
+            (kind === "reviews" ? "||' '||CASE WHEN state='pending' THEN coalesce(actor,user_id,'') ELSE '' END" : "") +
             "),lower(?))";
         args.push(term);
     }
     const rows = await c.env.DB.prepare(sql + " ORDER BY sent DESC,mid DESC LIMIT 51 OFFSET ?")
         .bind(...args, offset)
-        .all<Item>();
+        .all<Omit<Item, "actor"> & StoredActor & { id: string; state: string }>();
+    if (kind === "reviews") return c.json(await pendingActors(c.env, rows.results));
     return c.json(rows.results);
 });
 
 records.get("/audit", async (c) => {
     const filters: string[] = [];
     const values: (string | number)[] = [];
+    const discord = c.req.query("scope")?.startsWith("discord:");
     for (const key of ["scope", "sender", "event", "mid", "before"]) {
         const value = c.req.query(key);
         if (value === undefined) continue;
-        if (key === "mid" || key === "before") {
+        if (key === "mid" && discord) {
+            const id = value.replace(/^d0*/, "");
+            if (!discordId.test(id)) return c.text("Invalid filter", 400);
+            values.push(discordMessageKey(id));
+        } else if (key === "mid" || key === "before") {
             if (!Number.isSafeInteger(+value) || +value < 1) return c.text("Invalid filter", 400);
             filters.push(key === "mid" ? "mid=?" : "id<?");
             values.push(+value);

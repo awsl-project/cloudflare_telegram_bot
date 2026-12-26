@@ -121,11 +121,11 @@ export function Loading() {
   );
 }
 
-export function Brand({ multi = false }: { multi?: boolean }) {
+export function Brand() {
   return (
     <div className="flex items-center gap-2.5 text-[17px] font-semibold tracking-tight">
-      <img src="/icon.svg" alt="" className="size-7" />
-      {multi ? "Bot Console" : "Telegram Bot"}
+      <img src="/icon.svg" alt="" className="size-9" />
+      Bot Console
     </div>
   );
 }

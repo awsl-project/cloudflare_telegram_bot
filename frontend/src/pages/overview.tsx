@@ -1,3 +1,5 @@
+import { ReviewIdentity } from "@/components/review-identity";
+import { messageSource } from "../../../shared/groups";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
@@ -175,9 +177,10 @@ export function Overview({ summary: s, version }: { summary: Summary; version: n
               href={"#reviews/" + r.id}
               key={r.id}
             >
-              <GroupAvatar group={r.scope.split(":").at(-1)!} />
+              <GroupAvatar group={messageSource(r).group} />
               <div className="min-w-0 flex-1 text-sm">
                 <b className="block truncate text-[15px]">{r.nickname || r.title}</b>
+                <ReviewIdentity item={r} />
                 <p className="truncate text-muted-foreground">{r.body}</p>
               </div>
               <time>{date(r.sent)}</time>

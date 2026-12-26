@@ -1,6 +1,8 @@
+import { ReviewIdentity } from "@/components/review-identity";
+import { messageSource } from "../../../shared/groups";
 import { useState } from "react";
 import { Check, Trash2 } from "lucide-react";
-import { type Item, messageId } from "@/lib/api";
+import type { Item } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -61,6 +63,7 @@ export function DeleteDialog({
   const [current, setCurrent] = useState(true);
   const [all, setAll] = useState(!!item.removal);
   const [ban, setBan] = useState(!!item.removal?.canBan);
+  const { discord, id } = messageSource(item);
   const { removal } = item;
   const count = all || ban ? removal?.count : 1;
   return (
@@ -82,7 +85,8 @@ export function DeleteDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>{ban ? "删除消息并封禁用户" : `删除 ${count} 条消息`}</AlertDialogTitle>
           <AlertDialogDescription className="break-all">
-            {item.nickname || item.title} · #{messageId(item.mid)}
+            {item.nickname || item.title} · #{id}
+            <ReviewIdentity item={item} />
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="divide-y border-y">
@@ -92,11 +96,11 @@ export function DeleteDialog({
             disabled={all || ban}
             onChange={setCurrent}
           />
-          {!item.scope.startsWith("discord:") && (
+          {!discord && (
             <>
               {" "}
               <Option
-                label={`删除 ${item.sender} 的全部消息`}
+                label="删除该发送者的全部消息"
                 checked={all || ban}
                 disabled={ban || !removal}
                 onChange={setAll}

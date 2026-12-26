@@ -1,6 +1,6 @@
 {
-  "name":"Telegram Bot · 群聊管理",
-  "short_name":"群聊管理",
+  "name":"Bot Console · 群组管理",
+  "short_name":"Bot Console",
   "lang":"zh-CN",
   "id":"/",
   "start_url":"/",

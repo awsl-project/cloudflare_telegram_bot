@@ -1,11 +1,6 @@
-export const groupFeatures = {
-  GREET_CHAT_IDS: "双语欢迎",
-  VERIFY_CHAT_IDS: "入群验证",
-  CONTEXT_CHAT_IDS: "聊天记录",
-  AI_CHAT_IDS: "@ 答疑",
-  AUTO_REPLY_CHAT_IDS: "自动答疑",
-  MODERATION_CHAT_IDS: "广告审核",
-} as const;
+import type { Group } from "./groups";
+export type { Group } from "./groups";
+
 export const settingLimits = {
   days: 3650,
   count: 1000000,
@@ -32,17 +27,11 @@ export const textLimits = {
 };
 export type Settings = Record<keyof typeof settingLimits, number> & Record<keyof typeof textLimits, string>;
 
-export type Group = {
-  platform: "telegram" | "discord";
-  id: string;
-  nickname?: string;
-  flags: boolean[];
-};
-
 export type Summary = {
   ready: boolean;
   groups: Group[];
   model: string;
+  defaultModel: boolean;
   pushKey?: string;
   bot: string;
   accessEmail?: string;
@@ -51,7 +40,9 @@ export type Summary = {
   devices: { id: string; device: string; created: number }[];
   settings: Settings;
 };
+export type Actor = { id: string; name?: string };
 export type Item = {
+  actor?: Actor;
   id?: string;
   scope: string;
   mid: number | string;

@@ -1,5 +1,7 @@
+import { pendingActors, type StoredActor } from "./actors";
+import { ensureActorColumn } from "../database";
 import { removeDiscord } from "../discord/messages";
-import { nickname } from "../groups";
+import { nicknameSql } from "../groups";
 import { audit } from "../audit";
 import { settings } from "../settings";
 import { Hono } from "hono";
@@ -65,11 +67,12 @@ reviews.post("/reviews/:id/score", async (c) => {
 });
 
 reviews.get("/reviews/:id", async (c) => {
-    const r = await c.env.DB.prepare(`SELECT *,created AS sent,status AS state,${nickname} AS nickname FROM reviews WHERE id=?`)
+    await ensureActorColumn(c.env.DB);
+    const r = await c.env.DB.prepare(`SELECT *,created AS sent,status AS state,${nicknameSql} AS nickname FROM reviews WHERE id=?`)
         .bind(c.req.param("id"))
-        .first<Review>();
+        .first<Review & StoredActor & { state: string }>();
     if (!r || r.created <= Date.now() / 1000 - 86400) return c.text("Review expired", 410);
-    const { user_id, ...review } = r;
+    const [review] = await pendingActors(c.env, [r]);
     const source = await c.env.DB.prepare("SELECT topic FROM messages WHERE scope=? AND mid=?")
         .bind(r.scope, r.mid)
         .first<{ topic: number | null }>();
@@ -86,6 +89,7 @@ reviews.get("/reviews/:id/member", async (c) => {
         .bind(c.req.param("id"))
         .first<Review>();
     if (!r) return c.text("Review expired", 410);
+    if (r.scope.startsWith("discord:")) return c.text("Unsupported channel", 403);
     const member = await membership(c.env, r);
     if (member) await audit(c.env.DB, r, "member_check", member);
     return member ? c.json(member) : c.text("Member unavailable", 403);
@@ -107,7 +111,7 @@ reviews.post("/reviews/:id/retry", async (c) => {
     )
         .bind(c.req.param("id"))
         .first<Review>();
-    if (!r || !input.ids.includes(r.mid)) return c.text("Review changed", 409);
+    if (!r || r.scope.startsWith("discord:") || !input.ids.includes(r.mid)) return c.text("Review changed", 409);
     const result = await retryRemoval(c.env, r, input.ids, input.ban);
     if (!result) return c.text("Invalid targets", 409);
     const ok = (!input.ban || result.member?.permanent) && !result.failed.length;

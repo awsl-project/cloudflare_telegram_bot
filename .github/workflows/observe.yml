@@ -1,0 +1,65 @@
+name: Observe Worker
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - name: Count live Worker outcomes for 60 seconds
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_WRITE_LOGS: 'false'
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -o pipefail
+          (timeout -k 5s -s INT 60s node_modules/.bin/wrangler tail cloudflare_telegram_bot --format json 2>/dev/null || test "$?" = 124) |
+          jq -nc 'reduce inputs as $r (
+            {events:0, verified:0, ok:0, exceptions:0, errors:0, warnings:0, telegram:0, discord:0, status:{}};
+            .events += 1 |
+            .verified += ([$r.logs[]? | select(.message[0] == "Telegram webhook verified")] | length) |
+            .ok += (if $r.outcome == "ok" then 1 else 0 end) |
+            .exceptions += ($r.exceptions | length) |
+            .errors += ([$r.logs[]? | select(.level == "error")] | length) |
+            .warnings += ([$r.logs[]? | select(.level == "warn")] | length) |
+            ($r.event.request.url // "") as $url |
+            .telegram += (if $url | contains("/telegram/webhook/") then 1 else 0 end) |
+            .discord += (if $url | contains("/discord/interactions") then 1 else 0 end) |
+            if ($r.event.response.status | type) == "number"
+            then .status[$r.event.response.status | tostring] += 1 else . end
+          )'
+      - name: Check model binding and group title coverage
+        if: always() && !cancelled()
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          WRANGLER_WRITE_LOGS: 'false'
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -o pipefail
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/cloudflare_telegram_bot/settings" |
+          jq -ec 'select(.success and (.result.bindings | type == "array")) |
+            [.result.bindings[] | select(.name == "OPENAI_MODEL")][0] |
+            {modelSource: (if . == null or .text == "" then "default" else "binding" end)}'
+          sql="SELECT (SELECT count(*) FROM json_each((SELECT value FROM settings WHERE id=4))) AS titles,
+            (SELECT count(*) FROM pragma_table_info('reviews') WHERE name='actor') AS migrated,
+            (SELECT count(*) FROM settings WHERE id=5 AND json_extract(value,'$.verified')>0) AS verified,
+            (SELECT coalesce(max(json_extract(value,'$.pending')),0) FROM settings WHERE id=5) AS pending,
+            (SELECT count(*) FROM (SELECT DISTINCT substr(scope,instr(scope,':')+1) AS chat FROM messages
+              WHERE scope NOT LIKE 'discord:%') WHERE 'telegram:'||chat NOT IN
+              (SELECT j.key FROM settings s,json_each(s.value) j WHERE s.id IN (3,4))) AS unnamed"
+          node_modules/.bin/wrangler d1 execute cloudflare-telegram-bot-db --remote --command "$sql" --json 2>/dev/null |
+          jq -ec '.[0].results[0] | select([.titles,.migrated,.unnamed,.verified,.pending] | all(type=="number")) | {titles,migrated,unnamed,verified,pending}'

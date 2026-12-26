@@ -169,8 +169,9 @@ export function Settings({ tools, summary: s, refresh }: Props) {
                 <div className="flex flex-wrap items-center gap-2">
                   <Radio size={16} />
                   机器人 {i + 1}
-                  <Badge variant="outline">{info.url ? "Webhook 已配置" : "未配置 Webhook"}</Badge>待接收{" "}
-                  {info.pending_update_count} 条
+                  <Badge variant="outline">
+                    {info.url ? "Webhook 已配置" : "未配置 Webhook"}
+                  </Badge>待接收 {info.pending_update_count} 条
                 </div>
                 <p>命令　{commands.map((c) => "/" + c.command).join("　")}</p>
                 <p className="break-all">订阅　{info.allowed_updates?.join(" · ") || "默认"}</p>
@@ -201,8 +202,12 @@ export function Settings({ tools, summary: s, refresh }: Props) {
           <section className="setting-group">
             <div className="setting-row">
               <div>
-                <h3>对话模型</h3>
-                <p>通过 Worker 环境变量管理。</p>
+                <h3>审核与答疑模型</h3>
+                <p>
+                  {s.defaultModel
+                    ? "未设置 OPENAI_MODEL，使用默认模型。"
+                    : "由 Worker 的 OPENAI_MODEL 指定。"}
+                </p>
               </div>
               <div className="flex items-center gap-2 text-sm font-semibold [overflow-wrap:anywhere]">
                 <Cpu size={16} />
