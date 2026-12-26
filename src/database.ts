@@ -94,10 +94,10 @@ export async function cleanup(env: Bindings, config?: Settings) {
     async function prune(where: string, ...args: (string | number)[]) {
         const affected = await db
             .prepare(
-                `SELECT scope,topic,max(mid) AS mid FROM messages WHERE ${where} AND scope NOT LIKE 'discord:%' AND body IS NOT NULL GROUP BY scope,topic`,
+                `SELECT scope,topic,max(mid) AS mid FROM messages WHERE ${where} AND body IS NOT NULL GROUP BY scope,topic`,
             )
             .bind(...args)
-            .all<{ scope: string; topic: number | null; mid: number }>();
+            .all<{ scope: string; topic: number | null; mid: number | string }>();
         for (const { scope, topic, mid } of affected.results)
             await env.AGENT.getByName(topicKey(scope, topic)).evictThrough(mid);
         tasks.push(db.prepare("DELETE FROM messages WHERE " + where).bind(...args));

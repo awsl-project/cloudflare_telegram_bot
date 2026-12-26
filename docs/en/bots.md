@@ -34,9 +34,11 @@ Each channel starts with only slash commands enabled.
 | Feature | Behavior |
 | --- | --- |
 | Slash commands | Allows `/ping` and enabled [custom commands](commands.md). DMs, ordinary messages and mentions do not trigger replies. |
-| AI answers /ask | Enable slash commands, configure the [model and knowledge bases](knowledge.md) and sync the menu. Each question uses only the assigned libraries and no chat history. Reserve the name `ask` and enable up to 98 custom commands when using this feature. |
+| AI answers /ask | Enable slash commands, configure the [model and knowledge bases](knowledge.md) and sync the menu. Conversation context is shared within a channel and isolated across servers and channels. With history enabled, answers also use up to 20 recently synced messages. Reserve the name `ask` and enable up to 98 custom commands when using this feature. |
 | Chat history | Notify members, grant **Read Message History** and enable **Message Content Intent**. The 15-minute scheduled task reads the latest 100 messages initially and up to 300 newer messages per run through the [REST API](https://docs.discord.com/developers/resources/message#get-channel-messages). It saves member text, skips bots and webhooks and resumes any backlog next time. Messages deleted before sync are skipped. Edits and external deletions after sync are not tracked. |
 | Manual actions | Admins can delete a message by channel link or ID and kick or ban by member ID. Grant **Manage Messages**, **Kick Members** and **Ban Members** as needed. Member actions affect the entire server and require a bot role above the target. |
+
+`/ask` remembers questions and answers immediately. With history off, it uses earlier turns and authorized knowledge bases only. Separate sessions are used for different history settings and knowledge base scopes. Sessions expire after the configured retention period from creation, or after 30 days if no day limit is set.
 
 Discord has no content review. History sync never triggers models, commands or notifications. Turning it off stops fetching. [Retention settings](moderation.md) still apply.
 

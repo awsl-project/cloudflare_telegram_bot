@@ -284,8 +284,8 @@ const english: Record<string, string> = {
   "确认对服务器 {0} 的成员 {1} 执行此操作？影响整个服务器。": "Apply this to member {1} in server {0}? This affects the entire server.",
   "操作成功": "Action completed",
   "操作失败，请核对目标 ID、频道设置和机器人权限。": "Check the target ID, channel settings and bot permissions.",
-  "聊天记录每 15 分钟同步，首次读取最近 100 条。手动管理允许管理员删除消息、踢人或封禁成员。":
-    "History syncs every 15 minutes, starting with the latest 100 messages. Manual actions let admins delete messages, kick or ban members.",
+  "同一频道共享 /ask 上下文。开启聊天记录后，问答也会参考每 15 分钟同步的消息，首次同步最近 100 条。手动管理允许管理员删除消息、踢人或封禁成员。":
+    "Each channel shares its own /ask conversation. With history enabled, answers also use chat synced every 15 minutes, starting with the latest 100 messages. Manual actions let admins delete messages, kick or ban members.",
   "保存后，将以下地址填入 Discord 开发者后台的 Interactions Endpoint URL。":
     "After saving, set Interactions Endpoint URL in the Discord Developer Portal to the address below.",
   "同步失败，请检查 Discord 应用、机器人权限和频道设置。":

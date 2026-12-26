@@ -1,7 +1,6 @@
 import { Routes, type APIApplicationCommandInteraction as Interaction } from "discord-api-types/v10";
-import { answer } from "../agent/session";
-import { mask } from "../messages/store";
-import { settings } from "../settings";
+import { discordMessageKey } from "../../shared/groups";
+import { mask, topicKey } from "../messages/store";
 import { discord } from "./rest";
 import { chinese } from "../language";
 import type { Bindings } from "../type";
@@ -85,11 +84,18 @@ async function run(env: Bindings, event: Interaction) {
         if (!question || !("value" in question) || typeof question.value !== "string" || !question.value.trim())
             return zh(event) ? "请输入问题。" : "Enter a question.";
         const now = Date.now();
-        const result = await answer(env, {
-            scope: "discord:" + channel, mid: now, rev: now, sent: Math.floor(now / 1000),
-            title: event.channel_id, sender: event.member?.user.id ?? "", body: mask(question.value.slice(0, 2000)),
-            reply: null, topic: null,
-        }, await settings(env.DB), true, false);
+        const scope = "discord:" + channel;
+        const result = await env.AGENT.getByName(topicKey(scope, null)).ask({
+            scope,
+            mid: discordMessageKey(event.id),
+            rev: now,
+            sent: Math.floor(now / 1000),
+            title: event.channel_id,
+            sender: event.member?.user.id ?? "",
+            body: mask(question.value.slice(0, 2000)),
+            reply: null,
+            topic: null,
+        });
         if (!result) throw new Error("Empty answer");
         return result;
     }

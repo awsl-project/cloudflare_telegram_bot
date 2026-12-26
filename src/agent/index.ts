@@ -5,6 +5,8 @@ import { audit } from "../audit";
 import { DurableObject } from "cloudflare:workers";
 import { Telegram } from "telegraf";
 import { runtime } from "../config";
+import { discordChannels } from "../groups";
+import { settings } from "../settings";
 import type { WorkerEnv, Bindings } from "../type";
 import { modelId } from "../utils";
 import { resolveScope, scopedSettings } from "../profiles";
@@ -23,6 +25,28 @@ export type Job = Incoming & {
 };
 
 export class GroupAgent extends DurableObject<WorkerEnv> {
+    private pendingAsk?: Promise<void>;
+
+    async ask(message: Incoming<string>) {
+        const turn = (this.pendingAsk ?? Promise.resolve()).then(async () => {
+            const env = await runtime(this.env);
+            const channel = discordChannels(env).find((c) => "discord:" + c.id === message.scope);
+            if (!channel?.commands || !channel.ask) throw new Error("Channel disabled");
+            const config = await settings(env.DB);
+            const store = this.ctx.storage;
+            const expiry = await store.get<number>("expires");
+            if (expiry && expiry <= Date.now()) await store.deleteAll();
+            if (!expiry || expiry <= Date.now()) {
+                const expires = Date.now() + (config.days || 30) * 86400000;
+                await store.put("expires", expires);
+                await store.setAlarm(expires);
+            }
+            return answer(env, message, config, true, channel.keep, store);
+        });
+        this.pendingAsk = turn.then(() => {}, () => {});
+        return turn;
+    }
+
     async enqueue(m: Job) {
         const key = "job:" + String(m.mid).padStart(16, "0");
         const store = this.ctx.storage;
@@ -35,10 +59,11 @@ export class GroupAgent extends DurableObject<WorkerEnv> {
         });
     }
 
-    async evictThrough(mid: number) {
+    async evictThrough(mid: number | string) {
+        if (this.pendingAsk) await this.pendingAsk;
         await this.ctx.blockConcurrencyWhile(async () => {
             const store = this.ctx.storage;
-            const first = await store.get<number>("first");
+            const first = await store.get<number | string>("first");
             if (first === undefined || first > mid) return;
             if ((await store.list({ prefix: "job:", limit: 1 })).size) {
                 await store.put("reset", true);
@@ -49,6 +74,7 @@ export class GroupAgent extends DurableObject<WorkerEnv> {
     }
 
     async alarm() {
+        if (this.pendingAsk) await this.pendingAsk;
         const store = this.ctx.storage;
         const [item] = await store.list<Job>({ prefix: "job:", limit: 1 });
         if (item) {

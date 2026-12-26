@@ -6,10 +6,11 @@ import { github, librariesFor, publicRepo, readWiki, searchWiki } from "./wiki";
 import { displayNameSql } from "../messages/actor";
 import { mask, type Incoming } from "../messages/store";
 
-export async function trackHistory(storage: DurableObjectStorage | undefined, earliest: number) {
+export async function trackHistory(storage: DurableObjectStorage | undefined, earliest: number | string) {
     if (!storage) return;
     await storage.transaction(async (tx) => {
-        if (earliest < ((await tx.get<number>("first")) ?? Infinity)) await tx.put("first", earliest);
+        const first = await tx.get<number | string>("first");
+        if (first === undefined || earliest < first) await tx.put("first", earliest);
     });
 }
 
@@ -33,7 +34,7 @@ const excerpt = (i: Issue, limit: number) => ({
 
 export function groupTools(
     env: Bindings,
-    { scope, topic, body, sender }: Incoming,
+    { scope, topic, body, sender }: Incoming<number | string>,
     enabled: boolean,
     config: Settings,
     storage?: DurableObjectStorage,

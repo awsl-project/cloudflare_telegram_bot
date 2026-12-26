@@ -423,7 +423,7 @@ export function GroupEditor({ bot, group, ...props }: Props & { bot?: BotProfile
               </>
             )}
             <p className="py-3 text-sm text-muted-foreground">
-              {tr("聊天记录每 15 分钟同步，首次读取最近 100 条。手动管理允许管理员删除消息、踢人或封禁成员。")}
+              {tr("同一频道共享 /ask 上下文。开启聊天记录后，问答也会参考每 15 分钟同步的消息，首次同步最近 100 条。手动管理允许管理员删除消息、踢人或封禁成员。")}
             </p>
             {Object.values(groupFeatures.discord).map((label, i) => (
               <label className="setting-row" key={i}>

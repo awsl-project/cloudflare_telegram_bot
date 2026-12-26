@@ -39,7 +39,7 @@ export async function record(db: D1Database, m: Incoming<number | string>, keep:
 
 export const topicKey = (scope: string, topic: number | null) => scope + ":topic:" + (topic ?? 0);
 
-type HistoryRow = Pick<Incoming, "mid" | "sender" | "body" | "reply" | "sent"> & { name: string | null };
+type HistoryRow = Pick<Incoming<number | string>, "mid" | "sender" | "body" | "reply" | "sent"> & { name: string | null };
 
 export async function history(
     db: D1Database,

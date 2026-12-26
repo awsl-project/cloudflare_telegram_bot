@@ -15,7 +15,7 @@
 | Run commands | `/start`, `/ping` and custom webhooks, even with group features off | `/ping` and custom slash commands in enabled channels |
 | Set rules | Defaults per bot, overrides per group | Switches per server and channel |
 | Review suspected spam | Ignore, mark a false positive, delete or ban after confirmation | No content review. Admins can delete messages, kick or ban members manually |
-| Answer questions | Mentions and automatic replies using group history, GitHub docs and issues | `/ask` uses the channel’s knowledge bases |
+| Answer questions | Mentions and automatic replies using group history, GitHub docs and issues | `/ask` shares conversation history and knowledge bases within each channel |
 | Welcome and verify members | Welcome messages and supergroup verification | — |
 
 Use the console in English or Simplified Chinese. Install it on your phone for review notifications. The screenshots use fictional accounts and messages.

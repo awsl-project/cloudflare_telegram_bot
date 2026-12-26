@@ -182,12 +182,25 @@ test("Discord syncs enabled D1 commands and edits the deferred response via REST
     assert.equal(calls[2].data.content, "weather report");
 });
 
-test("Discord /ask uses the assigned libraries without chat history", async (t) => {
+test("Discord /ask routes by server and channel and only uses assigned libraries", async (t) => {
     const { module: { syncDiscord, respond } } = await runnerImport("./src/discord/commands.ts");
     const DB = database(t);
     const env = fixture({ DB, DISCORD_APPLICATION_ID: app, DISCORD_BOT_TOKEN: "test",
         DISCORD_CHANNELS: pair, DISCORD_ASK_CHANNELS: pair, OPENAI_API_URL: "https://ai.example", OPENAI_API_KEY: "test" });
     await admin.request("/setup", { method: "POST" }, env);
+    const { module: { answer } } = await runnerImport("./src/agent/session.ts");
+    const { module: { settings } } = await runnerImport("./src/settings.ts");
+    const sessions = [];
+    env.AGENT = {
+        getByName(name) {
+            return { async ask(message) {
+                sessions.push(name);
+                assert.equal(name, message.scope + ":topic:0");
+                assert.equal(message.mid, "d00150000000000000001");
+                return answer(env, message, await settings(DB), true, false);
+            } };
+        },
+    };
     const libraries = [
         { name: "allowed-docs", repo: "demo/visible", groups: ["discord:" + pair] },
         { name: "secret-other", repo: "demo/private", groups: ["telegram:-2"] },
@@ -207,12 +220,22 @@ test("Discord /ask uses the assigned libraries without chat history", async (t) 
         return Response.json({});
     });
     assert.equal(await syncDiscord(env), true);
-    await respond(env, { type: 2, application_id: app, token: "demo", guild_id: guild, channel_id: channel,
-        data: { type: 1, name: "ask", options: [{ name: "question", value: "Hello?" }] } });
+    const event = { type: 2, id: "150000000000000001", application_id: app, token: "demo", guild_id: guild, channel_id: channel,
+        data: { type: 1, name: "ask", options: [{ name: "question", value: "Hello?" }] } };
+    await respond(env, event);
     assert.equal(calls[0].at(-1).name, "ask");
     assert.match(JSON.stringify(calls[1]), /allowed-docs/);
     assert.doesNotMatch(JSON.stringify(calls[1]), /secret-other/);
     assert.equal(calls[1].tools?.some((tool) => tool.function.name === "search_messages") ?? false, false);
     assert.equal(calls.at(-1).content, "Hello");
+    for (const [guild_id, channel_id] of [[guild, channel], [guild, app], [app, channel]]) {
+        if (guild_id !== guild || channel_id !== channel)
+            env.config.groups.push({ platform: "discord", id: guild_id + ":" + channel_id, flags: [true, false, true, false] });
+        await respond(env, { ...event, guild_id, channel_id, member: { user: { id: "another" } } });
+    }
+    assert.equal(sessions.length, 4);
+    assert.equal(sessions[0], sessions[1]);
+    assert.equal(new Set(sessions).size, 3);
+    assert.doesNotMatch(JSON.stringify(calls.slice(-4)), /allowed-docs|secret-other/);
     assert.equal(DB.prepare("SELECT count(*) AS n FROM messages").first("n"), 0);
 });
