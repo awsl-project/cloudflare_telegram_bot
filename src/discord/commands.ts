@@ -20,14 +20,9 @@ export async function syncDiscord(env: Bindings, bot: string, reset = false) {
     const app = env.config.discord.find((app) => app.key === bot);
     if (!app?.id) return false;
     const channels = discordChannels(env, bot);
-    const guilds = new Set(
-        channels
-            .filter((c) => reset || c.commands)
-            .map((c) => c.id.split(":")[0]),
-    );
-    if (!guilds.size && !reset) return false;
+    const ask = channels.some((c) => c.commands && c.ask);
     const { commands } = await catalog(env, bot);
-    if (channels.some((c) => c.commands && c.ask) && askConflict(commands)) return false;
+    if (ask && askConflict(commands)) return false;
     const menu: RESTPostAPIApplicationCommandsJSONBody[] = [
         {
             name: "ping",
@@ -51,30 +46,31 @@ export async function syncDiscord(env: Bindings, bot: string, reset = false) {
                     : [],
             })),
     ];
+    const guild = InteractionContextType.Guild;
+    const dm = InteractionContextType.BotDM;
+    const body = menu.map((c) => ({ ...c, contexts: c.name === "ask" ? [guild] : [guild, dm] }));
+    if (ask) body.push({
+        name: "ask",
+        contexts: [guild],
+        description: "Ask a question using this channel's knowledge base",
+        description_localizations: { "zh-CN": "向此频道的知识库提问" },
+        options: [{ type: 3, name: "question", description: "Question", required: true, max_length: 2000 }],
+    });
     const rest = discord(app.token);
-    async function replace(path: `/${string}`, body: RESTPostAPIApplicationCommandsJSONBody[], dm = false) {
-        await rest.put(path, { body });
-        if (!reset) return true;
-        const saved = await rest.get(path) as APIApplicationCommand[];
-        return saved.length === body.length && body.every(({ name }) => saved.some((c) =>
-            c.type === 1 && c.name === name &&
-            (!dm || (c.contexts?.length === 1 && c.contexts[0] === InteractionContextType.BotDM))
-        ));
-    }
-    for (const guild of guilds) {
-        const enabled = channels.filter((c) => c.commands && c.id.startsWith(guild + ":"));
-        const body = enabled.length ? [...menu] : [];
-        if (enabled.some((c) => c.ask)) body.push({
-            name: "ask",
-            description: "Ask a question using this channel's knowledge base",
-            description_localizations: { "zh-CN": "向此频道的知识库提问" },
-            options: [{ type: 3, name: "question", description: "Question", required: true, max_length: 2000 }],
-        });
-        if (!await replace(Routes.applicationGuildCommands(app.id, guild), body)) return false;
-    }
-    if (reset) {
-        const body = menu.filter((c) => c.name !== "ask").map((c) => ({ ...c, contexts: [InteractionContextType.BotDM] }));
-        return replace(Routes.applicationCommands(app.id), body, true);
+    const global = Routes.applicationCommands(app.id);
+    await rest.put(global, { body });
+    if (!reset) return true;
+    const saved = await rest.get(global) as APIApplicationCommand[];
+    if (saved.length !== body.length || !body.every(({ name, contexts }) => saved.some((c) =>
+        c.type === 1 && c.name === name && c.contexts?.length === contexts.length &&
+        contexts.every((context) => c.contexts?.includes(context))
+    ))) return false;
+    const guilds = new Set(channels.map((c) => c.id.split(":")[0]));
+    for (const id of guilds) {
+        const path = Routes.applicationGuildCommands(app.id, id);
+        await rest.put(path, { body: [] });
+        const remaining = await rest.get(path) as APIApplicationCommand[];
+        if (remaining.length) return false;
     }
     return true;
 }

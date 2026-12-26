@@ -379,8 +379,8 @@ const english: Record<string, string> = {
     "Saved, but the Telegram menu failed to sync. Try again.",
   命令管理: "Commands",
   "同步 Discord 斜杠命令？": "Sync Discord commands?",
-  "将替换所有已配置服务器的菜单，停用命令的服务器会清空菜单。旧全局命令将替换为仅限 Bot 私聊的 /ping 和已启用的自定义命令（不含 /ask）。":
-    "Replace menus on all configured servers and clear menus where commands are off. Replace old global commands with /ping and enabled custom commands (except /ask) for DMs with the bot only.",
+  "将替换全局命令并清空已配置服务器的旧菜单。/ping 和已启用的自定义命令可在服务器和 Bot 私聊使用，/ask 仅限服务器。":
+    "Replace global commands and clear old menus on configured servers. /ping and enabled custom commands work on servers and in bot DMs. /ask is server-only.",
   "同步 Telegram 菜单？": "Sync the Telegram menu?",
   "将用 /start 和已启用命令替换默认菜单，并清理当前 Bot 的私聊、群聊、管理员和已配置群的通用及中英文菜单覆盖。其他语言和成员专属菜单保留。":
     "Replace the default menu with /start and enabled commands. Clear general, Chinese and English overrides for private chats, groups, admins and configured groups. Other languages and member-specific menus remain.",

@@ -314,7 +314,7 @@ test("Discord bots isolate menus, history, sync cursors and management on the sa
     assert.deepEqual(after, [null, null, target, target]);
     assert.equal((await post("manage", bot)).status, 403);
     assert.equal((await post("manage", otherKey)).status, 200);
-    assert.deepEqual(writes, ["/api/v10/applications/" + other + "/guilds/" + guild + "/commands",
+    assert.deepEqual(writes, ["/api/v10/applications/" + other + "/commands",
         "/api/v10/channels/" + channel + "/messages/" + target]);
     for (const key of [bot, otherKey]) {
         const rows = await get("/list/messages", key);
@@ -324,7 +324,7 @@ test("Discord bots isolate menus, history, sync cursors and management on the sa
     }
 });
 
-test("confirmed Discord sync verifies guild menus and replaces stale globals with bot DM commands", async (t) => {
+test("confirmed Discord sync verifies global scopes before removing duplicate guild menus", async (t) => {
     const env = fixture({ DB: database(t), DISCORD_BOT_TOKEN: "fixture", DISCORD_APPLICATION_ID: app,
         DISCORD_CHANNELS: pair, DISCORD_ASK_CHANNELS: pair });
     const disabledGuild = "110000000000000008";
@@ -346,7 +346,7 @@ test("confirmed Discord sync verifies guild menus and replaces stale globals wit
         assert.equal(endpoint.hostname, "discord.com");
         if (init.method === "GET") {
             const rows = registered.get(endpoint.pathname);
-            if (stale && endpoint.pathname === base + "/commands") return Response.json(rows.map(c => ({ ...c, contexts: [0, 1] })));
+            if (stale && endpoint.pathname === base + "/commands") return Response.json(rows.map(c => ({ ...c, contexts: [1] })));
             return Response.json(rows);
         }
         const body = JSON.parse(init.body);
@@ -356,7 +356,7 @@ test("confirmed Discord sync verifies guild menus and replaces stale globals wit
         }
         assert.equal(init.method, "PUT");
         writes.push([endpoint.pathname, body.map(c => c.name)]);
-        if (failGuild) return Response.json({ message: "Forbidden", code: 50013 }, { status: 403 });
+        if (failGuild && endpoint.pathname.includes("/guilds/")) return Response.json({ message: "Forbidden", code: 50013 }, { status: 403 });
         registered.set(endpoint.pathname, body.map(c => ({ type: 1, ...c })));
         return Response.json([]);
     });
@@ -366,21 +366,25 @@ test("confirmed Discord sync verifies guild menus and replaces stale globals wit
     }
     assert.deepEqual(writes.splice(0), ["This command is disabled.", "This command is disabled."]);
     const sync = () => admin.request("/discord/sync?bot=" + bot + "&reset=1", { method: "POST" }, env);
-    const current = [base + "/guilds/" + guild + "/commands", ["ping", "weather", "ask"]];
+    const global = [base + "/commands", ["ping", "weather", "ask"]];
+    const current = [base + "/guilds/" + guild + "/commands", []];
+    stale = true;
+    assert.equal((await sync()).status, 502);
+    assert.deepEqual(writes.splice(0), [global]);
+    stale = false;
     failGuild = true;
     assert.equal((await sync()).status, 502);
-    assert.deepEqual(writes.splice(0), [current]);
+    assert.deepEqual(writes.splice(0), [global, current]);
     failGuild = false;
     assert.equal((await sync()).status, 200);
-    const global = [base + "/commands", ["ping", "weather"]];
-    assert.deepEqual(writes.splice(0), [current, [base + "/guilds/" + disabledGuild + "/commands", []], global]);
-    assert.deepEqual(registered.get(global[0]).map(c => c.contexts), [[1], [1]]);
-    assert.ok(registered.get(current[0]).every(c => !("contexts" in c)));
+    assert.deepEqual(writes.splice(0), [global, current, [base + "/guilds/" + disabledGuild + "/commands", []]]);
+    assert.deepEqual(registered.get(global[0]).map(c => c.contexts), [[0, 1], [0, 1], [0]]);
     env.config.groups = [];
     assert.equal((await admin.request("/commands?bot=" + bot, {}, env)).status, 200);
     assert.equal((await admin.request("/commands?bot=" + otherKey, {}, env)).status, 404);
     assert.equal((await sync()).status, 200);
-    assert.deepEqual(writes.splice(0), [global]);
+    assert.deepEqual(writes.splice(0), [[global[0], ["ping", "weather"]]]);
+    assert.deepEqual(registered.get(global[0]).map(c => c.contexts), [[0, 1], [0, 1]]);
     stale = true;
     assert.equal((await sync()).status, 502);
 });
